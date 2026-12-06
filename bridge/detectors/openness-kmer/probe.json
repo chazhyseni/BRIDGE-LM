@@ -1,0 +1,87 @@
+{
+  "classes": ["openness"],
+  "data_sha256": {
+    "test": "dcd5377d0667ed71304c8e0805db3670673c115b9043df7ee473f4ab2b7412e5",
+    "train": "0f75ef2dfbcd2dcf5ce462a1ec8d76f8bb66b0af8d739e24d62904a5544e5db6",
+    "val": "2892cd073b24c438992a84e8dde3e2eb29f2019749cc2ea9f7f539f1df135628"
+  },
+  "encoder": {
+    "encoder": "kmer",
+    "k": 6,
+    "rc_average": false
+  },
+  "examples": {
+    "test": {
+      "openness": 6000,
+      "rows": 6000
+    },
+    "train": {
+      "openness": 35976,
+      "rows": 35976
+    },
+    "val": {
+      "openness": 5992,
+      "rows": 5992
+    }
+  },
+  "format": 1,
+  "grouped_split": false,
+  "groups_shared_between_splits": 1,
+  "leakage": {
+    "test_in_train": 0,
+    "test_in_val": 0,
+    "val_in_train": 0
+  },
+  "metrics": {
+    "test": {
+      "n": 6000,
+      "targets": {
+        "openness": {
+          "n": 6000,
+          "pearson": 0.373619124366353,
+          "pearson_ci95": [0.33647421816569495, 0.4096320444041425],
+          "r2": -0.32202718114377094,
+          "rmse": 0.13726162547347967,
+          "spearman": 0.28851607546827407
+        }
+      }
+    },
+    "validation": {
+      "n": 5992,
+      "targets": {
+        "openness": {
+          "n": 5992,
+          "pearson": 0.32817780368487937,
+          "r2": -0.36446406464862346,
+          "rmse": 0.14129835081581865,
+          "spearman": 0.2348506698421986
+        }
+      }
+    }
+  },
+  "mode": "window",
+  "ridge_penalty": {
+    "openness": 100000.0
+  },
+  "seed": 0,
+  "species": {
+    "test": ["mouse"],
+    "train": ["arabidopsis", "budding_yeast", "fly", "human", "worm", "zebrafish"],
+    "val": ["rat"]
+  },
+  "task": "regression",
+  "thresholds": {},
+  "use_for": "any genome without a GPU: a ranking by sequence composition",
+  "validation_mse": {
+    "openness": 0.019965223943270157
+  },
+  "versions": {
+    "bridge-lm": "1.0.0",
+    "numpy": "2.5.5",
+    "scikit-learn": "1.9.1",
+    "torch": "2.15.0+cpu",
+    "transformers": "4.56.2"
+  },
+  "window": 500,
+  "window_range": [500, 500]
+}

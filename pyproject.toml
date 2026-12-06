@@ -1,0 +1,66 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bridge-lm"
+version = "1.0.0"
+description = "Predict promoters, open chromatin, enhancers and other genomic features from DNA sequence with linear probes on frozen sequence encoders"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "Chaz Hyseni" }]
+keywords = ["genomics", "regulatory elements", "enhancers", "promoters", "open chromatin", "non-model species",
+            "DNA language models"]
+classifiers = [
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Bio-Informatics",
+]
+dependencies = [
+    "numpy>=1.23",
+    "scipy>=1.9",
+    "scikit-learn>=1.3",
+    "pyfaidx>=0.8",
+]
+
+[project.optional-dependencies]
+models = [
+    "torch>=2.6",
+    "transformers>=4.40",
+    "safetensors>=0.4",
+    "huggingface-hub>=0.23",
+    "einops>=0.7",
+    "enformer-pytorch>=0.8.10",
+    "borzoi-pytorch>=0.4",
+]
+signal = ["pyBigWig>=0.3.22"]
+api = ["fastapi>=0.110", "uvicorn>=0.27"]
+dev = ["pytest>=7", "ruff>=0.4", "httpx>=0.27", "fastapi>=0.110"]
+
+[project.scripts]
+bridge = "bridge.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/chazhyseni/BRIDGE-LM"
+Documentation = "https://github.com/chazhyseni/BRIDGE-LM/tree/master/docs"
+
+[tool.setuptools.packages.find]
+include = ["bridge*"]
+
+[tool.setuptools.package-data]
+bridge = ["detectors/*/probe.json", "detectors/*/probe.npz", "detectors/*/adapter.npz"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["slow: downloads model weights and runs a real encoder"]
+addopts = "-m 'not slow'"
+
+[tool.ruff]
+line-length = 120
+target-version = "py39"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "W"]
+ignore = ["UP006", "UP007", "UP035", "UP045", "B023", "B905"]

@@ -1,0 +1,107 @@
+{
+  "bin_size": 32,
+  "classes": ["openness"],
+  "core_length": 196608,
+  "data_sha256": {
+    "test": "818c2975ea2e4f203eb4a2120937118365d35a31f39c413e399872cfcab9b0b6",
+    "train": "febc9497e5a8b1e2fcfa9c460336b568ffcf4cd7ddd908cd9d6399243ed9657d",
+    "val": "78e6d3a4f584eb58302fb5659b500ba12a593a07f80c5d283dee34b379eb1684"
+  },
+  "encoder": {
+    "encoder": "borzoi",
+    "model": "johahi/borzoi-replicate-0",
+    "rc_average": false,
+    "revision": "521db103372769581b8d1d616e6a3b496da490c5"
+  },
+  "examples": {
+    "test": {
+      "openness": 1500,
+      "rows": 1500
+    },
+    "train": {
+      "openness": 8998,
+      "rows": 8998
+    },
+    "val": {
+      "openness": 1500,
+      "rows": 1500
+    }
+  },
+  "format": 1,
+  "grouped_split": false,
+  "groups_shared_between_splits": 1,
+  "input_length": 524288,
+  "leakage": {
+    "test_in_train": 0,
+    "test_in_val": 0,
+    "val_in_train": 0
+  },
+  "metrics": {
+    "baseline": {
+      "features": "canonical 6-mer frequencies",
+      "targets": {
+        "openness": {
+          "encoder_minus_kmer_pearson": {
+            "ci95": [0.19593679611989562, 0.2994808493522768],
+            "delta": 0.24778860236054578
+          },
+          "kmer_pearson": 0.46133247413343503,
+          "kmer_plus_encoder_minus_kmer_pearson": {
+            "ci95": [0.18089157775824752, 0.2707943763306966],
+            "delta": 0.22692291108877993
+          }
+        }
+      }
+    },
+    "test": {
+      "n": 1500,
+      "targets": {
+        "openness": {
+          "n": 1500,
+          "pearson": 0.7091210764939808,
+          "pearson_ci95": [0.63699817991826, 0.7628245049773975],
+          "r2": 0.2217105032154405,
+          "rmse": 0.1092912267835888,
+          "spearman": 0.4913597333903179
+        }
+      }
+    },
+    "validation": {
+      "n": 1500,
+      "targets": {
+        "openness": {
+          "n": 1500,
+          "pearson": 0.7071897268296067,
+          "r2": 0.3164137696956443,
+          "rmse": 0.10874530438661882,
+          "spearman": 0.5330325418176391
+        }
+      }
+    }
+  },
+  "mode": "dense",
+  "pool_bins": 16,
+  "pooled_window": 500,
+  "ridge_penalty": {
+    "openness": 100000.0
+  },
+  "seed": 0,
+  "species": {
+    "test": ["mouse"],
+    "train": ["arabidopsis", "budding_yeast", "fly", "human", "worm", "zebrafish"],
+    "val": ["rat"]
+  },
+  "task": "regression",
+  "thresholds": {},
+  "use_for": "mammals: whole genomes, 4 s per megabase",
+  "validation_mse": {
+    "openness": 0.011825541226138379
+  },
+  "versions": {
+    "bridge-lm": "1.0.0",
+    "numpy": "2.5.5",
+    "scikit-learn": "1.9.1",
+    "torch": "2.15.0+cpu",
+    "transformers": "4.56.2"
+  }
+}

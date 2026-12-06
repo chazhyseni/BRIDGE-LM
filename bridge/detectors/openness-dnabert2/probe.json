@@ -1,0 +1,104 @@
+{
+  "classes": ["openness"],
+  "data_sha256": {
+    "test": "dcd5377d0667ed71304c8e0805db3670673c115b9043df7ee473f4ab2b7412e5",
+    "train": "0f75ef2dfbcd2dcf5ce462a1ec8d76f8bb66b0af8d739e24d62904a5544e5db6",
+    "val": "2892cd073b24c438992a84e8dde3e2eb29f2019749cc2ea9f7f539f1df135628"
+  },
+  "encoder": {
+    "encoder": "dnabert2",
+    "model": "zhihan1996/DNABERT-2-117M",
+    "rc_average": true,
+    "revision": "d064dece8a8b41d9fb8729fbe3435278786931f1"
+  },
+  "examples": {
+    "test": {
+      "openness": 6000,
+      "rows": 6000
+    },
+    "train": {
+      "openness": 35976,
+      "rows": 35976
+    },
+    "val": {
+      "openness": 5992,
+      "rows": 5992
+    }
+  },
+  "format": 1,
+  "grouped_split": false,
+  "groups_shared_between_splits": 1,
+  "leakage": {
+    "test_in_train": 0,
+    "test_in_val": 0,
+    "val_in_train": 0
+  },
+  "metrics": {
+    "baseline": {
+      "features": "canonical 6-mer frequencies",
+      "targets": {
+        "openness": {
+          "encoder_minus_kmer_pearson": {
+            "ci95": [0.08803649888125799, 0.127390333369495],
+            "delta": 0.10739268628033094
+          },
+          "kmer_pearson": 0.373619124366353,
+          "kmer_plus_encoder_minus_kmer_pearson": {
+            "ci95": [0.07814019994760138, 0.10644222172625363],
+            "delta": 0.09213367568234959
+          }
+        }
+      }
+    },
+    "test": {
+      "n": 6000,
+      "targets": {
+        "openness": {
+          "n": 6000,
+          "pearson": 0.4810118106466839,
+          "pearson_ci95": [0.4490436630585271, 0.51173109803079],
+          "r2": -0.08423138658505369,
+          "rmse": 0.12430538212226377,
+          "spearman": 0.420280736616914
+        }
+      }
+    },
+    "validation": {
+      "n": 5992,
+      "targets": {
+        "openness": {
+          "n": 5992,
+          "pearson": 0.4417370621051521,
+          "r2": -0.15215883284840181,
+          "rmse": 0.1298411097091109,
+          "spearman": 0.38211740812768136
+        }
+      }
+    }
+  },
+  "mode": "window",
+  "ridge_penalty": {
+    "openness": 100000.0
+  },
+  "seed": 0,
+  "species": {
+    "test": ["mouse"],
+    "train": ["arabidopsis", "budding_yeast", "fly", "human", "worm", "zebrafish"],
+    "val": ["rat"]
+  },
+  "task": "regression",
+  "thresholds": {},
+  "use_for": "comparison only",
+  "validation_mse": {
+    "openness": 0.01685871377049337
+  },
+  "versions": {
+    "bridge-lm": "1.0.0",
+    "numpy": "2.5.5",
+    "scikit-learn": "1.9.1",
+    "torch": "2.15.0+cpu",
+    "transformers": "4.56.2"
+  },
+  "window": 500,
+  "window_range": [500, 500]
+}
