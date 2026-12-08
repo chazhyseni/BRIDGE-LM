@@ -115,7 +115,8 @@ one assembly, candidate enhancers of eight contexts), the sea anemone
 *Nematostella vectensis* (starts and accessible chromatin from one study),
 and the yeast *Candida albicans*. A plant is added once its start sites and
 accessible regions are on one assembly: barley, else rice. Chicken is not
-eligible, because its start sites were used in training.
+eligible, because its start sites were used in training. The label rules
+for the sealed species are in the last entry of [Changes](#changes).
 
 ## 6. Splits
 
@@ -201,3 +202,44 @@ transfer.
   got an AP that depended on tile order. Every table in
   [results.md](results.md) was recomputed. What changed is in
   [results.md §10](results.md#10-how-the-numbers-were-produced).
+
+**2026-12-08, before any model was scored on a sealed species.** These rules
+were set from the label files alone; no detector had been run on a sealed
+genome.
+
+- **Reference start sites of the sealed species.** Each has measured start
+  clusters and an annotation. For every annotated transcript start, the
+  cluster of highest expression on the same strand that lies from 1,000 bp
+  upstream to 100 bp downstream is the reference start, if its expression is
+  at least 1 (tags per million) and, where the source lists samples, at
+  least two samples show it. This is how EPDnew, the source for the
+  development species, arrives at one validated start per gene. A tile that
+  holds a measured cluster which is not a reference start is left out.
+  Because this label leans on the annotation, a second one is reported
+  beside it: a tile is positive if it holds any measured start that passes
+  the expression and sample rule.
+- **Sources.** Cattle starts come from RAMPAGE of four livers
+  ([Goszczynski et al. 2021](https://doi.org/10.1101/gr.267336.120)), not
+  from the liver CAGE track first intended: that track gives neither a
+  dominant position nor a count per cluster, and the initiator dinucleotide
+  (a pyrimidine followed by a purine) is found at 20% of its cluster
+  midpoints, the level of shifted positions, against 63% of the RAMPAGE
+  5′ ends. Cattle accessible chromatin is two livers of GEO series
+  GSE158414. *Nematostella* starts and accessible chromatin are the two
+  replicates each of GSE307384. *Candida* starts are the YeasTSS clusters,
+  and its accessible chromatin the three parental controls of GSE284528; the
+  other samples of that series are drug-adapted strains.
+- ***Candida* is tiled whole**, like budding yeast: 20 padded megabase blocks
+  do not fit in 14 Mb.
+- **No plant is sealed.** Barley and rice still have their start sites and
+  accessible regions on different assemblies.
+- **What the sealed test compares.** The detectors scored on the sealed
+  species are trained on all development species, and the combiner on the
+  lattice tiles of all eight. Which single input is "best" and which
+  combination is tested were fixed on the development species
+  ([results.md](results.md)).
+- **Training data changed on the development side.** The detectors are now
+  fine-tuned on tiles drawn from whole genomes under the label rules of §3,
+  with more species: five yeasts with measured starts, and pig, chicken and
+  four dicots with measured accessible chromatin. Pig was added as a
+  relative of cattle; no label of a sealed species entered training.

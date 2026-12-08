@@ -5,7 +5,6 @@ import gzip
 import json
 import os
 import sys
-from bisect import bisect_right
 from pathlib import Path
 
 import numpy as np
@@ -13,6 +12,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "reference"))
 import build
 import sources
+from tilelab import annotated_starts, lift_points
 
 from bridge.genome import coverage_mask
 
@@ -24,77 +24,6 @@ CHAIN = {"zebrafish": "danRer7ToDanRer11.over.chain.gz", "worm": "ce6ToCe11.over
 species = sys.argv[1]
 OUT = ROOT / species
 OUT.mkdir(parents=True, exist_ok=True)
-
-
-def lift_points(chain_path, sites):
-    """Map (chrom, pos, strand) through a UCSC chain; first (highest-scoring) chain that aligns the base wins."""
-    chains = {}
-    with gzip.open(chain_path, "rt") as fh:
-        cur = None
-        for line in fh:
-            f = line.split()
-            if not f:
-                continue
-            if f[0] == "chain":
-                cur = {
-                    "t0": int(f[5]),
-                    "t1": int(f[6]),
-                    "q": f[7],
-                    "qsize": int(f[8]),
-                    "qstrand": f[9],
-                    "ts": [],
-                    "qs": [],
-                    "sz": [],
-                }
-                chains.setdefault(f[2], []).append(cur)
-                t, q = int(f[5]), int(f[10])
-            else:
-                size = int(f[0])
-                cur["ts"].append(t)
-                cur["qs"].append(q)
-                cur["sz"].append(size)
-                t += size + (int(f[1]) if len(f) > 1 else 0)
-                q += size + (int(f[2]) if len(f) > 2 else 0)
-    out, lost = [], 0
-    for chrom, pos, strand in sites:
-        hit = None
-        for c in chains.get(chrom, ()):
-            if not c["t0"] <= pos < c["t1"]:
-                continue
-            i = bisect_right(c["ts"], pos) - 1
-            if i >= 0 and pos < c["ts"][i] + c["sz"][i]:
-                q = c["qs"][i] + pos - c["ts"][i]
-                hit = (
-                    (c["q"], q, strand)
-                    if c["qstrand"] == "+"
-                    else (c["q"], c["qsize"] - 1 - q, "-" if strand == "+" else "+")
-                )
-                break
-        if hit:
-            out.append(hit)
-        else:
-            lost += 1
-    return out, lost
-
-
-def annotated_starts(assembly):
-    """(chrom, pos, strand) of annotated transcript starts; yeast has coding starts only."""
-    out = set()
-    if assembly == "TAIR10":
-        for line in gzip.open(ROOT.parent / "baselines/ath.gff.gz", "rt"):
-            f = line.split("\t")
-            if not line.startswith("#") and f[2] in ("mRNA", "transcript", "lnc_RNA"):
-                out.add((f[0], int(f[3]) - 1 if f[6] == "+" else int(f[4]) - 1, f[6]))
-        return sorted(out), "RefSeq annotation of TAIR10.1 (mRNA, transcript, lnc_RNA)"
-    path, cols = (
-        (SRC / "sgdGene.txt.gz", "SGD genes (coding starts; no untranslated regions annotated)")
-        if assembly == "sacCer3"
-        else (CACHE / f"refgene/{assembly}.txt.gz", "RefSeq transcripts (UCSC refGene)")
-    )
-    for line in gzip.open(path, "rt"):
-        f = line.split("\t")
-        out.add((f[2], int(f[4]) if f[3] == "+" else int(f[5]) - 1, f[3]))
-    return sorted(out), cols
 
 
 b = build.Builder(

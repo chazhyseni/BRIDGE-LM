@@ -11,6 +11,7 @@ import numpy as np
 BENCH = Path(os.environ.get("BRIDGE_BENCH", "bench"))  # working directory: reference tables, caches, job outputs
 ROOT = BENCH / "lattice"
 SPECIES = ["human", "mouse", "rat", "zebrafish", "fly", "worm", "arabidopsis", "budding_yeast"]
+SEALED = ["cattle", "nematostella", "candida"]  # scored once, after the methods were fixed (protocol §5)
 TARGETS = ("tss", "open", "open_distal")
 
 
@@ -31,10 +32,13 @@ class Lattice:
         op = np.array([r["open"] for r in rows])
         self.y = {"tss": tss == "pos", "open": op == "pos", "open_distal": op == "pos"}
         self.use = {
-            "tss": self.ok & (tss != "near"),
+            "tss": self.ok & (tss != "near") & (tss != "out"),
             "open": self.ok & (op != "out"),
             "open_distal": self.ok & (op != "out") & self.distal,
         }
+        if "tss_all" in rows[0]:  # sealed species: every measured start, beside the reference starts
+            every = np.array([r["tss_all"] for r in rows])
+            self.y["tss_all"], self.use["tss_all"] = every == "pos", self.ok & (every != "near")
         self.blocks = np.unique(self.block)
         e = ROOT / species / "enh.npz"
         if (
@@ -138,7 +142,7 @@ class Scored:
 
 
 def resamples(lat, n=1000, seed=0):
-    rng = np.random.default_rng([seed, SPECIES.index(lat.species)])
+    rng = np.random.default_rng([seed, (SPECIES + SEALED).index(lat.species)])
     k = len(lat.blocks)
     draws = rng.integers(0, k, (n, k))
     return np.stack([np.bincount(d, minlength=k) for d in draws])

@@ -1,0 +1,122 @@
+"""Fine-tune one fold on the tile tables and score the lattice of the species it held out.
+
+A fold holds out one or two species (`human+fly`); `all` holds out none and gives the detector that is shipped.
+For each feature: `bridge finetune` on DATA/train2/tables/FEATURE.tsv without the held-out species, then the
+detector scores every lattice tile of each held-out species (and of every species named in SCORE).
+usage: ft2_job.py DATA FOLD   env: FEATURES (comma list), SCORE (extra species to score), TAG (default ft2),
+       EPOCHS (default 3), BRIDGE_BENCH_REPO (Hub dataset that holds the tables and receives the results)
+"""
+
+import csv
+import gzip
+import json
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+import torch
+from huggingface_hub import HfApi
+from scipy.stats import spearmanr
+
+from bridge import Detector
+
+csv.field_size_limit(10**9)
+REPO, TAG, TILE = os.environ["BRIDGE_BENCH_REPO"], os.environ.get("TAG", "ft2"), 500
+data, fold = Path(sys.argv[1]), sys.argv[2]
+held = [] if fold == "all" else fold.split("+")
+features = os.environ.get("FEATURES", "promoter,open_chromatin,enhancer").split(",")
+api = HfApi()
+
+
+def tiles_of(species):
+    src = data / "lattice" / species
+    blocks = {r["block"]: r for r in csv.DictReader(open(src / "blocks.tsv"), delimiter="\t")}
+    padded = {}
+    with gzip.open(src / "blocks.fa.gz", "rt") as fh:
+        for header in fh:
+            padded[header[1:].split()[0].rsplit(".b", 1)[1]] = fh.readline().strip().upper()
+    out = []
+    for t in csv.DictReader(open(src / "tiles.tsv"), delimiter="\t"):
+        r = int(t["start"]) - int(blocks[t["block"]]["pad_start"])
+        out.append(padded[t["block"]][r : r + TILE])
+    assert all(len(s) == TILE for s in out)
+    return out
+
+
+def score(det, feature, seqs, half=True, step=4096):
+    """Probability of the feature per tile; half precision is what the adapter was trained under."""
+    col = det.probe.classes.index(feature)
+    parts = []
+    with torch.autocast("cuda", dtype=torch.bfloat16, enabled=half):
+        for i in range(0, len(seqs), step):
+            parts.append(det.probe.predict_proba(det.encoder.embed(seqs[i : i + step]))[:, col])
+    return np.concatenate(parts).astype(np.float32)
+
+
+for feature in features:
+    t0 = time.time()
+    table = data / "train2" / "tables" / f"{feature}.tsv"
+    present = {r["species"] for r in csv.DictReader(open(table), delimiter="\t")}
+    test = [s for s in held if s in present]
+    val = "mouse" if "rat" in held else "rat"
+    out = data / "out" / f"{feature}.{fold}"
+    cmd = ["bridge", "-v", "finetune", "--encoder", "generator-v2-1.2b", "--encoder-option", "layer=13"]
+    cmd += ["--encoder-option", "pooling=last", "--data", str(table), "--val-species", val, "--prevalence", "0.01"]
+    cmd += ["--no-baseline", "--bootstrap", "0", "--epochs", os.environ.get("EPOCHS", "3"), "--out", str(out)]
+    if test:
+        cmd += ["--test-species", ",".join(test)]
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with open(data / "out" / f"{feature}.{fold}.json", "w") as h:
+        code = subprocess.run(cmd, stdout=h).returncode
+    if code:
+        print("FAILED", feature, fold, flush=True)
+        continue
+    meta = json.loads((out / "probe.json").read_text())
+    print(
+        "TRAINED",
+        feature,
+        fold,
+        json.dumps(
+            {
+                "val": val,
+                "test": test,
+                "examples": meta["examples"],
+                "finetune": meta["finetune"],
+                "seconds": round(time.time() - t0),
+            }
+        ),
+        flush=True,
+    )
+    api.upload_folder(repo_id=REPO, repo_type="dataset", folder_path=str(out), path_in_repo=f"{TAG}/{feature}.{fold}")
+    det = Detector.load(str(out), device="cuda")
+    for species in held + [s for s in os.environ.get("SCORE", "").split(",") if s]:
+        if feature == "enhancer" and species not in present and fold != "all":
+            continue  # no enhancer labels for this species: nothing to compare the scores with
+        t1 = time.time()
+        seqs = tiles_of(species)
+        p = score(det, feature, seqs)
+        full = score(det, feature, seqs[:3000], half=False)
+        check = {
+            "max_abs_difference": float(np.abs(full - p[:3000]).max()),
+            "rank_correlation": float(spearmanr(full, p[:3000]).statistic),
+        }
+        dest = data / "scores" / species
+        dest.mkdir(parents=True, exist_ok=True)
+        np.save(dest / f"{TAG}_{feature}.npy", p)
+        (dest / f"{TAG}_{feature}.json").write_text(
+            json.dumps({"fold": fold, "tiles": len(seqs), "half_vs_full": check, "seconds": round(time.time() - t1)})
+        )
+        api.upload_folder(
+            repo_id=REPO,
+            repo_type="dataset",
+            folder_path=str(dest),
+            path_in_repo=f"lattice_out/{species}",
+            allow_patterns=[f"{TAG}_{feature}.*"],
+        )
+        print("SCORED", feature, species, len(seqs), check, round(time.time() - t1), "s", flush=True)
+    del det
+    torch.cuda.empty_cache()
+print("DONE", fold, flush=True)

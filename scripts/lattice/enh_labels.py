@@ -24,6 +24,7 @@ CODE = {
     "worm": "ce",
     "arabidopsis": "at",
     "budding_yeast": "sc",
+    "cattle": "bt",
 }
 CHAIN = {"rat": "rn7ToRn6.over.chain.gz"}  # atlas build differs from the lattice build
 ATH = {
