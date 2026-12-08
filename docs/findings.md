@@ -299,15 +299,28 @@ in a row:
 | enhancer: rat | 0.23 | 0.42 | 0.41 | 0.46 |
 | enhancer: three non-mammals | 0.16 | 0.05 | 0.14 | 0.11 |
 
-The combination wins in two places: promoters of human, mouse and rat, and the
-chromatin of rat, the one mammal the track models never saw (0.47 against 0.42
-for the best single detector; one species, and within the ±0.1 of this metric).
-Everywhere else the best-suited single model is at least as good: the fine-tuned
-language model outside mammals, and AlphaGenome for the chromatin of human and
-mouse, which it was trained on. Plants gave the same answer: on held-out grasses
-a probe on PlantCaduceus alone reached 0.34–0.53, joined with GENERator
-0.27–0.53, averaged with a GENERator probe 0.27–0.49. No averaged detector
-ships.
+With these averages the combination wins in two places: promoters of human,
+mouse and rat, and the chromatin of rat, the one mammal the track models never
+saw (0.47 against 0.42 for the best single detector; one species, and within the
+±0.1 of this metric). Elsewhere the better single detector was at least as good:
+the fine-tuned language model outside mammals, and AlphaGenome for the chromatin
+of human and mouse, which it was trained on. On held-out grasses, where both
+models carry signal, a probe on PlantCaduceus alone reached 0.34–0.53, joined
+with GENERator 0.27–0.53, averaged with a GENERator probe 0.27–0.49. No averaged
+detector ships.
+
+**What this does and does not show.** The tests cover equal-weight averages of
+ranks, weights from agreement, and one probe on joined representations. As an
+upper bound on any weighted average of two detectors, the weight was also chosen
+for each species with that species' own labels: mean AP rose from 0.53 to 0.56
+for promoters, from 0.36 to 0.38 for open chromatin with AlphaGenome (0.31 to
+0.36 with Borzoi), from 0.33 to 0.35 for enhancers (0.25 to 0.31 with Borzoi),
+and by at most 0.01 on the grasses. Averaging scores therefore has a few
+hundredths to give at best, even with ideal weights. Not tested: fine-tuning one
+model with another model's representation as a second input, training models on
+each other's confident calls in the target genome, and combining at the level of
+called regions. The result is about these averaging methods, not about whether
+the models hold complementary information.
 
 ## 9. What the evaluation hid
 

@@ -36,11 +36,13 @@ clade. Every figure below is for a species left out of training.
   (zebrafish: 0.46 and 0.42 alone, 0.59 joined; maize: 0.19 and 0.19, 0.33
   joined), and it is the best shipped detector for mammalian open chromatin
   (0.42–0.58, against 0.18–0.22 for the language model alone). Once the language
-  model is fine-tuned, combining adds little: averaging its scores with those of
-  a track-model probe raised promoter precision in human, mouse and rat (0.70 →
-  0.78) and lowered it in 11 of the other 12 species, and the mean of 11
-  detectors was far below the best single one. The job is therefore given to the
-  best-suited model, by feature and clade ([docs/findings.md
+  model is fine-tuned, averaging detectors adds little: its scores averaged with
+  those of a track-model probe raised promoter precision in human, mouse and rat
+  (0.70 → 0.78) and lowered it in 11 of the other 12 species, and the mean of 11
+  detectors was far below the best single one. Only averages of scores and
+  probes on joined representations were tested; training two models jointly was
+  not. Each job is therefore given to the best-suited model, by feature and
+  clade ([docs/findings.md
   §8](docs/findings.md#8-what-was-tried-and-did-not-help)).
 
 These figures describe transfer to the species that were tested. They are not a
