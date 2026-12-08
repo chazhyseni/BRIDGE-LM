@@ -299,15 +299,17 @@ in a row:
 | enhancer: rat | 0.23 | 0.42 | 0.41 | 0.46 |
 | enhancer: three non-mammals | 0.16 | 0.05 | 0.14 | 0.11 |
 
-With these averages the combination wins in two places: promoters of human,
-mouse and rat, and the chromatin of rat, the one mammal the track models never
-saw (0.47 against 0.42 for the best single detector; one species, and within the
-±0.1 of this metric). Elsewhere the better single detector was at least as good:
-the fine-tuned language model outside mammals, and AlphaGenome for the chromatin
-of human and mouse, which it was trained on. On held-out grasses, where both
-models carry signal, a probe on PlantCaduceus alone reached 0.34–0.53, joined
-with GENERator 0.27–0.53, averaged with a GENERator probe 0.27–0.49. No averaged
-detector ships.
+Differences were tested by resampling the windows of a species, the same
+windows for both detectors (95% intervals). Averaging the fine-tuned model
+with the AlphaGenome probe raised promoter precision in human, mouse and rat
+together by 0.08 (0.01 to 0.13; no single species resolved) and lowered it in
+the other twelve by 0.07 (0.04 to 0.10). For rat chromatin, the one mammal the
+track models never saw, the three-way average led the best single detector by
+0.05 (−0.07 to 0.12), which is not resolved. Outside mammals the average was
+below the fine-tuned model alone by 0.08 for open chromatin (0.06 to 0.11). On
+held-out grasses, where both models carry signal, a probe on PlantCaduceus
+alone reached 0.34–0.53, joined with GENERator 0.27–0.53, averaged with a
+GENERator probe 0.27–0.49 (not resampled). No averaged detector ships.
 
 **What this does and does not show.** The tests cover equal-weight averages of
 ranks, weights from agreement, and one probe on joined representations. As an
@@ -390,22 +392,24 @@ the models hold complementary information.
    | fly 2L, open chromatin | 0.48 / 0.35 | 0.57 / 0.22 (fine-tuned, 5% called) | 442 calls, 0.52 / 0.15 |
    | *Arabidopsis* chr4, open chromatin | 0.62 / 0.46 | 0.80 / 0.22 (fine-tuned, 5% called) | 165 calls, 0.77 / 0.05 |
 
-For promoters the detector rediscovers annotated gene starts with lower recall.
-EPDnew lists only promoters of annotated genes, so this reference cannot credit
-a promoter the annotation misses, and these annotations rest on transcript data
-that a new genome lacks; gene models predicted from sequence were not compared.
-For open chromatin the detector adds regions away from gene starts in mouse and
-few in the two compact genomes. In mouse, CpG islands alone gave 0.61 / 0.46 for
-promoters. Conserved elements (phastCons) taken whole as calls gave a precision
-of 0.01–0.09; they include coding exons, so that is a crude use and not a test
-of conservation as evidence.
+   For promoters the detector rediscovers annotated gene starts with lower
+   recall. EPDnew lists only promoters of annotated genes, so this reference
+   cannot credit a promoter the annotation misses, and these annotations rest
+   on transcript data that a new genome lacks; gene models predicted from
+   sequence were not compared. For open chromatin the detector adds regions
+   away from gene starts in mouse and few in the two compact genomes. In mouse,
+   CpG islands alone gave 0.61 / 0.46 for promoters. Conserved elements
+   (phastCons) taken whole as calls gave a precision of 0.01–0.09; they include
+   coding exons, so that is a crude use and not a test of conservation.
 8. **Sampling noise of the ranking test.** Resampling the windows of each
-   held-out species 300 times (fine-tuned folds) gave 95% intervals for the
-   precision of the top 1% with a median width of 0.16 for promoters, 0.13 for
-   open chromatin and 0.10 for enhancers. A difference of a few hundredths
-   between two detectors on one species, which is the size of most differences
-   in §8, is inside this noise. Each fold was trained once, so variation between
-   training runs is not included.
+   held-out species (fine-tuned folds) gave 95% intervals for the precision of
+   the top 1% with a median width of 0.16 for promoters, 0.13 for open
+   chromatin and 0.10 for enhancers. For the difference between two detectors
+   on the same resampled windows the median width was about 0.2 for promoters
+   and 0.12–0.16 for the other two, so a difference on one species is resolved
+   only above roughly 0.06–0.10. Windows were resampled singly, and each fold was
+   trained once, so dependence between windows and variation between training
+   runs are not included.
 
 ## 10. The enhancer detectors do not separate enhancers from other open chromatin
 
