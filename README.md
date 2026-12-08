@@ -54,7 +54,7 @@ the first design, and what each correction bought, is in
 
 | Use | Verdict | Evidence, species held out of training |
 | --- | --- | --- |
-| promoters of a vertebrate or a plant | works | scans: *Arabidopsis* 71% of calls right, 79% of promoters found; mouse 77% and 55% |
+| promoters of a vertebrate or a plant | works, but an existing gene annotation does better (below) | scans: *Arabidopsis* 71% of calls right, 79% of promoters found; mouse 77% and 55% |
 | promoters of an insect, nematode or yeast | a ranked list of candidates, not an annotation | fly scan: 49% of calls right, 73% of promoters found |
 | open chromatin of a mammal | works, through Borzoi's training on human and mouse | mouse scan: 65% of calls right, 47% of regions found; rat, which Borzoi never saw: 46% and 36% |
 | open chromatin of a grass | a ranking that is enriched when other grasses are in training; no grass was scanned | ranking test: 39–48% of the top-scoring 1% are open chromatin |
@@ -64,8 +64,8 @@ the first design, and what each correction bought, is in
 
 What the package is for, given that:
 
-1. **Calling promoters** in a vertebrate or plant genome that has no
-   transcription-start data.
+1. **Calling promoters** in a vertebrate or plant genome that has neither
+   transcription-start data nor a gene annotation.
 2. **Shortlisting regions for experiments.** In the ranking test the top
    promoter windows were 23 to 79 times richer in promoters than random windows
    (*Plasmodium* excepted), and the top open-chromatin windows 12 to 58 times.
@@ -88,9 +88,22 @@ Two things to weigh against this:
   frequencies 0.51, and by AUROC G+C content alone does as well as the 6-mers.
   The gain over 6-mers is where composition fails: from 0.04 to 0.72 in
   zebrafish, 0.04 to 0.54 in *Arabidopsis*, 0.05 to 0.46 in fly.
-- **It was not compared with the two usual alternatives:** taking promoters from
-  the 5′ ends of a gene annotation, and projecting the elements of a related
-  species through a genome alignment.
+- **A gene annotation gives better promoters.** In the three scanned regions,
+  calling 250 bp either side of every annotated transcript start was right for
+  65–82% of calls and found 80–100% of the reference promoters. The detector
+  found 53–79% at similar or lower precision, and its calls away from annotated
+  starts were almost all wrong (0 of 12 in mouse, 0 of 561 in fly, 6% of 207 in
+  *Arabidopsis*). Two reservations: these annotations were built with transcript
+  data from the species itself, which a new genome lacks, and the reference
+  lists only promoters of annotated genes, so it cannot credit a promoter the
+  annotation misses. Predicted gene models were not compared.
+- **Open chromatin away from genes is where a detector adds something.** In
+  mouse, calls away from annotated starts were right 61% of the time and held
+  37% of all reference regions. In *Arabidopsis* and fly they held 5% and 15%,
+  while annotated starts alone held 46% and 35% ([docs/findings.md
+  §9](docs/findings.md#9-what-the-evaluation-hid)).
+- **Projection from a related species was not compared:** carrying its elements
+  over through a genome alignment.
 
 ## What is new here, and what is not
 

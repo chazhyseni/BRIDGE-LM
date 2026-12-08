@@ -376,6 +376,36 @@ the models hold complementary information.
    boundary error 6.8 kb); the stored thresholds of GENERator open-chromatin
    probes called 36–49% of a 6 Mb region of the same arm. Every scan now reports
    the fraction of sequence called and warns above 25%.
+7. **No comparison with a gene annotation.** Calls of 250 bp either side of
+   every annotated transcript start (RefSeq for mouse and fly, TAIR10.1 for
+   *Arabidopsis*) were scored on the scanned regions like detector calls.
+   Precision / recall by element:
+
+   | Region, feature | Annotated starts | Detector | Detector calls away from annotated starts |
+   | --- | --- | --- | --- |
+   | mouse chr19, promoters | 0.74 / 0.80 | 0.77 / 0.53 (fine-tuned) | 12 calls, none right |
+   | fly 2L, promoters | 0.82 / 1.00 | 0.49 / 0.73 (fine-tuned, 10% called) | 561 calls, none right |
+   | *Arabidopsis* chr4, promoters | 0.65 / 0.92 | 0.71 / 0.79 (fine-tuned, 10% called) | 207 calls, 0.06 / 0.01 |
+   | mouse chr19, open chromatin | 0.63 / 0.09 | 0.65 / 0.47 (GENERator+Borzoi) | 381 calls, 0.61 / 0.37 |
+   | fly 2L, open chromatin | 0.48 / 0.35 | 0.57 / 0.22 (fine-tuned, 5% called) | 442 calls, 0.52 / 0.15 |
+   | *Arabidopsis* chr4, open chromatin | 0.62 / 0.46 | 0.80 / 0.22 (fine-tuned, 5% called) | 165 calls, 0.77 / 0.05 |
+
+For promoters the detector rediscovers annotated gene starts with lower recall.
+EPDnew lists only promoters of annotated genes, so this reference cannot credit
+a promoter the annotation misses, and these annotations rest on transcript data
+that a new genome lacks; gene models predicted from sequence were not compared.
+For open chromatin the detector adds regions away from gene starts in mouse and
+few in the two compact genomes. In mouse, CpG islands alone gave 0.61 / 0.46 for
+promoters. Conserved elements (phastCons) taken whole as calls gave a precision
+of 0.01–0.09; they include coding exons, so that is a crude use and not a test
+of conservation as evidence.
+8. **Sampling noise of the ranking test.** Resampling the windows of each
+   held-out species 300 times (fine-tuned folds) gave 95% intervals for the
+   precision of the top 1% with a median width of 0.16 for promoters, 0.13 for
+   open chromatin and 0.10 for enhancers. A difference of a few hundredths
+   between two detectors on one species, which is the size of most differences
+   in §8, is inside this noise. Each fold was trained once, so variation between
+   training runs is not included.
 
 ## 10. The enhancer detectors do not separate enhancers from other open chromatin
 
