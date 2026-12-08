@@ -32,8 +32,7 @@ clade. Every figure below is for a species left out of training.
   trained on mammalian chromatin tracks does well (42–58%).
 - **Enhancers** are not told apart from other open chromatin by the shipped
   detectors, which were trained on labels with no evidence of enhancer
-  function. Labels with stated evidence, and what they contain, are in
-  [docs/results.md §2](docs/results.md#2-enhancer-labels).
+  function.
 - **Combining models.** While the models were frozen, one probe on a language
   model joined with a track model beat both of its parts for promoters
   (zebrafish: 0.46 and 0.42 alone, 0.59 joined; maize: 0.19 and 0.19, 0.33
@@ -52,6 +51,34 @@ These figures describe transfer to the species that were tested. They are not a
 guarantee for a new genome, whose calls cannot be checked. What was wrong with
 the first design, and what each correction bought, is in
 [docs/findings.md](docs/findings.md).
+
+**Measured since, on whole stretches of genome.** The figures above come from
+windows drawn for a ranking test. The work in
+[docs/results.md](docs/results.md) scores every 500 bp tile of megabase blocks
+placed at random in eight genomes, under rules fixed beforehand
+([docs/protocol.md](docs/protocol.md)). The measure is average precision
+(AP): the mean, over the true elements, of the share of true elements among
+the tiles scored at least as high. The eight are the species the methods
+were developed on. The species set aside for a final test have not been
+scored, so nothing below is a claim about a new genome yet, and the
+combinations are scripts ([`scripts/lattice/`](scripts/lattice)), not
+installed commands.
+
+- **Sequence models and gene models together find transcription starts
+  better than either alone.** With genes predicted from the assembly, AP rose
+  over the predicted gene start in 7 of 8 species (mean +0.14) and over the
+  best sequence model in all 8 (+0.14). With a curated annotation in place of
+  predicted genes, the combination beat the annotation alone in 7 of 8
+  (+0.11). The gene predictor had seen the annotation of all eight species.
+- **Combining sequence models with each other still gains little:** +0.02
+  for transcription starts, nothing for open chromatin away from genes.
+- **Enhancer labels were part of the problem.** A probe trained on enhancer
+  candidates from EnhancerAtlas 3.0 and the ENCODE registry, after the checks
+  of [docs/results.md §2](docs/results.md#2-enhancer-labels), ranks candidate
+  enhancers better than the same probe trained on the old labels (+0.11 AP).
+  Candidates are intervals called from chromatin assays. Against enhancers
+  tested in reporter assays every detector stays weak: an area under the ROC
+  curve of 0.55–0.67 on VISTA, where 0.5 is random.
 
 ## What you can and cannot do with it
 
@@ -99,7 +126,9 @@ Two things to weigh against this:
   *Arabidopsis*). Two reservations: these annotations were built with transcript
   data from the species itself, which a new genome lacks, and the reference
   lists only promoters of annotated genes, so it cannot credit a promoter the
-  annotation misses. Predicted gene models were not compared.
+  annotation misses. Predicted gene models, and either kind of gene model
+  combined with the sequence models, were measured later
+  ([docs/results.md §5](docs/results.md#5-gene-models-as-a-second-kind-of-evidence)).
 - **Open chromatin away from genes is where a detector adds something.** In
   mouse, calls away from annotated starts were right 61% of the time and held
   37% of all reference regions. In *Arabidopsis* and fly they held 5% and 15%,
@@ -331,7 +360,7 @@ Every command, option and file format: [docs/usage.md](docs/usage.md).
 | [docs/methodology.md](docs/methodology.md) | how each step works, **why** it is built that way, what it hands to the next |
 | [docs/findings.md](docs/findings.md) | what was wrong with the first design, every experiment that tested it, what did not help, what GENEB does and does not show |
 | [docs/protocol.md](docs/protocol.md) | the evaluation fixed for new work: tiers of input, targets, test lattice, sealed species, baselines, when a combination counts |
-| [docs/results.md](docs/results.md) | what has been measured under that protocol: the test lattice, the enhancer labels, the baselines every method must beat |
+| [docs/results.md](docs/results.md) | what has been measured under that protocol: baselines, sequence models, gene models as a second kind of evidence, enhancer candidates, reporter-tested enhancers, what is and is not established |
 | [docs/reference-detectors.md](docs/reference-detectors.md) | what ships, the data, accuracy per held-out species and per scanned chromosome, which detector for which genome |
 | [docs/encoders.md](docs/encoders.md) | the 24 encoders, their options, measured comparison, requirements, licences |
 | [docs/usage.md](docs/usage.md) | commands, options, formats, HTTP and Python APIs |
