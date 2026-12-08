@@ -1,7 +1,7 @@
 # Evaluation protocol
 
 Fixed on 2026-12-08, before any of the work it governs. It replaces the ranking
-test of [methodology.md §4](methodology.md#4-detector-evaluation) as the basis
+test of [methodology.md §8](methodology.md#8-evaluation-what-each-number-means) as the basis
 for claims about new work; the reasons are in
 [findings.md §9](findings.md#9-what-the-evaluation-hid). Results measured under
 it are added to [findings.md](findings.md) whatever they are. A change to this
