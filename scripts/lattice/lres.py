@@ -1,7 +1,8 @@
 """All available methods on the lattice: AP at native prevalence with block-bootstrap intervals, per species and target.
-usage: lres.py [SPECIES...] -> results.json, table on stdout"""
+usage: lres.py [SPECIES...] -> results.json (env RESULTS names another file), table on stdout"""
 
 import json
+import os
 import sys
 
 import leval as L
@@ -34,11 +35,15 @@ def methods(lat, target):
     p = HUB / sp / f"ft_{f}.npy"
     if p.exists():
         out["fine-tuned GENERator"] = np.load(p)
+    p = HUB / sp / f"ft2_{f}.npy"  # fine-tuned on the tile tables of train_tiles.py (ft2_job.py)
+    if p.exists():
+        out["fine-tuned, tile tables"] = np.load(p)
     return out
 
 
 if __name__ == "__main__":
-    res = {}
+    path = L.ROOT / os.environ.get("RESULTS", "results.json")  # named species are merged into an existing file
+    res = json.load(open(path)) if sys.argv[1:] and path.exists() else {}
     for sp in sys.argv[1:] or L.SPECIES:
         lat = L.Lattice(sp)
         R = L.resamples(lat, 1000)
@@ -57,4 +62,4 @@ if __name__ == "__main__":
                     f" n+ {p['npos']:5d} recall@P.5 {p['recall_p50']:.2f} top1000 {p['top1000']:.2f}",
                     flush=True,
                 )
-    json.dump(res, open(L.ROOT / "results.json", "w"), indent=1)
+    json.dump(res, open(path, "w"), indent=1)

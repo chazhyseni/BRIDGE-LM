@@ -1,8 +1,11 @@
 """Combiner over evidence of different kinds (docs/protocol.md §6): gradient-boosted trees trained on the lattice
 tiles of the other species, applied to the held-out species. Every sequence score of a tile comes from a model
 that saw no label of the tile's species (held-out fine-tuned fold, leave-one-species-out probe).
-usage: lstack.py TARGET [VARIANT...] -> lattice/SPECIES/stack_{TARGET}.{VARIANT}.npy"""
+usage: lstack.py TARGET [VARIANT...] -> lattice/SPECIES/stack_{TARGET}.{VARIANT}.npy
+env: SPECIES (comma list; default the development species). A species outside them, such as a sealed one,
+     gets a combiner trained on all eight development species."""
 
+import os
 import sys
 
 import leval as L
@@ -21,6 +24,11 @@ VARIANTS = {  # which kinds of evidence a variant may see
     "seq+geo": ("ft", "probe", "desc", "geo"),  # T1: sequence models and predicted gene models
     "annot": ("annot", "desc"),  # T1: curated annotation alone
     "seq+annot": ("ft", "probe", "desc", "annot"),  # T1: sequence models and curated annotation
+    # the same with the detectors fine-tuned on the tile tables (ft2_job.py) in place of the first ones
+    "seq2": ("ft2", "probe", "desc"),
+    "seq2-noborzoi": ("ft2", "probe13", "desc"),
+    "seq2+geo": ("ft2", "probe", "desc", "geo"),
+    "seq2+annot": ("ft2", "probe", "desc", "annot"),
 }
 
 
@@ -33,10 +41,11 @@ def columns(sp, kinds):
         names.append(name)
 
     nan = np.full(lat.n, np.nan, dtype=np.float32)
-    if "ft" in kinds:
-        for f in FEATURES:
-            p = HUB / sp / f"ft_{f}.npy"
-            add(f"ft {f}", np.load(p) if p.exists() else nan)
+    for tag in ("ft", "ft2"):
+        if tag in kinds:
+            for f in FEATURES:
+                p = HUB / sp / f"{tag}_{f}.npy"
+                add(f"ft {f}", np.load(p) if p.exists() else nan)
     if "probe" in kinds or "probe13" in kinds:
         for f in FEATURES:
             for e in ("l13", "borzoi") if "probe" in kinds else ("l13",):
@@ -97,7 +106,7 @@ def fit_apply(target, variant, held, seed=0, species=None):
 if __name__ == "__main__":
     target = sys.argv[1]
     for variant in sys.argv[2:] or list(VARIANTS):
-        for sp in L.SPECIES:
+        for sp in os.environ.get("SPECIES", ",".join(L.SPECIES)).split(","):
             lat = L.Lattice(sp)
             if target not in lat.y:
                 continue

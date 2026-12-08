@@ -9,7 +9,9 @@ import leval as L
 import lres
 import numpy as np
 
-SINGLE_T0 = ["fine-tuned GENERator", "probe l13", "probe borzoi", "probe l13+borzoi", "probe kmer", "G+C", "CpG o/e"]
+FIRST = ["fine-tuned GENERator", "probe l13", "probe borzoi", "probe l13+borzoi", "probe kmer", "G+C", "CpG o/e"]
+NEW = "fine-tuned, tile tables"  # detectors of ft2_job.py
+SINGLE_T0 = [*FIRST, NEW]
 
 
 def mean_ap(target, name, species):
@@ -57,6 +59,27 @@ for target in ("tss", "open_distal", "enh_distal"):
         ("stack seq+geo", "lattice-trained l13+borzoi"),
         ("stack seq-noborzoi", "lattice-trained l13"),
         ("stack seq+geo", best0),
+        # the detectors fine-tuned on the tile tables, alone and as inputs of the combiner
+        (NEW, "fine-tuned GENERator"),
+        (NEW, "probe l13"),
+        (NEW, "probe l13+borzoi"),
+        (NEW, "lattice-trained l13"),
+        (NEW, "lattice-trained l13+borzoi"),
+        ("stack seq2", "stack seq"),
+        ("stack seq2-noborzoi", "stack seq-noborzoi"),
+        ("stack seq2+geo", "stack seq+geo"),
+        ("stack seq2+annot", "stack seq+annot"),
+        ("stack seq2", best0),
+        ("stack seq2", NEW),
+        ("stack seq2-noborzoi", NEW),
+        ("stack seq2+geo", best0),
+        ("stack seq2+geo", best1),
+        ("stack seq2+geo", NEW),
+        ("stack seq2+geo", "predicted gene start"),
+        ("stack seq2+geo", "stack geo"),
+        ("stack seq2+geo", "stack seq2"),
+        ("stack seq2+annot", "annotated start"),
+        ("stack seq2+annot", "stack annot"),
     ]
     pairs = list(dict.fromkeys(pairs))
     out[target] = {"single_mean_ap": aps, "best_single_T0": best0, "best_single_T1_predicted": best1, "pairs": {}}

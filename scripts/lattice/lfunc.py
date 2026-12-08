@@ -45,6 +45,9 @@ def window_scores():
         p = OUT / f"ft_{f}.npy"
         if p.exists():
             S[f"fine-tuned {f} fold"] = np.load(p).astype(float)
+        p = OUT / f"ft2_{f}.npy"  # func2_job.py: folds fine-tuned on the tile tables
+        if p.exists():
+            S[f"fine-tuned {f} fold, tile tables"] = np.load(p).astype(float)
     xk = kmer()
     emb = {"l13": x13, "kmer": xk}
 

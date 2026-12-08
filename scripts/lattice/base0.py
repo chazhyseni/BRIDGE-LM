@@ -1,13 +1,14 @@
 """Model-free baselines on the lattice: G+C, CpG observed/expected, proximity to an annotated transcript start."""
 
 import json
+import sys
 import time
 
 import leval as L
 import numpy as np
 
 out = {}
-for sp in L.SPECIES:
+for sp in sys.argv[1:] or L.SPECIES:
     t0 = time.time()
     lat = L.Lattice(sp)
     cpg_path = L.ROOT / sp / "cpg.npy"

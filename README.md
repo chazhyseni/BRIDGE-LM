@@ -52,34 +52,6 @@ guarantee for a new genome, whose calls cannot be checked. What was wrong with
 the first design, and what each correction bought, is in
 [docs/findings.md](docs/findings.md).
 
-**Measured since, on whole stretches of genome.** The figures above come from
-windows drawn for a ranking test. The work in
-[docs/results.md](docs/results.md) scores every 500 bp tile of megabase blocks
-placed at random in eight genomes, under rules fixed beforehand
-([docs/protocol.md](docs/protocol.md)). The measure is average precision
-(AP): the mean, over the true elements, of the share of true elements among
-the tiles scored at least as high. The eight are the species the methods
-were developed on. The species set aside for a final test have not been
-scored, so nothing below is a claim about a new genome yet, and the
-combinations are scripts ([`scripts/lattice/`](scripts/lattice)), not
-installed commands.
-
-- **Sequence models and gene models together find transcription starts
-  better than either alone.** With genes predicted from the assembly, AP rose
-  over the predicted gene start in 7 of 8 species (mean +0.16) and over the
-  best sequence model in all 8 (+0.14). With a curated annotation in place of
-  predicted genes, the combination beat the annotation alone in 7 of 8
-  (+0.13). The gene predictor had seen the annotation of all eight species.
-- **Combining sequence models with each other still gains little:** +0.02
-  for transcription starts, nothing for open chromatin away from genes.
-- **Enhancer labels were part of the problem.** A probe trained on enhancer
-  candidates from EnhancerAtlas 3.0 and the ENCODE registry, after the checks
-  of [docs/results.md §2](docs/results.md#2-enhancer-labels), ranks candidate
-  enhancers better than the same probe trained on the old labels (+0.11 AP).
-  Candidates are intervals called from chromatin assays. Against enhancers
-  tested in reporter assays every detector stays weak: an area under the ROC
-  curve of 0.55–0.67 on VISTA, where 0.5 is random.
-
 ## What you can and cannot do with it
 
 | Use | Verdict | Evidence, species held out of training |
