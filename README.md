@@ -1,91 +1,159 @@
 # BRIDGE-LM
 
-**Find promoters, open chromatin and candidate enhancers in a genome that has
-no functional data, from its DNA sequence alone — and know how far to trust
-the result.**
+**Find promoters and open chromatin in a genome that has no functional data,
+from its DNA sequence alone, with accuracy measured on species left out of
+detector training.**
 
-A species has been sequenced; nobody has run CAGE or ATAC-seq on it. BRIDGE-LM
-trains a classifier on species where such elements are known, on top of a DNA
-sequence model, and scans the new genome with it. Every accuracy reported
-for its reference detectors was measured on a species left out of their
-training.
+BRIDGE-LM is for an assembled genome of a species on which nobody has run CAGE,
+ATAC-seq or ChIP-seq, the assays that locate promoters and open chromatin. It
+learns what such elements look like from species in which they have been mapped,
+scans the new genome, and writes scored BED intervals: predicted promoters and
+predicted open chromatin, from which candidate distal enhancers can be selected.
 
-**Goal.** One tested procedure that takes labelled elements of some species
-and a genome of another, and returns called elements with a measured
-expectation of how many are right — for any sequence model, so that the
-choice of model is settled by measurement on held-out species and not by a
-leaderboard.
+**Goal.** A bridge between DNA sequence models: for each prediction job, use the
+models best suited to it, and combine them where together they find what none of
+them finds alone. Which model, and which combination, is settled by measurement
+on species left out of training, not by a leaderboard.
 
-**Outcome.** Promoters transfer across eukaryotes; chromatin transfers
-within a clade. With each species held out of training in turn, the
-top-ranked 1% of windows of the fine-tuned promoter detector were promoters
-in 65–79% of cases in seven vertebrates, 54–55% in two plants and 23–46% in
-two insects, a nematode and two yeasts (chance: 1%); on *Plasmodium* it
-failed (8%). Scanning 6 Mb of *Arabidopsis* and of fly with detectors that
-never saw them, 71% and 49% of the promoter calls were annotated promoters,
-and 79% and 73% of the annotated promoters were called. Open chromatin is
-harder: 39–48% in grasses when other grasses are in training, 12–33%
-elsewhere outside mammals, and in mammals only a detector built on a model
-that was itself trained on mammalian chromatin tracks does well (42–58%).
-Enhancers are not told apart from other open chromatin. What was wrong with
+**Outcome.** Promoters transfer across eukaryotes; chromatin transfers within a
+clade. Every figure below is for a species left out of training.
+
+- **Promoters, ranking test.** When 1% of windows are promoters, the top-scoring
+  1% of the fine-tuned detector were promoters in 65–79% of cases in seven
+  vertebrates, 54–55% in two plants and 23–46% in two insects, a nematode and
+  two yeasts. Chance is 1%. *Plasmodium* failed (8%).
+- **Promoters, genome scans.** In 6 Mb of *Arabidopsis* and 6 Mb of fly, 71% and
+  49% of the promoter calls were annotated promoters, and 79% and 73% of the
+  annotated promoters were called.
+- **Open chromatin, ranking test.** By the same measure (the share of the
+  top-scoring 1% that is open chromatin when 1% of windows are): 39–48% in
+  grasses when other grasses are in training, and 12–33% in the other species
+  outside mammals. In mammals only a detector built on a model that was itself
+  trained on mammalian chromatin tracks does well (42–58%).
+- **Enhancers** are not told apart from other open chromatin.
+- **Combining models.** One probe on a language model joined with a track model
+  beat both of its parts for promoters while the models were frozen (zebrafish:
+  0.46 and 0.42 alone, 0.59 joined; maize: 0.19 and 0.19, 0.33 joined), and it
+  is the best detector for mammalian open chromatin (0.42–0.58, against
+  0.18–0.22 for the language model alone). Fine-tuning the language model then
+  overtook the joined pair for promoters; the fine-tuned model was not joined
+  with a track model. Averaging many detectors does not work: the mean of 11 was
+  well below the best single one ([docs/findings.md
+  §8](docs/findings.md#8-what-was-tried-and-did-not-help)).
+
+These figures describe transfer to the species that were tested. They are not a
+guarantee for a new genome, whose calls cannot be checked. What was wrong with
 the first design, and what each correction bought, is in
 [docs/findings.md](docs/findings.md).
 
+## What you can and cannot do with it
+
+| Use | Verdict | Evidence, species held out of training |
+| --- | --- | --- |
+| promoters of a vertebrate or a plant | works | scans: *Arabidopsis* 71% of calls right, 79% of promoters found; mouse 77% and 55% |
+| promoters of an insect, nematode or yeast | a ranked list of candidates, not an annotation | fly scan: 49% of calls right, 73% of promoters found |
+| open chromatin of a mammal | works, through Borzoi's training on human and mouse | mouse scan: 65% of calls right, 47% of regions found; rat, which Borzoi never saw: 46% and 36% |
+| open chromatin of a grass | a ranking that is enriched when other grasses are in training; no grass was scanned | ranking test: 39–48% of the top-scoring 1% are open chromatin |
+| open chromatin of a compact genome (*Arabidopsis*, fly) | a short list that is mostly right and misses most elements | *Arabidopsis* scan: 80% of calls right, 22% of regions found; fly: 57% and 22% |
+| enhancers | does not work | fly scan: 5% of calls right; mouse: 27% at best |
+| a clade with no annotated relative | does not work | *Plasmodium* promoters: 8% in the ranking test |
+
+What the package is for, given that:
+
+1. **Calling promoters** in a vertebrate or plant genome that has no
+   transcription-start data.
+2. **Shortlisting regions for experiments.** In the ranking test the top
+   promoter windows were 23 to 79 times richer in promoters than random windows
+   (*Plasmodium* excepted), and the top open-chromatin windows 12 to 58 times.
+3. **Training a detector for your own clade** when related species have
+   annotations, and measuring it on a held-out species before relying on it.
+   Relatives in training were the largest effect measured: adding three other
+   grasses raised the average precision for open chromatin of a held-out grass
+   from 0.03–0.08 to 0.21–0.46 (average precision summarises all thresholds, not
+   only the top 1%; chance is again 0.01).
+4. **Combining models for one job.** A window model can be joined with a dense
+   model in one detector (`WINDOW+DENSE`), a cheap detector can screen for an
+   expensive one (`--screen`), and the detector is chosen by feature and clade.
+   Every model sits behind the same interface and goes through the same test, so
+   a combination is compared with its parts on equal terms.
+
+Two things to weigh against this:
+
+- **In mammals the promoter detector adds little to base composition.** In the
+  ranking test the fine-tuned detector reached 0.72 and a detector on 6-mer
+  frequencies 0.51, and by AUROC G+C content alone does as well as the 6-mers.
+  The gain over 6-mers is where composition fails: from 0.04 to 0.72 in
+  zebrafish, 0.04 to 0.54 in *Arabidopsis*, 0.05 to 0.46 in fly.
+- **It was not compared with the two usual alternatives:** taking promoters from
+  the 5′ ends of a gene annotation, and projecting the elements of a related
+  species through a genome alignment.
+
 ## What is new here, and what is not
 
-**Not new.** Probing frozen DNA language models with logistic regression
-(the protocol of GENEB and other benchmarks). Low-rank fine-tuning (LoRA).
-The sequence models themselves — GENERator, Nucleotide Transformer, Borzoi,
-AlphaGenome and the others are used as released. Training regulatory
-classifiers on several species and testing on one left out (Kaplow et al.
-2022, among others). The annotations: EPDnew, ChIP-Atlas, DANIO-CODE,
-PlantDeepSEA, ENCODE.
+**Terms.** An *encoder* turns DNA into numbers that describe it: 6-mer counts,
+or the internal representation of a DNA sequence model. A *probe* is the linear
+model that turns those numbers into a score; with a *frozen* encoder the probe
+is all that is trained. *Fine-tuning* also adjusts the encoder; the adjustments
+are kept in a small *adapter* file (low-rank adaptation, LoRA). A *trunk* is the
+body of a model that was trained to predict assay tracks (Enformer, Borzoi,
+AlphaGenome), used here as an encoder. A *detector* is what is shipped and
+scanned with: the encoder specification, the adapter if there is one, the probe,
+and calling thresholds.
+
+**Not new.** Training a linear classifier on a frozen DNA language model (the
+protocol of GENEB and other benchmarks). Low-rank fine-tuning. The sequence
+models themselves: GENERator, Nucleotide Transformer, Borzoi, AlphaGenome and
+the others are used as released. Training regulatory classifiers on several
+species and testing on one left out (Kaplow et al. 2022, among others). The
+annotations: EPDnew, ChIP-Atlas, DANIO-CODE, PlantDeepSEA, ENCODE.
 
 **What this adds.**
 
-1. **One protocol for every model, judged where it matters.** 24 encoders
-   — 6-mer composition, DNA language models, the trunks of sequence-to-
-   function models, and combinations — sit behind one interface, and 22 of
-   them went through the same training and evaluation on species held out
-   of training, against ordinary genomic sequence at the rarity elements
-   have in a genome; the detectors that ship were also run over
-   chromosomes. Published benchmarks test each model within a task; they do
-   not test transfer to an unprofiled species, which is the use.
-2. **A measured account of what makes transfer work and what does not**
-   ([docs/findings.md](docs/findings.md)). Fine-tuning the model instead of
-   probing it, reading a causal model at a middle layer, and having
-   relatives of the target among the training species each raised held-out
-   precision: the first two by about 40% on average, and all three two- to
-   eight-fold where the first design was weakest. A non-linear classifier,
-   larger models and added models did not. The good vertebrate results of
-   track-supervised models were inherited from their training on human and
-   mouse, and end at the amniotes.
+1. **One interface, so that models can be combined and compared.** 24 encoders
+   sit behind it: 6-mer composition, DNA language models, the trunks of
+   track-predicting models, and joined pairs of a window model and a dense
+   model. 22 of them went through the same training and the same test: species
+   held out of training, against ordinary genomic sequence, with elements as
+   rare as they are in a genome. The detectors that ship were also run over
+   chromosomes. Published benchmarks test each model within a task; they do not
+   test transfer to an unprofiled species.
+2. **A measured account of what makes transfer work**
+   ([docs/findings.md](docs/findings.md)). Three changes raised accuracy on
+   held-out species. Reading GENERator at a middle layer instead of its last
+   raised the mean average precision for promoters from 0.32 to 0.46.
+   Fine-tuning it, with that read-out, raised the mean precision of the top 1%
+   from 0.38 for the first design to 0.53. Adding three related grasses to
+   training raised the average precision for open chromatin of a held-out grass
+   four- to eight-fold. A non-linear classifier, larger models and additional
+   models did not help. The good vertebrate results of track-trained models were
+   inherited from their training on human and mouse, and stop at the amniotes.
 3. **Calling that survives a change of genome.** Thresholds are set on the
    genome being scanned, repeats can be left out, and every scan reports how
-   much it called. Stored thresholds from another species called most of a
-   fly chromosome arm.
-4. **Reference detectors with their measured limits**, ready to run, chosen
-   per clade, and adaptable to a few known elements of the target species.
+   much it called. Stored thresholds from another species called most of a fly
+   chromosome arm.
+4. **Reference detectors with their measured limits**, ready to run, chosen per
+   clade, and adaptable to a few known elements of the target species.
 
 ## How it fits
 
 BRIDGE-LM answers one question for genomes without assays: *where are the
-regulatory elements of this genome?* Its output is BED intervals with
-scores. Where assays exist, use them: a peak set from the species' own
-ATAC-seq is better evidence than any call made here. The calls are
-candidates for what comes next: choosing regions to test, to compare across
-species, or to analyse with models of element activity.
+regulatory elements of this genome?* Its output is BED intervals with scores.
+Where assays exist, use them: a peak set from the species' own ATAC-seq is
+better evidence than any call made here. The calls are candidates for what comes
+next: choosing regions to test, to compare across species, or to analyse with
+models of element activity.
 
 | Step | Consumes | Writes | What the next step does with it |
 | --- | --- | --- | --- |
-| `bridge make-dataset` | genome FASTA, BED of known elements (any species that has them) | table of windows (500 bp throughout this work): positives, background, a chromosome split, the species name | training reads sequences and labels; its split — by chromosome, or by whole species — decides what counts as unseen |
+| `bridge make-dataset` | genome FASTA, BED of known elements (any species that has them) | table of windows (500 bp throughout this work): positives, background, a chromosome split, the species name | training reads sequences and labels; the split, by chromosome or by whole species, decides what counts as unseen |
 | `bridge finetune` *or* `bridge train` | the table, an encoder name | a detector directory: classifier weights, thresholds, held-out metrics, baseline comparison (and `adapter.npz` if fine-tuned) | the scan loads it by path or name |
-| `bridge crossval` | the table | per-species held-out metrics | tells you whether the detector transfers before you rely on it |
+| `bridge crossval` | the table, an encoder name | accuracy on each species when it is held out, from probes fitted for the purpose | tells you whether this encoder and these training species transfer, before you rely on a detector made from them |
 | `bridge train --start-from` (optional) | a detector, a few labelled elements of the target genome | an adapted detector | scanned like any other |
 | `bridge scan` | a detector, the target genome | BED/TSV/JSON of called elements, score tracks, the fraction of sequence called | downstream tools read the BED; `evaluate-calls` reads it for testing |
 | `bridge evaluate-calls` | calls, a reference annotation (in a species that has one) | precision, recall, boundary error, what the unconfirmed calls are | the only numbers that describe a scan |
 
-Why each step is built the way it is: [docs/methodology.md](docs/methodology.md).
+Why each step is built the way it is:
+[docs/methodology.md](docs/methodology.md).
 
 ## Components
 
@@ -108,21 +176,22 @@ Why each step is built the way it is: [docs/methodology.md](docs/methodology.md)
 | any, without a GPU | `promoter-kmer` | `open_chromatin-kmer` |
 | no relative among the training species | none is reliable | none is reliable |
 
-`bridge detectors` lists all 25 and what each is for. In a
-genome that is not a training species, take the thresholds from the genome
-itself (`--call-fraction`). The reasons, and candidate enhancers:
+`bridge detectors` lists all 25 and what each is for. In a genome that is not a
+training species, take the thresholds from the genome itself
+(`--call-fraction`). The reasons, and candidate enhancers:
 [docs/reference-detectors.md](docs/reference-detectors.md#which-detector-for-which-genome).
 
 ## Results
 
-All numbers are for species held out of training
-([per species, with AUROC and average precision](docs/reference-detectors.md#per-held-out-species)).
+All numbers are for species held out of training ([per species, with AUROC and
+average precision](docs/reference-detectors.md#per-held-out-species)).
 
-**Windows.** Precision of the top-scoring 1% of windows when 1% of windows
-carry the feature (chance 0.01), mean over the held-out species of a clade.
-`-kmer`: 6-mer composition. `-generator`: probe on the frozen language model
-(the first design). `-generator-borzoi`: the same joined with the Borzoi
-trunk. `-generator-ft`: the language model fine-tuned.
+**The ranking test.** Windows of a held-out species are scored, and the test
+asks how many of the top-scoring 1% carry the feature when 1% of all windows do
+(chance 0.01). The tables give the mean over the held-out species of a clade for
+four detectors. `-kmer`: 6-mer composition. `-generator`: a probe on the frozen
+language model (the first design). `-generator-borzoi`: the same joined with the
+Borzoi trunk. `-generator-ft`: the language model fine-tuned.
 
 | promoter: held-out species | `-kmer` | `-generator` | `-generator-borzoi` | `-generator-ft` |
 | --- | --- | --- | --- | --- |
@@ -143,48 +212,56 @@ trunk. `-generator-ft`: the language model fine-tuned.
 | budding yeast | 0.07 | 0.17 | 0.23 | **0.33** |
 
 Human and mouse, two of the mammals, were in Borzoi's own training data.
-Enhancers follow open chromatin at a lower level (mammals 0.37 with the
-Borzoi trunk, 0.24 fine-tuned; elsewhere 0.16–0.17 fine-tuned).
+Enhancers follow open chromatin at a lower level (mammals 0.37 with the Borzoi
+trunk, 0.24 fine-tuned; elsewhere 0.16–0.17 fine-tuned).
 
-**Scans.** Calls against the reference annotation of the scanned region.
+**Scans.** Calls against the reference annotation of the scanned region. The
+*Arabidopsis* and fly detectors are fine-tuned detectors trained without the
+scanned species; `0.10` and `0.05` are the `--call-fraction` used ([what it
+does](docs/usage.md#1-scan-a-genome-with-a-reference-detector)).
 
-| Scan | calls | precision | recall | base-pair precision | base rate |
-| --- | --- | --- | --- | --- | --- |
-| *Arabidopsis* chr 4, 6 Mb: promoters, `--call-fraction 0.10` | 1,432 | 0.71 | 0.79 | 0.64 | 0.11 |
-| *Arabidopsis* chr 4, 6 Mb: open chromatin, `0.05` | 677 | 0.80 | 0.22 | 0.67 | 0.19 |
-| fly 2L, 6 Mb: promoters, `0.10` | 1,240 | 0.49 | 0.73 | 0.45 | 0.08 |
-| fly 2L, 6 Mb: open chromatin, `0.05` | 580 | 0.57 | 0.22 | 0.42 | 0.07 |
-| mouse chr 19, 14.6 Mb: promoters, `promoter-generator-ft`, stored threshold | 64 | 0.77 | 0.55 | 0.56 | 0.003 |
-| mouse chr 19, 14.6 Mb: open chromatin, `open_chromatin-generator-borzoi`, stored threshold | 446 | 0.65 | 0.47 | 0.41 | 0.015 |
+| Region scanned | Feature | Detector and thresholds | calls | precision | recall | base-pair precision | base rate |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| *Arabidopsis* chr 4, 6 Mb | promoters | fine-tuned, `0.10` | 1,432 | 0.71 | 0.79 | 0.64 | 0.11 |
+| *Arabidopsis* chr 4, 6 Mb | open chromatin | fine-tuned, `0.05` | 677 | 0.80 | 0.22 | 0.67 | 0.19 |
+| fly 2L, 6 Mb | promoters | fine-tuned, `0.10` | 1,240 | 0.49 | 0.73 | 0.45 | 0.08 |
+| fly 2L, 6 Mb | open chromatin | fine-tuned, `0.05` | 580 | 0.57 | 0.22 | 0.42 | 0.07 |
+| mouse chr 19, 14.6 Mb | promoters | `promoter-generator-ft`, stored threshold | 64 | 0.77 | 0.55 | 0.56 | 0.003 |
+| mouse chr 19, 14.6 Mb | open chromatin | `open_chromatin-generator-borzoi`, stored threshold | 446 | 0.65 | 0.47 | 0.41 | 0.015 |
 
-Precision and recall count elements. Base-pair precision is the share of
-called bases that lie inside reference elements; the base rate is what
+Precision is the share of calls that match a reference element; recall is the
+share of reference elements that are called. Base-pair precision is the share of
+called bases that lie inside reference elements, and the base rate is what
 calling at random would give for it.
 
 No detector was trained on windows of the species it scans here. The Borzoi
-trunk, however, was trained on mouse chromatin tracks; on rat chromosome 20,
-which it never saw, a Borzoi probe called 3,497 open regions at a precision
-of 0.46 and a recall of 0.36. A 6-mer detector on the same *Arabidopsis*
-region reached a base-pair precision of 0.20 for promoters and 0.30 for
-open chromatin.
+trunk, however, was trained on mouse chromatin tracks. On rat chromosome 20,
+which it never saw, a Borzoi probe called 3,497 open regions at a precision of
+0.46 and a recall of 0.36. For comparison, a 6-mer detector on the same
+*Arabidopsis* region reached a base-pair precision of 0.20 for promoters and
+0.30 for open chromatin.
 
 ## Limits
 
 - **Distance from the training species decides.** *Plasmodium*, which has no
   relative among the training species, is not served. Open chromatin outside
-  mammals and grasses is enriched but not delimited (a fifth of the
-  reference recovered in fly and *Arabidopsis*). Birds, reptiles and
-  amphibians have no chromatin data here at all.
-- **Sequence only.** A locus gets one score for every cell type; activity
-  that depends on cellular context cannot be predicted from this input.
-- **Enhancers are not separable from other open chromatin** by these
-  detectors (AUROC 0.65). Candidate enhancers are open-chromatin calls away
-  from promoters ([docs/usage.md](docs/usage.md#candidate-enhancers)).
-- **A reference is not the truth.** Precision is agreement with one
-  annotation, and annotations are incomplete and assay-dependent.
-- **Track-model detectors have seen human and mouse.** Their accuracy there
-  is not accuracy on novel sequence.
-- Everything else: [docs/methodology.md §11](docs/methodology.md#11-limitations).
+  mammals and grasses is enriched but not delimited (a fifth of the reference
+  recovered in fly and *Arabidopsis*). Birds, reptiles and amphibians have no
+  chromatin data here at all.
+- **Sequence only.** A locus gets one score for every cell type; activity that
+  depends on cellular context cannot be predicted from this input.
+- **Enhancers are not separable from other open chromatin** by these detectors
+  (AUROC 0.65). Candidate enhancers are open-chromatin calls away from promoters
+  ([docs/usage.md](docs/usage.md#candidate-enhancers)).
+- **A reference is not the truth.** Precision is agreement with one annotation,
+  and annotations are incomplete and assay-dependent.
+- **Track-model detectors have seen human and mouse.** Their accuracy there is
+  not accuracy on novel sequence.
+- **Not compared with annotation- or alignment-based alternatives.** The 5′ ends
+  of annotated genes, and elements projected from a related species through a
+  genome alignment, were not measured against these detectors.
+- Everything else: [docs/methodology.md
+  §11](docs/methodology.md#11-limitations).
 
 ## Installation
 
@@ -198,8 +275,7 @@ Python 3.9 or later.
 
 ## Quick start
 
-Scan a genome with a reference detector; thresholds come from the genome
-itself:
+Scan a genome with a reference detector; thresholds come from the genome itself:
 
 ```bash
 bridge detectors
@@ -207,9 +283,9 @@ bridge scan --model promoter-generator-ft --fasta genome.fa --out calls/promoter
     --call-fraction 0.01 --bedgraph
 ```
 
-No GPU: `--model promoter-kmer --max-masked-fraction 0.5` (soft-masked
-FASTA; it leaves out windows that are mostly repeat). Know a few dozen promoters of the species?
-Adapt the detector first:
+No GPU: `--model promoter-kmer --max-masked-fraction 0.5` (soft-masked FASTA; it
+leaves out windows that are mostly repeat). Know a few dozen promoters of the
+species? Adapt the detector first:
 
 ```bash
 bridge make-dataset --genome genome.fa --elements promoter=known.bed --window 500 \
@@ -217,8 +293,8 @@ bridge make-dataset --genome genome.fa --elements promoter=known.bed --window 50
 bridge train --start-from promoter-generator-ft --data known.csv.gz --out models/promoter-adapted
 ```
 
-Have labelled elements in related species? Train your own and measure it on
-a species held out:
+Have labelled elements in related species? Train your own and measure it on a
+species held out:
 
 ```bash
 bridge finetune --encoder generator-v2-1.2b --encoder-option layer=13 --encoder-option pooling=last \
@@ -253,9 +329,8 @@ Code: MIT ([LICENSE](LICENSE)). Model weights are downloaded from their
 publishers under their own licences ([docs/encoders.md](docs/encoders.md));
 detectors built on non-commercial weights inherit that restriction. The
 reference detectors were derived from EPDnew, ChIP-Atlas, DANIO-CODE,
-PlantDeepSEA and ENCODE data
-([sources](docs/reference-detectors.md#data)); cite them when you publish
-results obtained with the detectors.
+PlantDeepSEA and ENCODE data ([sources](docs/reference-detectors.md#data)); cite
+them when you publish results obtained with the detectors.
 
 ## Contact
 
