@@ -327,6 +327,7 @@ Every command, option and file format: [docs/usage.md](docs/usage.md).
 | --- | --- |
 | [docs/methodology.md](docs/methodology.md) | how each step works, **why** it is built that way, what it hands to the next |
 | [docs/findings.md](docs/findings.md) | what was wrong with the first design, every experiment that tested it, what did not help, what GENEB does and does not show |
+| [docs/protocol.md](docs/protocol.md) | the evaluation fixed for new work: tiers of input, targets, test lattice, sealed species, baselines, when a combination counts |
 | [docs/reference-detectors.md](docs/reference-detectors.md) | what ships, the data, accuracy per held-out species and per scanned chromosome, which detector for which genome |
 | [docs/encoders.md](docs/encoders.md) | the 24 encoders, their options, measured comparison, requirements, licences |
 | [docs/usage.md](docs/usage.md) | commands, options, formats, HTTP and Python APIs |
