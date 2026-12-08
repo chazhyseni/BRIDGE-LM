@@ -30,7 +30,10 @@ clade. Every figure below is for a species left out of training.
   grasses when other grasses are in training, and 12–33% in the other species
   outside mammals. In mammals only a detector built on a model that was itself
   trained on mammalian chromatin tracks does well (42–58%).
-- **Enhancers** are not told apart from other open chromatin.
+- **Enhancers** are not told apart from other open chromatin by the shipped
+  detectors, which were trained on labels with no evidence of enhancer
+  function. Labels with stated evidence, and what they contain, are in
+  [docs/results.md §2](docs/results.md#2-enhancer-labels).
 - **Combining models.** While the models were frozen, one probe on a language
   model joined with a track model beat both of its parts for promoters
   (zebrafish: 0.46 and 0.42 alone, 0.59 joined; maize: 0.19 and 0.19, 0.33
@@ -328,6 +331,7 @@ Every command, option and file format: [docs/usage.md](docs/usage.md).
 | [docs/methodology.md](docs/methodology.md) | how each step works, **why** it is built that way, what it hands to the next |
 | [docs/findings.md](docs/findings.md) | what was wrong with the first design, every experiment that tested it, what did not help, what GENEB does and does not show |
 | [docs/protocol.md](docs/protocol.md) | the evaluation fixed for new work: tiers of input, targets, test lattice, sealed species, baselines, when a combination counts |
+| [docs/results.md](docs/results.md) | what has been measured under that protocol: the test lattice, the enhancer labels, the baselines every method must beat |
 | [docs/reference-detectors.md](docs/reference-detectors.md) | what ships, the data, accuracy per held-out species and per scanned chromosome, which detector for which genome |
 | [docs/encoders.md](docs/encoders.md) | the 24 encoders, their options, measured comparison, requirements, licences |
 | [docs/usage.md](docs/usage.md) | commands, options, formats, HTTP and Python APIs |
