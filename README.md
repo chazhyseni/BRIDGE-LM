@@ -31,14 +31,16 @@ clade. Every figure below is for a species left out of training.
   outside mammals. In mammals only a detector built on a model that was itself
   trained on mammalian chromatin tracks does well (42–58%).
 - **Enhancers** are not told apart from other open chromatin.
-- **Combining models.** One probe on a language model joined with a track model
-  beat both of its parts for promoters while the models were frozen (zebrafish:
-  0.46 and 0.42 alone, 0.59 joined; maize: 0.19 and 0.19, 0.33 joined), and it
-  is the best detector for mammalian open chromatin (0.42–0.58, against
-  0.18–0.22 for the language model alone). Fine-tuning the language model then
-  overtook the joined pair for promoters; the fine-tuned model was not joined
-  with a track model. Averaging many detectors does not work: the mean of 11 was
-  well below the best single one ([docs/findings.md
+- **Combining models.** While the models were frozen, one probe on a language
+  model joined with a track model beat both of its parts for promoters
+  (zebrafish: 0.46 and 0.42 alone, 0.59 joined; maize: 0.19 and 0.19, 0.33
+  joined), and it is the best shipped detector for mammalian open chromatin
+  (0.42–0.58, against 0.18–0.22 for the language model alone). Once the language
+  model is fine-tuned, combining adds little: averaging its scores with those of
+  a track-model probe raised promoter precision in human, mouse and rat (0.70 →
+  0.78) and lowered it in 11 of the other 12 species, and the mean of 11
+  detectors was far below the best single one. The job is therefore given to the
+  best-suited model, by feature and clade ([docs/findings.md
   §8](docs/findings.md#8-what-was-tried-and-did-not-help)).
 
 These figures describe transfer to the species that were tested. They are not a

@@ -282,6 +282,33 @@ new genome is therefore decided by clade
 ([reference-detectors.md](reference-detectors.md#which-detector-for-which-genome)),
 and the one combination that ships is the joined encoder.
 
+**The fine-tuned model combined with track models.** The scores of the
+fine-tuned folds were averaged by rank with Borzoi and AlphaGenome probes (fixed
+recipe) on each held-out species. Precision of the top 1%, mean of the species
+in a row:
+
+| Held-out species | fine-tuned GENERator | AlphaGenome probe | fine-tuned with AlphaGenome | fine-tuned with Borzoi and AlphaGenome |
+| --- | --- | --- | --- | --- |
+| promoter: human, mouse, rat | 0.70 | 0.70 | 0.78 | 0.76 |
+| promoter: macaque, dog, chicken, zebrafish | 0.75 | 0.59 | 0.72 | 0.67 |
+| promoter: eight non-vertebrates | 0.36 | 0.09 | 0.27 | 0.22 |
+| open chromatin: human, mouse | 0.29 | 0.66 | 0.54 | 0.57 |
+| open chromatin: rat | 0.27 | 0.39 | 0.43 | 0.47 |
+| open chromatin: five non-mammals | 0.24 | 0.08 | 0.18 | 0.16 |
+| enhancer: human, mouse | 0.24 | 0.55 | 0.47 | 0.50 |
+| enhancer: rat | 0.23 | 0.42 | 0.41 | 0.46 |
+| enhancer: three non-mammals | 0.16 | 0.05 | 0.14 | 0.11 |
+
+The combination wins in two places: promoters of human, mouse and rat, and the
+chromatin of rat, the one mammal the track models never saw (0.47 against 0.42
+for the best single detector; one species, and within the ±0.1 of this metric).
+Everywhere else the best-suited single model is at least as good: the fine-tuned
+language model outside mammals, and AlphaGenome for the chromatin of human and
+mouse, which it was trained on. Plants gave the same answer: on held-out grasses
+a probe on PlantCaduceus alone reached 0.34–0.53, joined with GENERator
+0.27–0.53, averaged with a GENERator probe 0.27–0.49. No averaged detector
+ships.
+
 ## 9. What the evaluation hid
 
 1. **AUROC flatters at genomic prevalence.** The first-release promoter
