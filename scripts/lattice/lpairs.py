@@ -52,7 +52,13 @@ for target in ("tss", "open_distal", "enh_distal"):
         ("lattice-trained l13", "probe l13"),
         ("lattice-trained l13", "fine-tuned GENERator"),
         ("lattice-trained l13+borzoi", "lattice-trained l13"),
+        ("lattice-trained l13+borzoi", "probe l13+borzoi"),
+        ("stack seq", "lattice-trained l13+borzoi"),
+        ("stack seq+geo", "lattice-trained l13+borzoi"),
+        ("stack seq-noborzoi", "lattice-trained l13"),
+        ("stack seq+geo", best0),
     ]
+    pairs = list(dict.fromkeys(pairs))
     out[target] = {"single_mean_ap": aps, "best_single_T0": best0, "best_single_T1_predicted": best1, "pairs": {}}
     for a, b in pairs:
         print(f"{target} | {a} minus {b}")

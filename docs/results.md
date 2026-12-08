@@ -104,14 +104,14 @@ Transcription starts:
 
 | Species | Random | G+C | CpG | 6-mer probe | Annotated start |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| human | 0.005 | 0.20 | 0.19 | 0.29 (0.24–0.34) | 0.51 (0.42–0.56) |
-| mouse | 0.004 | 0.32 | 0.23 | 0.36 (0.28–0.44) | 0.60 (0.50–0.70) |
-| rat | 0.002 | 0.20 | 0.11 | 0.22 (0.13–0.32) | 0.56 (0.41–0.65) |
-| zebrafish | 0.004 | 0.01 | 0.02 | 0.01 (0.01–0.02) | 0.41 (0.34–0.49) |
-| fly | 0.057 | 0.06 | 0.11 | 0.09 (0.07–0.11) | 0.80 (0.77–0.83) |
-| worm | 0.036 | 0.05 | 0.04 | 0.06 (0.05–0.07) | 0.12 (0.11–0.13) |
-| *Arabidopsis* | 0.114 | 0.12 | 0.21 | 0.17 (0.14–0.20) | 0.60 (0.53–0.66) |
-| budding yeast | 0.233 | 0.23 | 0.28 | 0.30 (0.29–0.32) | 0.81 (0.78–0.82) |
+| human | 0.005 | 0.20 | 0.19 | 0.29 (0.24–0.34) | 0.50 (0.44–0.55) |
+| mouse | 0.004 | 0.32 | 0.23 | 0.36 (0.28–0.44) | 0.54 (0.46–0.63) |
+| rat | 0.002 | 0.19 | 0.11 | 0.22 (0.13–0.32) | 0.52 (0.42–0.58) |
+| zebrafish | 0.004 | 0.01 | 0.02 | 0.01 (0.01–0.02) | 0.39 (0.33–0.45) |
+| fly | 0.057 | 0.06 | 0.11 | 0.09 (0.07–0.11) | 0.81 (0.79–0.84) |
+| worm | 0.036 | 0.05 | 0.04 | 0.06 (0.05–0.07) | 0.12 (0.10–0.13) |
+| *Arabidopsis* | 0.114 | 0.12 | 0.21 | 0.17 (0.14–0.20) | 0.59 (0.52–0.65) |
+| budding yeast | 0.233 | 0.23 | 0.28 | 0.30 (0.29–0.32) | 0.81 (0.80–0.82) |
 
 Accessible chromatin on distal tiles:
 
@@ -119,17 +119,17 @@ Accessible chromatin on distal tiles:
 | --- | ---: | ---: | ---: | ---: | ---: |
 | human | 0.020 | 0.06 | 0.03 | 0.06 (0.05–0.07) | 0.03 |
 | mouse | 0.009 | 0.06 | 0.02 | 0.03 (0.02–0.04) | 0.01 |
-| rat | 0.015 | 0.07 | 0.04 | 0.07 (0.06–0.09) | 0.02 |
+| rat | 0.015 | 0.07 | 0.03 | 0.07 (0.06–0.09) | 0.02 |
 | zebrafish | 0.086 | 0.18 | 0.08 | 0.15 (0.12–0.17) | 0.08 |
 | fly | 0.038 | 0.07 | 0.03 | 0.08 (0.07–0.10) | 0.04 |
 | worm | 0.023 | 0.09 | 0.02 | 0.10 (0.07–0.15) | 0.02 |
-| *Arabidopsis* | 0.111 | 0.11 | 0.20 | 0.12 (0.09–0.14) | 0.12 |
-| budding yeast | 0.012 | 0.03 | 0.03 | 0.06 (0.03–0.11) | 0.01 |
+| *Arabidopsis* | 0.110 | 0.10 | 0.20 | 0.12 (0.09–0.14) | 0.12 |
+| budding yeast | 0.012 | 0.03 | 0.03 | 0.06 (0.03–0.12) | 0.01 |
 
 What the baselines say:
 
 - **A curated annotation is the bar for transcription starts.** It reaches
-  0.41–0.81 in seven species. In mammals G+C content alone reaches 0.20–0.32
+  0.39–0.81 in seven species. In mammals G+C content alone reaches 0.19–0.32
   at a random level of 0.002–0.005, which is the CpG-island signal. Outside
   mammals no sequence baseline exceeds 0.30, and none is more than 0.10
   above its random level.
@@ -166,7 +166,7 @@ Transcription starts:
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | human | 0.005 | 0.20 | 0.29 | 0.49 | 0.54 | 0.54 | 0.56 | 0.57 (0.53–0.60) |
 | mouse | 0.004 | 0.32 | 0.36 | 0.46 | 0.53 | 0.50 | 0.55 | 0.60 (0.55–0.65) |
-| rat | 0.002 | 0.20 | 0.22 | 0.47 | 0.46 | 0.49 | 0.50 | 0.52 (0.40–0.60) |
+| rat | 0.002 | 0.19 | 0.22 | 0.47 | 0.46 | 0.49 | 0.50 | 0.52 (0.41–0.60) |
 | zebrafish | 0.004 | 0.01 | 0.01 | 0.21 | 0.26 | 0.12 | 0.18 | 0.35 (0.29–0.42) |
 | fly | 0.057 | 0.06 | 0.09 | 0.41 | 0.37 | 0.13 | 0.35 | 0.40 (0.37–0.43) |
 | worm | 0.036 | 0.05 | 0.06 | 0.15 | 0.16 | 0.17 | 0.18 | 0.19 (0.16–0.22) |
@@ -184,7 +184,7 @@ Accessible chromatin on distal tiles:
 | fly | 0.038 | 0.07 | 0.08 | 0.27 | 0.14 | 0.13 | 0.15 (0.12–0.18) | 0.16 (0.12–0.19) |
 | worm | 0.023 | 0.09 | 0.10 | 0.31 | 0.33 | 0.08 | 0.27 (0.22–0.32) | 0.30 (0.25–0.35) |
 | *Arabidopsis* | 0.110 | 0.10 | 0.12 | 0.39 | 0.36 | 0.21 | 0.32 (0.26–0.38) | 0.28 (0.23–0.34) |
-| budding yeast | 0.012 | 0.03 | 0.06 | 0.30 | 0.35 | 0.03 | 0.19 (0.12–0.30) | 0.36 (0.25–0.46) |
+| budding yeast | 0.012 | 0.03 | 0.06 | 0.30 | 0.35 | 0.03 | 0.19 (0.12–0.31) | 0.36 (0.26–0.46) |
 
 Differences between methods, resampled on the same blocks; "above zero"
 counts the species whose own interval lies above zero:
@@ -192,17 +192,17 @@ counts the species whose own interval lies above zero:
 | Comparison | Mean difference in AP | Species above zero | Species below zero |
 | --- | ---: | ---: | ---: |
 | combined, minus the best single input (probe on both models) | +0.022 (+0.010 to +0.034) | 3 of 8 | 2 of 8 |
-| combined without the track model, minus the language-model probe | −0.010 (−0.020 to −0.000) | 3 of 8 | 3 of 8 |
+| combined without the track model, minus the language-model probe | −0.010 (−0.019 to +0.000) | 3 of 8 | 3 of 8 |
 | language-model probe, minus the fine-tuned language model | +0.019 (+0.007 to +0.030) | 4 of 8 | 2 of 8 |
 
 | Comparison | Mean difference in AP | Species above zero | Species below zero |
 | --- | ---: | ---: | ---: |
-| combined, minus the best single input (probe on both models) | −0.010 (−0.024 to +0.000) | 3 of 8 | 4 of 8 |
+| combined, minus the best single input (probe on both models) | −0.010 (−0.024 to −0.000) | 3 of 8 | 4 of 8 |
 | sequence and predicted genes, minus combined sequence inputs | −0.012 (−0.024 to +0.005) | 4 of 8 | 3 of 8 |
 | language-model probe, minus the fine-tuned language model | −0.036 (−0.052 to −0.021) | 0 of 8 | 4 of 8 |
 
 - **Sequence models find transcription starts far above every cheap
-  baseline**: 0.50–0.56 in mammals against 0.20–0.36 for G+C and 6-mers, and
+  baseline**: 0.50–0.56 in mammals against 0.19–0.36 for G+C and 6-mers, and
   0.72 in *Arabidopsis* against 0.21 for the CpG ratio.
 - **For starts, fine-tuning did not beat a probe on the frozen model** at the
   genome's own share of positives (probe +0.019). For accessible chromatin
@@ -211,7 +211,8 @@ counts the species whose own interval lies above zero:
 - **Combining sequence models gains little or nothing.** For starts the mean
   gain over the best single input is +0.022, with three species up and two
   down; without the track model there is none (−0.010). For distal
-  accessible chromatin there is no gain. This agrees with what score averaging showed before
+  accessible chromatin there is no gain. This agrees with what score
+  averaging showed before
   ([findings.md §8](findings.md#8-what-was-tried-and-did-not-help)).
 - **Distal accessible chromatin in mammals needs the track model**: 0.58 and
   0.61 in human and mouse, whose tracks it was trained on, and 0.38 in rat,
@@ -237,39 +238,39 @@ blocks. **Annotated genes** are the species' curated annotation.
 
 | Species | Random | Best sequence input | Predicted gene start | Gene models combined | Sequence and predicted genes | Annotated start | Sequence and annotation |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| human | 0.005 | 0.56 | 0.45 | 0.60 | 0.64 (0.59–0.68) | 0.51 | 0.68 (0.64–0.73) |
-| mouse | 0.004 | 0.55 | 0.32 | 0.51 | 0.62 (0.57–0.68) | 0.60 | 0.77 (0.72–0.81) |
-| rat | 0.002 | 0.50 | 0.37 | 0.50 | 0.56 (0.46–0.64) | 0.55 | 0.67 (0.57–0.74) |
-| zebrafish | 0.004 | 0.18 | 0.21 | 0.30 | 0.42 (0.35–0.48) | 0.41 | 0.51 (0.43–0.59) |
-| fly | 0.057 | 0.35 | 0.70 | 0.79 | 0.75 (0.73–0.78) | 0.80 | 0.81 (0.79–0.82) |
+| human | 0.005 | 0.56 | 0.46 | 0.60 | 0.64 (0.59–0.68) | 0.50 | 0.68 (0.64–0.73) |
+| mouse | 0.004 | 0.55 | 0.30 | 0.51 | 0.62 (0.57–0.68) | 0.54 | 0.77 (0.72–0.81) |
+| rat | 0.002 | 0.50 | 0.31 | 0.50 | 0.56 (0.46–0.64) | 0.52 | 0.67 (0.57–0.74) |
+| zebrafish | 0.004 | 0.18 | 0.17 | 0.30 | 0.42 (0.35–0.48) | 0.39 | 0.51 (0.44–0.59) |
+| fly | 0.057 | 0.35 | 0.70 | 0.79 | 0.75 (0.73–0.78) | 0.81 | 0.81 (0.79–0.82) |
 | worm | 0.036 | 0.18 | 0.13 | 0.22 | 0.26 (0.22–0.29) | 0.12 | 0.24 (0.21–0.27) |
-| *Arabidopsis* | 0.114 | 0.72 | 0.75 | 0.82 | 0.82 (0.79–0.85) | 0.60 | 0.80 (0.76–0.82) |
+| *Arabidopsis* | 0.114 | 0.72 | 0.75 | 0.82 | 0.82 (0.79–0.85) | 0.59 | 0.80 (0.76–0.82) |
 | budding yeast | 0.233 | 0.66 | 0.77 | 0.77 | 0.77 (0.75–0.78) | 0.81 | 0.83 (0.81–0.84) |
 
 | Comparison | Mean difference in AP | Species above zero | Species below zero |
 | --- | ---: | ---: | ---: |
-| sequence and predicted genes, minus predicted gene start | +0.143 (+0.126 to +0.161) | 7 of 8 | 0 of 8 |
+| sequence and predicted genes, minus predicted gene start | +0.158 (+0.145 to +0.174) | 7 of 8 | 0 of 8 |
 | sequence and predicted genes, minus the best sequence input | +0.144 (+0.131 to +0.157) | 8 of 8 | 0 of 8 |
-| sequence and predicted genes, minus combined sequence inputs | +0.122 (+0.112 to +0.133) | 6 of 8 | 0 of 8 |
+| sequence and predicted genes, minus combined sequence inputs | +0.122 (+0.111 to +0.133) | 6 of 8 | 0 of 8 |
 | sequence and predicted genes, minus gene models combined | +0.043 (+0.034 to +0.053) | 6 of 8 | 1 of 8 |
-| sequence and annotation, minus annotated start | +0.113 (+0.094 to +0.138) | 7 of 8 | 0 of 8 |
-| sequence and annotation, minus annotation combined | +0.083 (+0.067 to +0.099) | 7 of 8 | 0 of 8 |
-| sequence and annotation, minus sequence and predicted genes | +0.057 (+0.045 to +0.070) | 6 of 8 | 2 of 8 |
+| sequence and annotation, minus annotated start | +0.128 (+0.114 to +0.144) | 7 of 8 | 0 of 8 |
+| sequence and annotation, minus annotation combined | +0.083 (+0.067 to +0.098) | 7 of 8 | 0 of 8 |
+| sequence and annotation, minus sequence and predicted genes | +0.057 (+0.045 to +0.069) | 6 of 8 | 2 of 8 |
 
 - **The two kinds of evidence together beat each alone.** Sequence models
   with predicted genes exceed the predicted gene start in 7 of 8 species
-  (mean +0.143), the best sequence input in 8 of 8 (+0.144), the combined
+  (mean +0.158), the best sequence input in 8 of 8 (+0.144), the combined
   sequence inputs in 6 (+0.122) and the combined gene models in 6 (+0.043;
   fly is lower).
   This is the first combination in this project that passes the test of
   [protocol.md §9](protocol.md#9-when-a-combination-counts) on development
   species.
-- **Sequence evidence improves on a curated annotation**: +0.113 over the
-  annotated start, in 7 of 8 species. One reading: an annotation lists every
+- **Sequence evidence improves on a curated annotation**: +0.128 over the
+  annotated start, in 7 of 8 species (not fly). One reading: an annotation lists every
   transcript start, and the sequence models indicate which of them are used.
 - **Most of the gain over the raw predicted start is in how gene geometry is
   read**: the trees on gene models and base composition alone add about
-  0.10, and the sequence models a further 0.04.
+  0.12, and the sequence models a further 0.04.
 - **Gene models do not help distal accessible chromatin** (−0.012), as
   expected of tiles chosen to be away from genes.
 - Five runs of the combiner with different seeds: AP 0.61–0.66 in human,
@@ -298,16 +299,16 @@ same candidate labels, over the scores of the old detectors.
 | mouse | 0.049 | 0.18 | 0.33 | 0.46 | 0.39 | 0.76 (0.72–0.80) | 0.58 | 0.62 |
 | rat | 0.040 | 0.10 | 0.16 | 0.41 | 0.18 | 0.40 (0.34–0.45) | 0.36 | 0.40 |
 | zebrafish | 0.039 | 0.10 | 0.18 | 0.22 | 0.21 | 0.22 (0.19–0.26) | 0.30 | 0.29 |
-| fly | 0.528 | 0.43 | 0.70 | 0.69 | 0.76 | 0.77 (0.74–0.81) | 0.75 | 0.81 |
+| fly | 0.528 | 0.44 | 0.70 | 0.69 | 0.76 | 0.77 (0.74–0.81) | 0.75 | 0.81 |
 | worm | 0.220 | 0.23 | 0.44 | 0.37 | 0.51 | 0.50 (0.45–0.56) | 0.43 | 0.64 |
-| *Arabidopsis* | 0.030 | 0.02 | – | 0.12 | 0.24 | 0.34 (0.25–0.44) | 0.17 | 0.34 |
+| *Arabidopsis* | 0.030 | 0.02 | – | 0.12 | 0.24 | 0.34 (0.26–0.44) | 0.17 | 0.34 |
 | budding yeast | 0.073 | 0.05 | – | 0.36 | 0.12 | 0.10 (0.07–0.13) | 0.48 | 0.82 |
 
 | Comparison | Mean difference in AP | Species above zero | Species below zero |
 | --- | ---: | ---: | ---: |
 | probe on both models: candidate labels, minus old labels | +0.106 (+0.091 to +0.120) | 4 of 7 | 0 of 7 |
 | language-model probe on candidate labels, minus the fine-tuned language model | +0.027 (+0.016 to +0.038) | 5 of 6 | 1 of 6 |
-| adding the track model to the probe on candidate labels | +0.103 (+0.091 to +0.115) | 3 of 7 | 0 of 7 |
+| adding the track model to the probe on candidate labels | +0.103 (+0.092 to +0.115) | 3 of 7 | 0 of 7 |
 | combined, minus the probe on both models with candidate labels | −0.031 (−0.047 to −0.017) | 2 of 7 | 4 of 7 |
 | sequence and predicted genes, minus the same probe | +0.040 (+0.027 to +0.056) | 4 of 7 | 1 of 7 |
 
@@ -413,7 +414,7 @@ on a GPU were run as jobs; everything after them runs on a CPU.
 | gene models | `genegeo.py` | gene geometry per tile from the Helixer predictions |
 | probes | `lprobe.py`, `ltrain.py` | probes trained on the reference tables, and on lattice tiles of the other species |
 | combiner | `lstack.py` | gradient-boosted trees, one species left out |
-| scoring | `leval.py`, `base0.py`, `lres.py`, `lcompare.py`, `lpairs.py`, `lreport.py` | AP, block resampling, paired differences, tables |
+| scoring | `leval.py`, `base0.py`, `lres.py`, `lcompare.py`, `lpairs.py`, `lseeds.py`, `lreport.py` | AP, block resampling, paired differences, tables |
 | reporter sets | `func_windows.py`, `func_job.py`, `lfunc.py`, `lvista.py` | windows, model runs and scores for VISTA and DeepSTARR |
 
 Gene prediction used Helixer 0.3.8 with HelixerPost 0.4.0 and the released
@@ -424,3 +425,15 @@ folds of [findings.md](findings.md). Atlas files were taken from
 `http://singlecelldb.com/EnhancerAtlas3/DataProcess/download/enhancer/` and
 registry files from `https://downloads.wenglab.org/Registry-V4/` on
 2026-12-08.
+
+**Correction to the first version of this page.** Its AP ranked tied tiles
+by genome position and counted each as a separate threshold. Tied tiles now
+share a threshold, as in the usual definition, and
+`tests/test_lattice_eval.py` checks that no measure depends on their order.
+Of 722 scored method, species and target combinations, 17 moved by more
+than 0.005 AP. All 17 are distances to an annotated or predicted gene
+start, which tie in many tiles; the largest move is the predicted gene start
+in rat, 0.37 to 0.31. The mean gain of the combination over the predicted
+gene start went from +0.143 to +0.158 and over the annotated start from
++0.113 to +0.128. No other mean difference moved by more than 0.002, and no
+count of species above or below zero changed.

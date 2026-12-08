@@ -66,10 +66,10 @@ installed commands.
 
 - **Sequence models and gene models together find transcription starts
   better than either alone.** With genes predicted from the assembly, AP rose
-  over the predicted gene start in 7 of 8 species (mean +0.14) and over the
+  over the predicted gene start in 7 of 8 species (mean +0.16) and over the
   best sequence model in all 8 (+0.14). With a curated annotation in place of
   predicted genes, the combination beat the annotation alone in 7 of 8
-  (+0.11). The gene predictor had seen the annotation of all eight species.
+  (+0.13). The gene predictor had seen the annotation of all eight species.
 - **Combining sequence models with each other still gains little:** +0.02
   for transcription starts, nothing for open chromatin away from genes.
 - **Enhancer labels were part of the problem.** A probe trained on enhancer

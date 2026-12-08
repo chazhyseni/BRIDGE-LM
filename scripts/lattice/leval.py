@@ -73,26 +73,36 @@ class Lattice:
         ]
 
 
-def ap_sorted(y_sorted, w=None):
-    """Average precision of labels already in descending score order; integer weights repeat tiles."""
-    if w is not None:
-        y_sorted = np.repeat(y_sorted, w)
-    npos = y_sorted.sum()
-    if npos == 0:
+def tie_ends(s_sorted):
+    """Index of the last tile of every run of equal scores; a run is one threshold."""
+    return np.flatnonzero(np.r_[s_sorted[1:] != s_sorted[:-1], True])
+
+
+def average_precision(y_sorted, ends, w=None):
+    """Sum over thresholds of precision times the gain in recall. Tiles with equal scores enter together, so the
+    value does not depend on the order of tied tiles. Weights are block multiplicities of a resample."""
+    w = np.ones(len(y_sorted)) if w is None else np.asarray(w, dtype=float)
+    tp, n = np.cumsum(w * y_sorted)[ends], np.cumsum(w)[ends]
+    if tp[-1] == 0:
         return float("nan")
-    tp = np.cumsum(y_sorted)
-    return float((tp[y_sorted] / (np.flatnonzero(y_sorted) + 1)).sum() / npos)
+    gain, ok = np.diff(tp, prepend=0.0), n > 0
+    return float((gain[ok] * tp[ok] / n[ok]).sum() / tp[-1])
 
 
-def recall_at_precision(y_sorted, p=0.5):
-    tp = np.cumsum(y_sorted)
-    prec = tp / (np.arange(len(y_sorted)) + 1)
-    good = np.flatnonzero((prec >= p) & y_sorted)
-    return float(tp[good[-1]] / y_sorted.sum()) if len(good) else 0.0
+def recall_at_precision(y_sorted, ends, p=0.5):
+    """Largest recall reached at a threshold whose precision is at least p."""
+    tp, n = np.cumsum(y_sorted)[ends], ends + 1
+    good = (tp / n >= p) & (tp > 0)
+    return float(tp[good].max() / tp[-1]) if good.any() and tp[-1] else 0.0
 
 
-def top_precision(y_sorted, k=1000):
-    return float(y_sorted[:k].mean())
+def top_precision(y_sorted, ends, k=1000):
+    """Expected share of positives among the k highest-scoring tiles when ties are broken at random."""
+    k = min(k, len(y_sorted))
+    g = int(np.searchsorted(ends, k - 1))  # the run of equal scores that holds the k-th tile
+    first = ends[g - 1] + 1 if g else 0
+    inside = y_sorted[first : ends[g] + 1]
+    return float((y_sorted[:first].sum() + (k - first) * inside.mean()) / k)
 
 
 class Scored:
@@ -102,20 +112,20 @@ class Scored:
         m = lat.use[target] & np.isfinite(score)
         self.y, self.s, self.b = lat.y[target][m], score[m], lat.block[m]
         o = np.argsort(-self.s, kind="stable")
-        self.ys, self.bs = self.y[o], self.b[o]
+        self.ys, self.bs, self.ends = self.y[o], self.b[o], tie_ends(self.s[o])
         self.blocks = lat.blocks
         self.prevalence = float(self.y.mean())
         self.npos = int(self.y.sum())
         self.n = len(self.y)
 
     def ap(self):
-        return ap_sorted(self.ys)
+        return average_precision(self.ys, self.ends)
 
     def point(self):
         return {
             "ap": self.ap(),
-            "recall_p50": recall_at_precision(self.ys),
-            "top1000": top_precision(self.ys),
+            "recall_p50": recall_at_precision(self.ys, self.ends),
+            "top1000": top_precision(self.ys, self.ends),
             "prevalence": self.prevalence,
             "npos": self.npos,
             "n": self.n,
@@ -124,7 +134,7 @@ class Scored:
     def boot(self, counts):
         """AP for each row of block multiplicities (resamples x blocks)."""
         pos = np.searchsorted(self.blocks, self.bs)
-        return np.array([ap_sorted(self.ys, c[pos]) for c in counts])
+        return np.array([average_precision(self.ys, self.ends, c[pos]) for c in counts])
 
 
 def resamples(lat, n=1000, seed=0):

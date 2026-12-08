@@ -140,6 +140,8 @@ Primary endpoints, per species and as the mean over species:
 Secondary: average precision on all tiles for accessible chromatin; recall at
 a precision of 0.5; precision of the 1,000 highest-scoring tiles; the same
 within strata of G+C, of soft-masked share, and of distance to a gene start.
+Tiles with equal scores share one threshold, so no measure depends on the
+order of tied tiles.
 
 Intervals are 95% percentile intervals from 1,000 resamples of blocks.
 A difference between two methods is resampled on the same blocks for both.
@@ -190,3 +192,12 @@ transfer.
   predicted gene starts can only be claimed from a species outside its
   training whose start sites have been mapped; until one is scored, no such
   claim is made.
+
+**2026-12-08, after the first results were recorded.**
+
+- Tied scores share one threshold (§7). The first scoring code ranked tied
+  tiles by their position in the genome and counted each as a threshold of
+  its own, so a score with many ties, such as the distance to a gene start,
+  got an AP that depended on tile order. Every table in
+  [results.md](results.md) was recomputed. What changed is in
+  [results.md §10](results.md#10-how-the-numbers-were-produced).
