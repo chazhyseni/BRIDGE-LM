@@ -102,18 +102,18 @@ rules are those of the evaluation
 ([protocol.md §4](protocol.md#4-targets-and-labels)), applied to whole
 chromosomes. Three points follow from them:
 
-- A **candidate enhancer** is an interval called from chromatin and
+- A **candidate enhancer** is an interval called mainly from chromatin and
   transcription assays. For human and mouse it is a distal enhancer-like
   element of the ENCODE registry; for the other species, the consensus
   intervals of EnhancerAtlas 3.0 in contexts that passed a check against
-  accessible chromatin ([results.md §2](results.md#2-labels)). None of it was
-  tested in a reporter assay.
+  accessible chromatin ([results.md §2](results.md#2-labels)). Most of these
+  intervals were never tested in a reporter assay.
 - The enhancer detector never saw a tile next to a gene start, so its scores
   there are not defined by training
   ([usage.md](usage.md#candidate-enhancers)).
-- Where a species has one experiment per condition, one experiment suffices
-  for a positive tile: zebrafish (a developmental series) and the four dicots
-  with one leaf sample each.
+- Where the source gives one set of regions per condition, one set suffices
+  for a positive tile: zebrafish (one set per developmental stage) and the
+  four dicots (one published set of leaf regions each).
 - For human and mouse the enhancer rule is membership of the registry, not a
   count of contexts.
 
@@ -133,11 +133,11 @@ has no such exclusion.
 | | *Kluyveromyces lactis* (ASM251v1), *Yarrowia lipolytica* (ASM252v1), *Saccharomyces paradoxus* (ASM207905v1), *Naumovozyma castellii* (ASM23734v1), *Schizosaccharomyces japonicus* (SJ5) | CAGE start clusters of [YeasTSS](http://www.yeastss.org) ([McMillan et al. 2019](https://doi.org/10.1093/database/baz048)); for each annotated gene the strongest cluster from 1,000 bp upstream to 100 bp downstream, if expressed at 1 tag per million or more |
 | `open_chromatin-generator-ft` | human, mouse, rat, fruit fly, *C. elegans* (ce11), budding yeast | [ChIP-Atlas](https://chip-atlas.org) ATAC-seq peaks (MACS2, q < 1e-5) of 24 experiments per species |
 | | zebrafish (danRer11) | [DANIO-CODE](https://danio-code.irb.hr) reproducible ATAC-seq regions of five developmental stages |
-| | *Arabidopsis*, maize (B73 RefGen_v4), sorghum (NCBIv3), *Setaria italica* (v2.0), *Brachypodium distachyon* (v3.0) | [PlantDeepSEA](https://xielab.hzau.edu.cn/PlantDeepSEA/) peaks of 9 to 19 ATAC-seq and DNase-seq samples per species |
+| | *Arabidopsis*, maize (B73 RefGen_v4), sorghum (NCBIv3), *Setaria italica* (v2.0), *Brachypodium distachyon* (v3.0; PlantDeepSEA labels it Bd21-3 v1.1, but its chromosome lengths are those of v3.0) | [PlantDeepSEA](https://xielab.hzau.edu.cn/PlantDeepSEA/) peaks of 9 to 19 ATAC-seq and DNase-seq samples per species |
 | | pig (Sscrofa11.1) | ATAC-seq peaks of eight tissues in two animals, GEO series GSE158414 |
-| | chicken (GRCg6a) | ATAC-seq peaks of 17 tissues in two animals, FAANG chicken atlas (Figshare article 20032103) |
-| | *Eutrema salsugineum* (Eutsalg1_0), soybean (Glycine_max_v2.0), common bean (PhaVulg1_0), poplar (Pop_tri_v3) | accessible regions of one leaf sample per species, GEO series GSE128434 (Lu et al. 2019) |
-| `enhancer-generator-ft` | human, mouse | distal enhancer-like elements of the [ENCODE registry](https://screen.encodeproject.org) of candidate cis-regulatory elements, version 4 |
+| | chicken (GRCg6a) | 34 ATAC-seq peak sets (17 tissue labels, two samples each) of the FAANG chicken atlas (Figshare article 20032103) |
+| | *Eutrema salsugineum* (Eutsalg1_0), soybean (Glycine_max_v2.0), common bean (PhaVulg1_0), poplar (Pop_tri_v3) | the published set of leaf accessible regions of each species, GEO series GSE128434 (Lu et al. 2019) |
+| `enhancer-generator-ft` | human, mouse | distal enhancer-like elements of the [ENCODE registry](https://screen.wenglab.org) of candidate cis-regulatory elements, version 4 |
 | | rat, zebrafish, fruit fly, *C. elegans*, *Arabidopsis*, pig, chicken | [EnhancerAtlas 3.0](http://singlecelldb.com/EnhancerAtlas3/downloadv3.php) consensus enhancers of the contexts that passed the check |
 
 Twenty species for start sites, eighteen for accessible chromatin, nine for
@@ -236,8 +236,8 @@ pairs each positive with an unmarked window of matching guanine and cytosine
 | regulatory | the eight species with chromatin data above | as above |
 
 Human and mouse chromatin backgrounds exclude ENCODE candidate cis-regulatory
-elements (registry V3); promoter backgrounds do not. ChIP-Atlas requires at least
-60% mapped reads and a genome-specific minimum peak count. Selection cycles
+elements (registry V3); promoter backgrounds do not. ChIP-Atlas experiments are
+used only with at least 60% mapped reads and a genome-specific minimum peak count. Selection cycles
 through cell-type classes to avoid tissue dominance ([rules](../scripts/reference/panels.json)).
 
 | Tables | Hold, per species and feature | Used for |

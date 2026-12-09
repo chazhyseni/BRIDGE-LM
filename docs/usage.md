@@ -48,7 +48,8 @@ pip install "bridge-lm[models,api] @ git+https://github.com/chazhyseni/BRIDGE-LM
 Python 3.9 or later. The core install needs NumPy, SciPy, scikit-learn and
 pyfaidx. Encoders with further requirements are listed in
 [encoders.md](encoders.md#requirements). Weights are downloaded from the Hugging
-Face Hub on first use; gated checkpoints need `HF_TOKEN`.
+Face Hub on first use; for a gated checkpoint, request access on
+its Hub page and log in (`hf auth login` or `HF_TOKEN`).
 
 ```bash
 bridge validate kmer kmer-bins                       # the installation
@@ -138,7 +139,7 @@ Three things to know:
 - **Measured gain, and where it failed.** With predicted gene models, average
   precision rose in seven of the eight species tested by leaving each out of
   training, and fell by 0.01 in budding yeast. Of three further species
-  absent from all training it rose in two and fell by 0.10 in cattle
+  that no detector or combiner was trained on, it rose in two and fell by 0.10 in cattle
   ([results.md §7](results.md#7-independent-test-species)). In a mammal, compare with
   `promoter-generator-ft` alone.
 
@@ -367,7 +368,9 @@ which question: [methodology.md
 `bridge scan --out PREFIX` writes:
 
 - `PREFIX.bed`: `chrom, start, end, label, score×1000, ., peak probability, mean
-  probability, summit` (0-based, half-open);
+  probability, summit` (0-based, half-open). The first six columns are
+  standard BED and the last three are not; for a browser that reads BED
+  strictly, keep the first six (`cut -f1-6`);
 - `PREFIX.tsv`: `chrom, start, end, label, score, mean_score, summit, length,
   nearest_gene, tss_distance, motifs`;
 - `PREFIX.json`: the calls, the thresholds used and how they were set (with

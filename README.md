@@ -126,7 +126,7 @@ Accuracy was measured on eleven species. The detectors and combiners of
 BRIDGE-LM were never trained on the species they were tested on. Eight
 species were each removed from training in turn, with the models retrained;
 cattle, a sea anemone (*Nematostella*) and the yeast *Candida* were not in
-the training data at all.
+their training data at all.
 
 In each genome, 20 to 45 Mb chosen at random (the whole genome for the two
 yeasts) were cut into 500 bp windows, and each method ranked the windows. The
@@ -158,7 +158,7 @@ step in [docs/protocol.md](docs/protocol.md).
 - In rat and cattle a detector that includes Borzoi does better for both
   kinds of element. Outside mammals it brings no clear gain. Borzoi was
   trained on human and mouse data, so its values for those two species (open
-  triangles) overstate what to expect in another mammal. The purple
+  triangles) do not show what to expect in another mammal. The purple
   triangles are detectors of the same design as the bundled
   `*-generator-borzoi` detectors, trained without the species tested.
 - Enhancer candidates are ranked far above random in every species tested.

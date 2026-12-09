@@ -108,11 +108,12 @@ why promoter gains exceed open-chromatin gains.
 ## 4. What an encoder was trained on
 
 **Question.** How much signal in a track-model probe is already present in the
-model's assay predictions? Borzoi was trained on human and mouse functional
-tracks: cap analysis of gene expression (CAGE), DNase hypersensitivity,
-transposase-accessible chromatin (ATAC), and chromatin immunoprecipitation (ChIP).
+model's assay predictions? Borzoi was trained on human and mouse RNA-seq
+coverage together with tracks of cap analysis of gene expression (CAGE), DNase
+hypersensitivity, transposase-accessible chromatin (ATAC) and chromatin
+immunoprecipitation (ChIP).
 Its mean predicted signal over each window was scored without classifier
-training: 1,276 CAGE tracks for promoters, 906 DNase and ATAC tracks for open chromatin.
+training: the 1,276 human CAGE output tracks for promoters, the 906 human DNase and ATAC tracks for open chromatin.
 
 | AP at 1% | amniotes held out | zebrafish | fly | *Arabidopsis* |
 | --- | --- | --- | --- | --- |
@@ -319,8 +320,8 @@ with more than half their sequence soft-masked gave these results:
   had no consistent benefit for them.
 
 **Gene-annotation baseline.** Windows extending 250 bp either side of annotated
-transcript starts were scored as calls: RefSeq in mouse and fly, TAIR10.1 in
-*Arabidopsis*. Entries give element precision / recall.
+transcript starts were scored as calls: RefSeq in mouse and fly, and RefSeq on
+the TAIR10.1 assembly in *Arabidopsis*. Entries give element precision / recall.
 
 | Region, feature | Annotated starts | Detector | Detector calls away from annotated starts |
 | --- | --- | --- | --- |
@@ -331,8 +332,8 @@ transcript starts were scored as calls: RefSeq in mouse and fly, TAIR10.1 in
 | fly 2L, open chromatin | 0.48 / 0.35 | 0.57 / 0.22 (fine-tuned, 5% called) | 442 calls, 0.52 / 0.15 |
 | *Arabidopsis* chr4, open chromatin | 0.62 / 0.46 | 0.80 / 0.22 (fine-tuned, 5% called) | 165 calls, 0.77 / 0.05 |
 
-Promoter detectors recover annotated starts with lower recall. EPDnew only
-lists promoters of annotated genes, so it cannot credit unannotated promoters.
+Promoter detectors recover annotated starts with lower recall. EPDnew is
+built around annotated genes, so it cannot credit promoters of unannotated ones.
 The annotations use transcript data; sequence-predicted gene models were not
 compared. Open-chromatin calls add regions away from starts in mouse and few in
 the compact genomes. Mouse CpG islands alone gave promoter precision / recall
@@ -376,17 +377,17 @@ likewise favour GENERator for promoters and track models for mammalian chromatin
 
 GENEB's matched comparisons favour multi-species over human-only pre-training,
 most for accessibility (+0.076 MCC). Plant models exceed human models on plant
-long non-coding RNA tasks by 0.18. With ten labelled examples, mean MCC falls
-from 0.49 to 0.25. These observations motivate feature- and clade-specific model
+long non-coding RNA tasks by 0.18. With ten labelled examples per class, mean MCC
+falls from 0.49 to 0.25. These observations motivate feature- and clade-specific model
 selection and distinguish fitting a fresh probe from adapting a transferred one.
 
 GENEB trains and tests within each labelled task. BRIDGE-LM instead measures
-transfer such as fitting on 14 species and testing on a 15th. GENEB's mostly
-balanced examples do not establish precision at 1% prevalence or scan accuracy.
+transfer such as fitting on 14 species and testing on a 15th. GENEB's
+tasks do not establish precision at 1% prevalence or scan accuracy.
 Its Evo is prokaryotic Evo-1, not Evo 2; Nucleotide Transformer v2 500M, Borzoi
 and AlphaGenome are absent. Its GENA-LM-Large-T2T is human-trained, despite its
 multi-species grouping. Layer, truncation, strand handling, probe penalty and
-threshold are unspecified; its appendix shows rank correlation as low as 0.44
+threshold are set in its code but not stated in the paper; its appendix shows rank correlation as low as 0.44
 between penalties with full data. Fine-tuning and pooling comparisons are
 explicitly untested. The benchmarks therefore do not share a fixed protocol.
 

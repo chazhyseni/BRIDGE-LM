@@ -15,8 +15,7 @@ The choice follows from what was measured on species held out of training
 ([Measured comparison](#measured-comparison), [design-evidence.md](design-evidence.md)):
 
 1. **Always train `kmer` first.** It needs no GPU and sets the bar; every
-   detector on another encoder reports whether it beats a k-mer probe fitted on
-   the same examples.
+   detector on another encoder reports whether it beats a k-mer probe.
 2. **For promoters, and for open chromatin outside mammals: fine-tune
    `generator-v2-1.2b`** with `layer=13`, `pooling=last` (`bridge finetune`).
    This was the largest gain measured: over 15 held-out species the precision of
@@ -87,12 +86,14 @@ returns per window. M and B count model parameters in millions and billions.
 
 Notes:
 
-* The "longest window" is what the model accepts, not a recommendation. Windows
+* The "longest window" is the limit BRIDGE-LM applies, which can be shorter
+  than what the model itself allows, and is not a recommendation. Windows
   should be about the size of the elements being detected (a few hundred bp to a
   few kb); pooling a long window dilutes a short element.
 * **Nucleotide Transformer v2** is a bidirectional encoder pre-trained on 850
   genomes. A window with `N` falls back to single-base tokens around the `N`.
-* **GENERator** is a causal decoder pre-trained on eukaryotic genomes. Following
+* **GENERator-v2** is a causal decoder pre-trained on gene regions selected
+  from eukaryotic genomes with their reference annotations. Following
   its authors, the input is trimmed on the left to a multiple of six bases, so
   up to five leading bases of a window are not seen.
 * **MutBERT** consumes per-position base probabilities; BRIDGE-LM supplies
@@ -108,16 +109,15 @@ Notes:
   the layer used in its authors' embedding example. It needs the `evo2` package
   and runs on the first visible CUDA GPU.
 * **Omni-DNA** is a causal decoder with a 250-token limit; a longer window is an
-  error, not a truncation. Its loader needs `ai2-olmo` and `datasets`, whose
-  pins conflict with the `models` extra: install it in an environment of its own
+  error, not a truncation. Its loader needs `ai2-olmo` and `datasets`; `ai2-olmo`
+  needs NumPy below 2, unlike the `models` extra: install it in an environment of its own
   ([Requirements](#requirements)).
 * **GENA-LM large T2T** is a bidirectional encoder pre-trained on the human T2T
   assembly. GENEB lists it among multi-species models; it is not one.
 * **LucaOne** is run on nucleotides only. It embeds 4.5 windows of 500 bp per
   second on an A10G, about an eighth of the speed of GENERator.
 * **PlantCaduceus** is reverse-complement equivariant like Caduceus-PS and was
-  pre-trained on 512 bp windows of 16 flowering plants; it needs `mamba-ssm` and
-  a CUDA GPU.
+  pre-trained on 512 bp windows of 16 flowering plants; needs `mamba-ssm`, CUDA.
 
 ## Dense encoders
 
@@ -126,7 +126,7 @@ Notes:
 | `kmer-bins` | canonical k-mer frequencies of each bin ± 64 bp | core + 128 bp | 32,768 bp (configurable) | 128 bp (configurable) | 2,080 | none |
 | `enformer` | Enformer trunk | 196,608 bp | 114,688 bp | 128 bp | 3,072 | CC BY 4.0 |
 | `borzoi` | Borzoi trunk (replicate 0) | 524,288 bp | 196,608 bp | 32 bp | 1,536 | CC BY 4.0 |
-| `alphagenome` | AlphaGenome trunk | 131,072 bp (configurable up to 1,048,576) | central half | 128 bp | 3,072 | AlphaGenome non-commercial terms |
+| `alphagenome` | AlphaGenome trunk | 131,072 bp (configurable up to 1,048,576) | central half | 128 bp | 3,072 | AlphaGenome terms: non-commercial, and they restrict training models on its outputs; read them before building a detector on it |
 
 Notes:
 
@@ -267,9 +267,8 @@ Reading the tables:
   three, `alphagenome` in the five mammals and `borzoi` in chicken. For open
   chromatin and enhancers a dense trunk was best in human, mouse and rat (and
   for fly enhancers), and `generator-v2-3b`, `evo2-7b` or, for fly open
-  chromatin, `hyenadna-large-1m` in the others. The [per-species
-  table](#per-held-out-species) has the numbers of the encoders that have
-  detectors.
+  chromatin, `hyenadna-large-1m` in the others. Numbers for encoders with
+  detectors: [per-species table](#per-held-out-species).
 - **Joining a language model with a dense trunk is the best representation
   measured.** The combined encoder `generator-v2-1.2b+borzoi` had the highest
   mean AUROC in every column but one (enhancers against G+C-matched background,
@@ -290,9 +289,11 @@ Reading the tables:
   adding three grasses raised a held-out grass four- to eight-fold ([design-evidence.md
   §5](design-evidence.md#5-training-species-related-to-the-target)).
 - **The dense trunks are not blind tests in human and mouse**, whose functional
-  tracks they were trained on. The language models were pre-trained, without
-  labels, on genomes that include most of the species held out here (HyenaDNA,
-  Caduceus and MutBERT on human genomes only).
+  tracks they were trained on. A species held out here was held out of
+  detector training only. Whether its genome was in an encoder's pre-training
+  data differs by encoder and was not checked species by species (HyenaDNA,
+  Caduceus, MutBERT and GENA-LM large T2T used human genomes only; Nucleotide
+  Transformer v2 used no plants).
 - The windows are fewer than in the reference tables (about 500 positives per
   species instead of 2,000). On the same mouse windows a `dnabert2` probe
   trained on the benchmark was within 0.007 AUROC of the bundled one trained on
@@ -416,7 +417,7 @@ GENERator.
 | `kmer`, `kmer-bins` | core package |
 | `nt-v2-*`, `generator-v2-*`, `mutbert`, `dnabert2`, `hyenadna-*`, `gena-lm-large-t2t`, `lucaone`, `enformer`, `borzoi` | `pip install "bridge-lm[models]"` (CPU or GPU) |
 | `caduceus-*`, `plantcaduceus-l32` | additionally a `mamba-ssm` build that matches the installed PyTorch, installed with `pip install --no-deps` so that it cannot replace PyTorch (validated: `mamba-ssm` 2.2.4 release wheel for PyTorch 2.6 / CUDA 12), and a C compiler for its Triton kernels; CUDA only |
-| `omni-dna-1b` | additionally `ai2-olmo` and `datasets`, **in a separate environment**: `ai2-olmo` 0.6.0 pins older NumPy, pandas and pyarrow than the `models` extra installs. Validated with `ai2-olmo` 0.6.0, `datasets` 3.6.0, `transformers` 4.56.2, NumPy 1.26.4 |
+| `omni-dna-1b` | additionally `ai2-olmo` and `datasets`, **in a separate environment**: `ai2-olmo` 0.6.0 requires NumPy below version 2. Validated with `ai2-olmo` 0.6.0, `datasets` 3.6.0, `transformers` 4.56.2, NumPy 1.26.4 |
 | `evo2-7b` | additionally `flash-attn` and `evo2` (see the Evo 2 installation instructions); CUDA only |
 | `alphagenome` | `pip install "jax[cuda12]" git+https://github.com/google-deepmind/alphagenome_research.git`; CUDA GPU |
 
@@ -425,7 +426,7 @@ revision (recorded in each detector's `probe.json`), and for these
 `--encoder-option model=/local/dir` loads a local copy instead. Several of them
 execute model code from the Hub on load (`trust_remote_code`); pinning fixes
 that code to the validated revision. Evo 2 and AlphaGenome weights are fetched
-by their own packages, which accept neither a revision nor a local directory.
+by their own packages; BRIDGE-LM offers no option to pin or redirect them.
 PyTorch 2.6 or later is required.
 
 ## Verification
@@ -491,5 +492,8 @@ PyTorch on an x86-64 CPU for the CPU column.
   resolution using a pretrained DNA language model. *PNAS* 2025. (PlantCaduceus)
 * Wu W et al. GENERator: a long-context generative genomic foundation model.
   arXiv:2502.07272 (2025).
+* Li Q et al. GENERator-v2: reconciling coarse tokenization with
+  single-nucleotide resolution in genomic language modeling. bioRxiv (2026).
+  doi:10.64898/2026.01.27.702015
 * Zhou Z et al. DNABERT-2: efficient foundation model and benchmark for
   multi-species genome. ICLR 2024.

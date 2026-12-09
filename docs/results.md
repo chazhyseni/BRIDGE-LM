@@ -42,7 +42,7 @@ out the tiles the protocol sets aside. The blocks of budding yeast and of
 *Candida* are whole chromosomes, and the annotation of budding yeast gives
 coding starts, not transcript starts.
 
-The shares differ between species for reasons that are not biology. Human
+The shares cannot be compared between species. Human
 start sites are 0.5% of tiles and yeast ones 23%, because the genomes differ
 250-fold in size. Enhancer candidates are 3% of scored tiles in *Arabidopsis*
 and 53% in fly, because the label depends on how many contexts were studied
@@ -77,9 +77,9 @@ protocol:
    92%). In others
    the intervals are accessible no more often than the genome, or less: 17 of
    the 23 *Arabidopsis* contexts fail the check, and tiles of the rosette-leaf
-   context are accessible in 3% of cases against 21% for all tiles. An
-   interval set that avoids accessible chromatin is not a set of enhancers by
-   any definition in use, so such contexts are dropped.
+   context are accessible in 3% of cases against 21% for all tiles. Such
+   a context is dropped as an unreliable source of labels; this does not
+   show that its intervals have no enhancer activity.
 2. **With hundreds of contexts the union is half the genome.** Tiles named by
    two or more kept contexts are 52% of the human lattice and 37% of the
    mouse one. For these two species the candidate label is the distal
@@ -99,8 +99,8 @@ are candidates; in rat 29% and 64%; in human 12% and 98%, because the
 registry draws on far more experiments than the accessible-chromatin
 reference does.
 
-None of these labels is a tested enhancer. The atlas and the registry call
-intervals from chromatin and transcription assays. Tested activity enters
+These labels are candidates. The atlas and the registry rest mainly on
+chromatin and transcription assays; few intervals were tested. Tested activity enters
 through the two reporter sets of [protocol.md §4](protocol.md#4-targets-and-labels).
 
 **Independent test species.** The reference-start rule
@@ -302,10 +302,10 @@ most, with the scored species. The species of §7 are free of this path.
 
 ## 6. Reporter-tested sequences
 
-Candidate labels come from chromatin assays. These two sets measure
-activity, and include sequences that were tested and found inactive
-([protocol.md §4](protocol.md#4-targets-and-labels)). Every model was
-trained without the species of the sequence.
+Candidate labels come mainly from chromatin assays. These two sets measure
+activity, and include sequences that showed none in the assay
+([protocol.md §4](protocol.md#4-targets-and-labels)). Every detector was
+trained without labels from the species of the sequence.
 
 VISTA, active against inactive elements, area under the ROC curve (0.5 is
 random):
@@ -425,7 +425,7 @@ What each model had already learned about the species it is scored on.
 
 | Model | Labels or annotations it was trained on | Test species that were new to it |
 | --- | --- | --- |
-| GENERator-v2, pre-trained | none; eukaryotic genomes, and which of the eleven they include was not checked | all eleven |
+| GENERator-v2, pre-trained | no labels; gene regions of eukaryotic genomes | not checked |
 | detectors, tested on a leave-one-out species | tile tables of the other species | all eight |
 | bundled detectors | tile tables of all training species | the three independent test species |
 | Borzoi, frozen | human and mouse assay tracks | all but human and mouse |

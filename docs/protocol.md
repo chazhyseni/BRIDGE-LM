@@ -66,12 +66,12 @@ for the independent test species: a tile is positive if it holds any measured
 start that passes the expression and sample rule.
 
 **Enhancer candidates.** An enhancer is a sequence that raises transcription
-from a promoter at a distance. Only a reporter assay tests that directly, and
-no species has such tests genome-wide. The enhancer target therefore has two
+from a promoter at a distance. A reporter assay tests that directly, but only in
+the cells and conditions assayed, and few species have one. The enhancer target therefore has two
 grades, and a claim names its grade.
 
-*Candidates, on the lattice.* A candidate enhancer is an interval called from
-chromatin and transcription assays, not a tested one. The source is the
+*Candidates, on the lattice.* A candidate enhancer is an interval called mainly
+from chromatin and transcription assays; most were never tested. The source is the
 per-context consensus of
 [EnhancerAtlas 3.0](http://singlecelldb.com/EnhancerAtlas3/downloadv3.php),
 where a **context** is one tissue, cell type or developmental stage:
@@ -106,8 +106,9 @@ species the sequence comes from:
 | [VISTA](https://enhancer.lbl.gov/) | human and mouse elements tested in mouse embryos at day 11.5: 1,205 active and 1,078 inactive human, 674 and 660 mouse | area under the ROC curve and average precision for active against inactive; an element's score is the highest of its 500 bp windows, stepped by 250 bp |
 | [DeepSTARR](https://doi.org/10.1038/s41588-022-01048-5) | 20,593 fly sequences of 249 bp from the held-out chromosome arm, activity measured in S2 cells with two core promoters | rank correlation of the score with measured activity |
 
-A gain on candidates without a gain on reporter-tested sequences means the
-assay consensus was learned, not enhancer activity, and is reported so.
+A gain on candidates without a gain on reporter-tested sequences shows
+better agreement with the candidate labels, not better prediction of
+enhancer activity, and is reported so.
 
 ## 5. Species
 
@@ -120,8 +121,8 @@ it is removed from training and the models are retrained. The design of the
 tool (which models, which settings, which combination) was chosen from
 results on these eight, so those results can be optimistic.
 
-**Independent test species** took no part in the design and are absent from
-all training. They are tested with the bundled models, and show what to
+**Independent test species** took no part in the design, and no detector or
+combiner of BRIDGE-LM was trained on them. They are tested with the bundled models, and show what to
 expect on a new genome.
 
 | Independent test species | Start sites | Accessible chromatin | Enhancer candidates |
@@ -167,7 +168,7 @@ Primary endpoints, per species and as the mean over species:
 
 **Average precision** (AP) is the mean of the precision over the positive
 tiles, taken down the ranking from the highest score. Precision is the share
-of tiles above a threshold that are positive, so AP equals the share of
+of tiles above a threshold that are positive, so AP is close to the share of
 positive tiles for a random ranking and 1 for a perfect one.
 
 Secondary: AP on all tiles for accessible chromatin; recall at a precision of

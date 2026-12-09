@@ -105,7 +105,7 @@ behaviour (final layer, mean); the fine-tuned reference detectors use
   a detector should score them alike. Language-model encoders therefore average
   the vectors of a window and its reverse complement by default
   (`--no-rc-average` halves the cost). The k-mer encoders count canonical
-  k-mers, and Caduceus-PS is strand-symmetric by construction. Dense trunks read
+  k-mers, and Caduceus-PS is reverse-complement equivariant by construction. Dense trunks read
   the given strand unless `--rc-average`.
 - **Ambiguous bases.** Input is normalised to `ACGTN`; other characters are an
   error. Windows and bins with more than 10% `N` are skipped when scanning and
@@ -134,8 +134,7 @@ mammals G+C content alone matches it, so every detector is compared with it
 ### 3.1 A probe on a frozen encoder (`bridge train`)
 
 **What.** A regularised linear model on the embeddings: logistic regression for
-classes, ridge regression for quantitative targets. Nothing in the encoder
-changes.
+classes, ridge regression for quantitative targets. The encoder is unchanged.
 
 **Why.** It is cheap (seconds on a laptop once embeddings exist), convex (no
 seeds or schedules), needs few examples, and works with every encoder, including
@@ -375,8 +374,8 @@ models come from a predictor run on the same assembly (`--genes`, a GFF3 file
 as Helixer writes it) or from an existing annotation (`--annotation`).
 
 **Why.** A sequence detector does not know where genes are, and a gene
-predictor places a transcript's 5′ end without having learned what a promoter
-looks like. Measured on eight species held out in turn, joining them raised
+predictor is trained to delimit transcripts, not to recognise active
+promoters. Measured on eight species held out in turn, joining them raised
 average precision for start sites by 0.10 over the detector and by 0.17 over
 the predicted gene starts ([results.md §5](results.md#5-combining-evidence)).
 On three further species absent from all training, the mean gain over
@@ -473,11 +472,11 @@ assumes: shape, finite values, determinism, strand invariance, tolerance of
    regions called from chromatin assays. On sequences tested in reporter assays
    it separates active from inactive ones weakly
    ([results.md §6](results.md#6-reporter-tested-sequences)).
-6. **Exposure through pre-training.** Language models have seen the reference
-   genomes they are probed on, without labels. Track models were trained on
-   human and mouse functional data, and the gene predictor on the annotations
-   of many species: for those species their output is not a prediction on
-   novel sequence ([results.md §8](results.md#8-what-the-models-had-seen-of-the-test-species)).
+6. **Models trained by others.** Which test genomes were in an encoder's
+   pre-training data was not checked. Borzoi was trained on human and mouse
+   assays, and Helixer was trained or validated on annotations of all eleven
+   test species: for those species their output does not show what they do
+   in a species new to them ([results.md §8](results.md#8-what-the-models-had-seen-of-the-test-species)).
 7. **Homology.** Splits by chromosome do not separate paralogues or repeat
    families; exact duplicates are removed, near-duplicates are not. Related
    species share orthologous elements, which is the transfer being measured.
@@ -485,7 +484,8 @@ assumes: shape, finite values, determinism, strand invariance, tolerance of
    were chosen on the species they are tested on by leave-one-out
    ([design-evidence.md §1](design-evidence.md#1-how-these-numbers-were-measured)).
 9. **Licences.** Several checkpoints are non-commercial
-   ([encoders.md](encoders.md)); detectors built on them inherit that.
+   ([encoders.md](encoders.md)); read a checkpoint's terms before using or
+   sharing a detector built on it.
 
 ## References
 
