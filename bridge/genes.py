@@ -154,10 +154,10 @@ def read_gene_models(path: str | Path) -> tuple[list[tuple], dict[str, list[tupl
     """Genes and their parts from a GFF3 or GTF file, as ``(chromosome, start, end, strand)`` with 0-based starts.
 
     One transcript stands for each gene, the one with the longest coding sequence, as a gene predictor writes
-    one. Its exons, coding segments and 5' UTR are the parts. The 5' UTR is taken from the file if the file
-    states 5' UTRs, and otherwise is the exonic sequence upstream of the transcript's first coding base. A gene
-    without a ``gene`` row spans its transcripts. Genes without a strand are left out: every gene column depends
-    on which end of a gene is its 5' end.
+    one. The gene's span is that transcript's, and its exons, coding segments and 5' UTR are the parts. The 5'
+    UTR is taken from the file if the file states 5' UTRs, and otherwise is the exonic sequence upstream of the
+    transcript's first coding base. A gene row without transcripts keeps its own span. Genes without a strand
+    are left out: every gene column depends on which end of a gene is its 5' end.
     """
     rows, transcripts, explicit_utr5 = _parse(path)
     by_gene: dict[str, list[_Transcript]] = {}
@@ -173,16 +173,19 @@ def read_gene_models(path: str | Path) -> tuple[list[tuple], dict[str, list[tupl
     for ident in list(rows) + [g for g in by_gene if g not in rows]:
         mine = by_gene.get(ident, [])
         gene = rows.get(ident)
-        if gene is None:  # no gene row: the span of the transcripts
-            spans = [e for e in (t.extent() for t in mine) if e is not None]
-            if not spans:
-                continue
-            gene = (spans[0][0], min(e[1] for e in spans), max(e[2] for e in spans), spans[0][3])
-        genes.append(gene)
         if not mine:
+            if gene is not None:
+                genes.append(gene)
             continue
-        strand = gene[3]
+        # The span, like the parts, is that of the chosen transcript: another isoform that begins further
+        # upstream must not move the gene's 5' end away from the 5' UTR and coding start reported with it.
         chosen = max(mine, key=lambda t: (length(t.parts["CDS"]), length(t.exons())))
+        # A single transcript without a row of its own (parts attached to the gene row) spans the gene row.
+        extent = None if gene is not None and len(mine) == 1 and chosen.span is None else chosen.extent()
+        if extent is None and gene is None:
+            continue
+        strand = gene[3] if gene is not None else extent[3]
+        genes.append((extent[0], extent[1], extent[2], strand) if extent is not None else gene)
         parts["CDS"] += [(c, a, b, strand) for c, a, b in chosen.parts["CDS"]]
         parts["exon"] += [(c, a, b, strand) for c, a, b in chosen.exons()]
         utr5 = chosen.parts["utr5"] if explicit_utr5 else chosen.utr5(strand)

@@ -272,6 +272,51 @@ def test_gene_models_of_other_tools(tmp_path):
     )
     found, parts = genes.read_gene_models(path)
     assert sorted(found) == [("c1", 100, 900, "+"), ("c1", 2000, 2900, "-"), ("c1", 4000, 4500, "+")]
+
+    # An isoform with a shorter coding sequence that begins further upstream (an alternative promoter) does not
+    # move the gene: span, exons and 5' UTR all describe the chosen transcript, on either strand.
+    promoters = write(
+        "promoters.gff3",
+        [
+            ("c1", "x", "gene", 1, 2000, ".", "+", ".", "ID=p"),
+            ("c1", "x", "mRNA", 601, 2000, ".", "+", ".", "ID=p.long;Parent=p"),
+            ("c1", "x", "exon", 601, 2000, ".", "+", ".", "Parent=p.long"),
+            ("c1", "x", "CDS", 701, 1900, ".", "+", "0", "Parent=p.long"),
+            ("c1", "x", "mRNA", 1, 2000, ".", "+", ".", "ID=p.up;Parent=p"),
+            ("c1", "x", "exon", 1, 100, ".", "+", ".", "Parent=p.up"),
+            ("c1", "x", "exon", 1501, 2000, ".", "+", ".", "Parent=p.up"),
+            ("c1", "x", "CDS", 1601, 1900, ".", "+", "0", "Parent=p.up"),
+            ("c1", "x", "gene", 5001, 7000, ".", "-", ".", "ID=m"),
+            ("c1", "x", "mRNA", 5001, 6400, ".", "-", ".", "ID=m.long;Parent=m"),
+            ("c1", "x", "exon", 5001, 6400, ".", "-", ".", "Parent=m.long"),
+            ("c1", "x", "CDS", 5101, 6300, ".", "-", "0", "Parent=m.long"),
+            ("c1", "x", "mRNA", 5001, 7000, ".", "-", ".", "ID=m.up;Parent=m"),
+            ("c1", "x", "exon", 5001, 5500, ".", "-", ".", "Parent=m.up"),
+            ("c1", "x", "exon", 6901, 7000, ".", "-", ".", "Parent=m.up"),
+            ("c1", "x", "CDS", 5101, 5400, ".", "-", "0", "Parent=m.up"),
+        ],
+    )
+    spans, pieces = genes.read_gene_models(promoters)
+    assert sorted(spans) == [("c1", 600, 2000, "+"), ("c1", 5000, 6400, "-")]
+    assert sorted(pieces["five_prime_UTR"]) == [("c1", 600, 700, "+"), ("c1", 6300, 6400, "-")]
+    assert sorted(pieces["exon"]) == [("c1", 600, 2000, "+"), ("c1", 5000, 6400, "-")]
+    start = np.array([0, 500])
+    X = genes.tile_features(spans, pieces, np.full(2, "c1"), start, start + 500)
+    assert X[:, 0].tolist() == [101, 0]  # distance to the 5' end of the chosen transcript, not of the gene row
+
+    # The same when transcripts have no rows of their own (a GTF of exon and CDS rows under a gene row).
+    bare = tmp_path / "bare.gtf"
+    rows = [
+        ("gene", 1, 2000, 'gene_id "p";'),
+        ("exon", 601, 2000, 'gene_id "p"; transcript_id "p.long";'),
+        ("CDS", 701, 1900, 'gene_id "p"; transcript_id "p.long";'),
+        ("exon", 1, 100, 'gene_id "p"; transcript_id "p.up";'),
+        ("exon", 1501, 2000, 'gene_id "p"; transcript_id "p.up";'),
+        ("CDS", 1601, 1900, 'gene_id "p"; transcript_id "p.up";'),
+    ]
+    bare.write_text("".join(f"c1\tx\t{kind}\t{a}\t{b}\t.\t+\t.\t{attributes}\n" for kind, a, b, attributes in rows))
+    spans, pieces = genes.read_gene_models(bare)
+    assert spans == [("c1", 600, 2000, "+")] and pieces["five_prime_UTR"] == [("c1", 600, 700, "+")]
     assert sorted(parts["five_prime_UTR"]) == [("c1", 100, 250, "+"), ("c1", 2700, 2900, "-")]
     assert ("c1", 150, 300, "+") not in parts["exon"] and ("c1", 4000, 4500, "+") in parts["exon"]
     assert genes.read_stranded_starts(path) == [

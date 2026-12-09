@@ -136,7 +136,8 @@ Four things to know:
 - **Gene files of other tools are read; accuracy with them is unmeasured.** `--genes`
   reads GFF3 and GTF as written by Helixer, AUGUSTUS, BRAKER, NCBI and
   Ensembl. One transcript stands for each gene, the one with the longest
-  coding sequence. Its 5′ UTR is taken from the file if the file states
+  coding sequence; the gene's start and end are that transcript's. Its 5′
+  UTR is taken from the file if the file states
   5′ UTRs, and otherwise is the exon sequence upstream of its first coding
   base. The bundled combiner was trained on Helixer's output, and its
   accuracy with the gene models of another tool has not been measured.
