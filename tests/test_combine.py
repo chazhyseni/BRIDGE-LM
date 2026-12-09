@@ -84,6 +84,24 @@ def test_gene_columns_of_a_tile(tmp_path):
         genes.read_gene_models(tmp_path / "empty.gff3")
 
 
+def test_transcript_starts_and_their_distance(tmp_path):
+    path = tmp_path / "annotation.gtf"
+    path.write_text(
+        'c1\tsrc\ttranscript\t1001\t3000\t.\t+\t.\tgene_id "a";\n'
+        'c1\tsrc\texon\t1001\t1500\t.\t+\t.\tgene_id "a";\n'
+        'c1\tsrc\ttranscript\t6001\t7000\t.\t-\t.\tgene_id "b";\n'
+    )
+    starts = genes.read_transcript_starts(path)
+    assert {c: v.tolist() for c, v in starts.items()} == {"c1": [1000, 6999]}  # 5' end of the minus strand is its end
+    start = np.array([0, 500, 1000, 1500, 6500, 7000, 0])
+    chrom = np.array(["c1"] * 6 + ["c2"])
+    d = genes.start_distance(starts, chrom, start, start + 500)
+    assert d.tolist() == [501, 1, 0, 500, 0, 1, genes.FAR]  # 0 inside the tile; a chromosome without starts is far
+    (tmp_path / "exons.gtf").write_text('c1\tsrc\texon\t1\t9\t.\t+\t.\tgene_id "a";\n')
+    with pytest.raises(ValueError):
+        genes.read_transcript_starts(tmp_path / "exons.gtf")
+
+
 def test_describe_tiles_a_genome(tmp_path):
     fasta = tmp_path / "g.fa"
     tile = "ACGT" * 125

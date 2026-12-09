@@ -376,8 +376,10 @@ predictor places a transcript's 5′ end without having learned what a promoter
 looks like. Measured on eight species held out in turn, joining them raised
 average precision for start sites by 0.10 over the detector and by 0.17 over
 the predicted gene starts ([results.md §5](results.md#5-combining-evidence)).
-Joining the three detectors without gene models did not help, so there is no
-combiner for sequence alone.
+On three species scored once after the method was fixed, the mean gain over
+the detector was 0.05, and in cattle the combination was 0.10 below it
+([results.md §7](results.md#7-sealed-species)). Joining the three detectors
+without gene models did not help, so there is no combiner for sequence alone.
 
 **The columns.** For predicted gene models, nine per tile: the distance to the
 nearest gene 5′ end, the same signed along the gene's strand, the distance to

@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "bridge-lm"
 version = "1.0.0"
-description = "Predict promoters, open chromatin, enhancers and other genomic features from DNA sequence with linear probes on frozen sequence encoders"
+description = "Locate transcription start sites, accessible chromatin and candidate enhancers in genomes without functional data, from DNA sequence models and gene models"
 readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "MIT" }
@@ -50,7 +50,8 @@ Documentation = "https://github.com/chazhyseni/BRIDGE-LM/tree/master/docs"
 include = ["bridge*"]
 
 [tool.setuptools.package-data]
-bridge = ["detectors/*/probe.json", "detectors/*/probe.npz", "detectors/*/adapter.npz"]
+bridge = ["detectors/*/probe.json", "detectors/*/probe.npz", "detectors/*/adapter.npz",
+          "combiners/*/combiner.json", "combiners/*/trees.npz"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

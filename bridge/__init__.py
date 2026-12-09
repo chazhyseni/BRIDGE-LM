@@ -1,10 +1,10 @@
-"""BRIDGE-LM: regulatory-element detection with frozen genomic sequence encoders.
+"""BRIDGE-LM: regulatory elements of a genome without functional data.
 
-A detector is a linear probe trained on the embeddings of a frozen
-encoder. The same training, scanning and evaluation code runs on a k-mer
-baseline, on DNA language models and on long-context sequence-to-function
-trunks, so that any encoder can be compared with any other on the user's own
-labelled data.
+A detector is a DNA sequence encoder, optionally fine-tuned, with a linear
+model on its embeddings; it scores windows of a genome for one kind of
+element. A combiner joins detector scores with gene models. The same
+training, scanning and evaluation code runs on a k-mer baseline, on DNA
+language models and on long-context sequence-to-function trunks.
 """
 
 __version__ = "1.0.0"

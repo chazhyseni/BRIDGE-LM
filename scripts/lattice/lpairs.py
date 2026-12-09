@@ -90,6 +90,10 @@ for target in ("tss", "open_distal", "enh_distal"):
         ("stack ft2+geo", "stack geo"),
         ("stack ft2+annot", "stack seq2+annot"),
         ("stack ft2+annot", "stack annot"),
+        ("stack ft2+annot", "annotated start"),
+        ("stack ft2+annot", NEW),
+        (NEW, "G+C"),
+        ("lattice-trained l13+borzoi", NEW),
     ]
     pairs = list(dict.fromkeys(pairs))
     out[target] = {"single_mean_ap": aps, "best_single_T0": best0, "best_single_T1_predicted": best1, "pairs": {}}

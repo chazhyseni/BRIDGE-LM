@@ -1,0 +1,45 @@
+{
+ "name": "tss-annotation",
+ "target": "tss",
+ "variant": "ft2+annot",
+ "tile_bp": 500,
+ "species": [
+  "human",
+  "mouse",
+  "rat",
+  "zebrafish",
+  "fly",
+  "worm",
+  "arabidopsis",
+  "budding_yeast"
+ ],
+ "detectors": {
+  "ft promoter": [
+   "promoter-generator-ft",
+   "promoter"
+  ],
+  "ft open_chromatin": [
+   "open_chromatin-generator-ft",
+   "open_chromatin"
+  ],
+  "ft enhancer": [
+   "enhancer-generator-ft",
+   "enhancer"
+  ]
+ },
+ "model": "HistGradientBoostingClassifier, three seeds averaged",
+ "columns": [
+  "ft promoter",
+  "ft open_chromatin",
+  "ft enhancer",
+  "G+C",
+  "CpG o/e",
+  "masked",
+  "annotated start distance"
+ ],
+ "baselines": [
+  -1.6813999149417536,
+  -1.6813999149417536,
+  -1.6813999149417536
+ ]
+}

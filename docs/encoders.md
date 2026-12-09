@@ -23,7 +23,7 @@ The choice follows from what was measured on species held out of training
    the top 1% of promoter windows rose from 0.38 (frozen, final layer) to 0.53,
    and the fine-tuned detector was the best of all in 14 of them; for open
    chromatin it was the best everywhere outside mammals
-   ([reference-detectors.md](reference-detectors.md#per-held-out-species)). The
+   ([design-evidence.md §3](design-evidence.md#3-fine-tuning-against-a-frozen-probe)). The
    read-out alone accounts for part of it ([design-evidence.md
    §2–4](design-evidence.md#2-read-out-layer-and-pooling)).
 3. **For a probe on a frozen language model: `generator-v2-1.2b` with
@@ -50,7 +50,7 @@ The choice follows from what was measured on species held out of training
    `generator-v2-1.2b`; the 7B-parameter `evo2-7b` was level with both; Omni-DNA
    1B and GENA-LM large, ranked high in GENEB, were below GENERator here, and
    joining a second language model to GENERator did not help
-   ([below](#encoders-added-after-the-first-comparison)).
+   ([below](#further-encoders)).
 
 These are results for three feature classes. Make the choice for your own
 feature by measurement on your own held-out data (`bridge crossval`).
@@ -184,16 +184,16 @@ written by `bridge finetune`; they are not set by hand.
 
 ## Measured comparison
 
-The tables of this section are for **linear probes on frozen encoders as the
-first release read them**: language models at the final layer with mean pooling
+The tables of this section are for **linear probes on frozen encoders read in
+the default way**: language models at the final layer with mean pooling
 (Evo 2 at the intermediate layer its authors recommend), dense trunks as the
 mean of their bins over the window. They rank encoders under that protocol. What
-fine-tuning and a different read-out change is in [design-evidence.md](design-evidence.md) and
-[reference-detectors.md](reference-detectors.md#accuracy-on-species-the-detector-has-not-seen).
+fine-tuning and a different read-out change is in
+[design-evidence.md](design-evidence.md).
 
 **Data.** The region benchmark
 ([`scripts/reference/regions.py`](../scripts/reference/regions.py)) applies the
-definitions of the [reference tables](reference-detectors.md#what-is-predicted)
+definitions of the [reference tables](reference-detectors.md#the-probe-detectors)
 to 5,162 random regions of 114,688 bp from the 17 assemblies (5,101 of them hold
 a window): up to 500 positive windows per species and feature, up to as many
 G+C-matched background windows, and 1,500 windows (openness: 1,000) drawn
@@ -353,7 +353,7 @@ mouse and rat (Pearson 0.76, 0.71 and 0.71, against 0.69, 0.65 and 0.70 for
 `generator-borzoi`), and better with `generator-borzoi` in the other five
 species.
 
-### Encoders added after the first comparison
+### Further encoders
 
 GENEB ranks Omni-DNA 1B, LucaOne and GENA-LM large among the best frozen models
 for promoters, mouse enhancers and accessibility. They were integrated, and the
@@ -402,7 +402,7 @@ frozen probe (0.39–0.57) is level with GENERator fine-tuned on all other speci
 (0.39–0.55), and for maize promoters it is above it (0.73 against 0.65;
 *Arabidopsis* 0.53 against 0.60) — a different training set and fitting recipe,
 so the comparison is indicative
-([reference-detectors.md](reference-detectors.md#accuracy-on-species-the-detector-has-not-seen)).
+([design-evidence.md §5](design-evidence.md#5-training-species-related-to-the-target)).
 It is the encoder to try first for a plant detector of your own. It was not
 fine-tuned here: the adapters of `bridge finetune` attach to attention
 projections, which a Mamba model does not have. No reference detector is built

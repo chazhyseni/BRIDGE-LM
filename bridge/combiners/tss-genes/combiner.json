@@ -1,0 +1,53 @@
+{
+ "name": "tss-genes",
+ "target": "tss",
+ "variant": "ft2+geo",
+ "tile_bp": 500,
+ "species": [
+  "human",
+  "mouse",
+  "rat",
+  "zebrafish",
+  "fly",
+  "worm",
+  "arabidopsis",
+  "budding_yeast"
+ ],
+ "detectors": {
+  "ft promoter": [
+   "promoter-generator-ft",
+   "promoter"
+  ],
+  "ft open_chromatin": [
+   "open_chromatin-generator-ft",
+   "open_chromatin"
+  ],
+  "ft enhancer": [
+   "enhancer-generator-ft",
+   "enhancer"
+  ]
+ },
+ "model": "HistGradientBoostingClassifier, three seeds averaged",
+ "columns": [
+  "ft promoter",
+  "ft open_chromatin",
+  "ft enhancer",
+  "G+C",
+  "CpG o/e",
+  "masked",
+  "gene d5",
+  "gene signed5",
+  "gene d_cds",
+  "gene genic",
+  "gene cds",
+  "gene utr5",
+  "gene intron",
+  "gene d_gene",
+  "gene genes_100kb"
+ ],
+ "baselines": [
+  -1.6813999149417536,
+  -1.6813999149417536,
+  -1.6813999149417536
+ ]
+}

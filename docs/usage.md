@@ -5,14 +5,15 @@ Commands print JSON on standard output (`bridge encoders` and `bridge detectors`
 print tables); `-v` logs progress to standard error; `bridge COMMAND --help`
 lists every option. Why each step is built the way it is:
 [methodology.md](methodology.md). The terms used here (encoder, probe,
-fine-tuning, adapter, detector) are defined in the
-[README](../README.md#what-is-new-here-and-what-is-not).
+fine-tuning, adapter, detector, combiner) are defined in the
+[README](../README.md#how-it-works).
 
 ## Which path
 
 | You have | Do this | Section |
 | --- | --- | --- |
 | a genome, nothing else | scan it with a reference detector chosen for its clade | [1](#1-scan-a-genome-with-a-reference-detector) |
+| a genome and gene models for it, predicted or annotated | score transcription start sites from the detectors and the gene models together | [1](#transcription-start-sites-with-gene-models) |
 | a genome and a few dozen known elements in it | adapt a reference detector to them, then scan | [2](#2-adapt-a-detector-to-a-few-known-elements) |
 | labelled elements in the species or its relatives, and a GPU | fine-tune a language model on them | [3](#3-train-your-own-detector) |
 | labelled elements and no GPU | train a `kmer` probe; a probe on a learned encoder still has to compute its embeddings, which is slow on a CPU | [3](#3-train-your-own-detector) |
@@ -21,7 +22,9 @@ fine-tuning, adapter, detector) are defined in the
 
 | Command | Purpose |
 | --- | --- |
-| `bridge detectors` | list the reference detectors and the clades they were measured in |
+| `bridge detectors` | list the reference detectors and what each is for |
+| `bridge combiners` | list the combiners and the inputs each needs |
+| `bridge combine` | score transcription start sites from the fine-tuned detectors and gene models |
 | `bridge encoders` | list encoders, their mode, licence and requirements |
 | `bridge validate` | self-test encoders on this machine with synthetic data |
 | `bridge make-dataset` | build a labelled window table from a genome and BED, bigWig or bedGraph files |
@@ -55,7 +58,7 @@ bridge validate generator-v2-1.2b --device cuda      # an encoder you intend to 
 ## 1. Scan a genome with a reference detector
 
 ```bash
-bridge detectors                                     # what ships, and for which clades it was measured
+bridge detectors                                     # what ships, and what each is for
 bridge info --model promoter-generator-ft            # thresholds, training species, held-out metrics
 
 bridge scan --model promoter-generator-ft --fasta genome.fa --out calls/promoters \
@@ -88,22 +91,83 @@ DETECTOR` (a cheap window detector as a first pass), `--motifs motifs.meme` and
 `--genes annotation.gtf` (annotate calls), `--bedgraph` (per-bin probability
 tracks).
 
-### Candidate enhancers
+### Transcription start sites with gene models
 
-The enhancer detectors do not separate enhancers from other open chromatin
-([design-evidence.md
-§9](design-evidence.md#9-enhancer-scores-and-open-chromatin)).
-Candidate distal elements are better obtained as open-chromatin calls away from
-promoter calls:
+A promoter lies at the 5′ end of a gene, so gene models are evidence about
+start sites that a sequence detector does not have. `bridge combine` joins the
+two. It cuts the genome into non-overlapping 500 bp tiles, scores each tile
+with the three fine-tuned detectors, adds the tile's position among the gene
+models, and gives every tile one score
+([methodology.md §7](methodology.md#7-gene-models-and-the-combiner-bridge-combine)).
 
 ```bash
-bridge scan --model open_chromatin-generator-ft --fasta genome.fa --out calls/open     --call-fraction 0.03
-bridge scan --model promoter-generator-ft       --fasta genome.fa --out calls/promoter --call-fraction 0.01
-bedtools window -v -w 1000 -a calls/open.bed -b calls/promoter.bed > calls/distal_open.bed
+bridge combiners                                     # what ships, and what each needs
+
+# gene models predicted from the assembly itself, for example by Helixer
+bridge combine --fasta genome.fa --genes helixer.gff3 --out calls/tss
+
+# or an existing annotation of the same assembly
+bridge combine --fasta genome.fa --annotation annotation.gff3 --out calls/tss
 ```
 
-With a gene annotation, also remove calls within a kilobase or two of annotated
-start sites.
+| Input | Combiner | Reads from the file |
+| --- | --- | --- |
+| `--genes GFF3` | `tss-genes` | `gene`, `exon`, `CDS` and `five_prime_UTR` rows, as Helixer writes them |
+| `--annotation GFF3_OR_GTF` | `tss-annotation` | the 5′ ends of `mRNA`, `transcript` and `lnc_RNA` rows |
+
+The output directory holds `tss.bedgraph` (the score of every scored tile),
+`tss.bed` (the highest-scoring tiles, neighbours merged), `tiles.tsv.gz`
+(every scored tile with its inputs) and `combine.json`. A tile is scored if
+it is a complete 500 bp and at most 10% N; a tile absent from the output was
+not scored, which is not a negative prediction. `--call-fraction Q` (default
+0.01) calls every tile at or above the score that the top share `Q` of tiles
+reaches, so tied scores can make the called share exceed `Q`. Start from the share
+of the genome that start sites cover: reference start sites lie in 0.2–0.5%
+of the tiles of a mammal or zebrafish, 1–6% in fly, nematode and sea anemone,
+and 11–24% in *Arabidopsis* and two yeasts
+([results.md §1](results.md#1-the-lattices)).
+
+Three things to know:
+
+- **Give the whole assembly.** Half of the combiner's inputs are ranks within
+  the genome, so a single chromosome or a region is scored differently.
+- **Sequence names must match** between the FASTA file and the gene models.
+- **Measured gain, and where it failed.** With predicted gene models, average
+  precision rose in seven of eight development species (resolved in six) and
+  fell by 0.01 in budding yeast. Of the three sealed species it rose in two
+  and fell by 0.10 in cattle
+  ([results.md §7](results.md#7-sealed-species)). In a mammal, compare with
+  `promoter-generator-ft` alone.
+
+The three detectors need a GPU. An L40S scored 370 tiles per second and
+detector, which is 16 seconds per megabase for the three, or four and a half
+hours per gigabase.
+
+### Candidate enhancers
+
+`enhancer-generator-ft` scores a window for being an enhancer candidate: a
+region away from gene starts that chromatin assays mark as enhancer-like in a
+training species
+([reference-detectors.md](reference-detectors.md#what-is-predicted)).
+
+```bash
+bridge scan --model enhancer-generator-ft --fasta genome.fa --out calls/enhancer --call-fraction 0.02
+bridge scan --model promoter-generator-ft --fasta genome.fa --out calls/promoter --call-fraction 0.01
+bedtools window -v -w 1000 -a calls/enhancer.bed -b calls/promoter.bed > calls/distal_enhancer.bed
+```
+
+The detector was trained on tiles more than 1 kb from gene starts, so the last
+line removes calls next to promoter calls; with a gene annotation, remove calls
+near annotated start sites as well. A call is a candidate, not a tested
+enhancer: on sequences tested in reporter assays every detector here separates
+active from inactive ones weakly
+([results.md §6](results.md#6-reporter-tested-sequences)). In rat and cattle,
+a probe on the language model joined with the Borzoi track model ranked
+candidates better (0.41 against 0.21, and 0.32 against 0.16 in average
+precision; [results.md §4](results.md#4-detectors-on-held-out-species) and
+[§7](results.md#7-sealed-species)). `enhancer-generator-borzoi` is the
+shipped detector on those two encoders; it was not itself scored in that
+test.
 
 ## 2. Adapt a detector to a few known elements
 
@@ -208,9 +272,9 @@ Takes the same tables and split options as `bridge train` and writes the same
 kind of detector, with one more file (`adapter.npz`, the trained weight
 updates). Works with `generator-v2-*` (what every result here used), `nt-v2-*`
 and `gena-lm-large-t2t`; other encoders are refused. One positive class, or
-`--multilabel`. `--epochs` (3), `--batch-size` (32), `--rank` (16) and
-`--learning-rate` (2e-4) have the defaults the reference detectors were trained
-with. It needs a GPU that holds the model: 11 minutes on an A10G for 25,000
+`--multilabel`. Defaults: `--epochs` 3, `--batch-size` 32, `--rank` 16,
+`--learning-rate` 2e-4. The three shipped `*-generator-ft` detectors used
+these with `--epochs 2`. It needs a GPU that holds the model: 11 minutes on an A10G for 25,000
 windows with the options above. What it does and what it gained: [methodology.md
 §3.2](methodology.md#32-fine-tuning-the-encoder-bridge-finetune).
 
@@ -293,7 +357,7 @@ are counted under the first other annotation they match
 (`calls_outside_reference`): a call at an annotated start site the reference
 lacks is not the same kind of error as a call in a repeat. Which number answers
 which question: [methodology.md
-§8](methodology.md#8-evaluation-what-each-number-means).
+§9](methodology.md#9-evaluation-what-each-number-means).
 
 ## Output files
 
@@ -313,6 +377,13 @@ Multilabel detectors call each class on its own, so elements of different
 classes may overlap. Regression detectors call no elements and write one
 `PREFIX.<target>.bedgraph` per target in the transformed units they were trained
 on.
+
+`bridge combine --out DIR` writes, per target, `DIR/TARGET.bedgraph` (score of
+every tile) and `DIR/TARGET.bed` (`chrom, start, end, target, highest score` of
+the called tiles, neighbours merged), and once `DIR/tiles.tsv.gz` (every tile
+with its combined scores, detector probabilities, sequence descriptors and
+gene-model columns) and `DIR/combine.json` (tile count, threshold and number
+of calls per target).
 
 A detector directory contains `probe.npz`, `probe.json` and, if fine-tuned,
 `adapter.npz`. The JSON file records the encoder specification (pinned revision,
@@ -349,6 +420,9 @@ result = scan_sequence(detector, normalize(sequence), "chr1", config=ScanConfig(
 for element in result.elements:
     print(element.chrom, element.start, element.end, element.label, element.score)
 ```
+
+`bridge.combine.run(fasta, out, ["tss-genes"], genes="helixer.gff3")` is the
+Python form of `bridge combine`.
 
 `bridge.encoders.build_encoder(name)` returns an encoder whose
 `embed(sequences)` (window) or `embed_chunks(chunks)` (dense) method yields

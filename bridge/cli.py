@@ -22,8 +22,8 @@ def _common(parser: argparse.ArgumentParser, device: bool = True) -> None:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="bridge",
-        description="BRIDGE-LM: predict genomic features from DNA sequence with detectors built on frozen "
-                    "genomic sequence encoders.",
+        description="BRIDGE-LM: locate regulatory elements in a genome without functional data, with detectors "
+                    "built on DNA sequence models and combiners that add gene models.",
     )
     parser.add_argument("--version", action="version", version=f"bridge-lm {__version__}")
     parser.add_argument("-v", "--verbose", action="store_true", help="log progress to stderr")

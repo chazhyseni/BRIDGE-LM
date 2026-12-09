@@ -10,7 +10,7 @@ label-adaptation experiment in [section 6](#6-a-few-labels-from-the-target-speci
 The ranking benchmark contains 15 species for promoters, 8 for open chromatin
 (12 with the grasses in section 5), and 6 for enhancers. Each species contributes
 up to 500 positive windows and 1,500 uniformly drawn background windows
-([reference data](reference-detectors.md#data)).
+([reference data](reference-detectors.md#the-probe-detectors)).
 
 Average precision (AP) summarises the precision–recall curve. Here, windows are
 reweighted to a prevalence of 1% positives; random ranking gives AP 0.01.
@@ -283,7 +283,7 @@ most elements in the compact genomes. Frozen GENERator promoter probes trained
 without the target, scanned with `--call-fraction 0.05`, had call precision
 75–80% on 6 Mb of *Arabidopsis* chromosome 4 and 47–59% on 6 Mb of fly 2L.
 Their ranking precision at 1% was 0.36 and 0.16, respectively
-([scan settings](reference-detectors.md#scanning-a-chromosome-of-a-held-out-species)).
+([scan settings](reference-detectors.md#scans-of-a-held-out-chromosome)).
 
 On fly 2L, a k-mer promoter detector trained without fly produced 2,386 calls
 at its stored threshold. They merged over most of the arm: base-pair precision

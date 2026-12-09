@@ -1,85 +1,225 @@
-# Reference detectors
+# Reference detectors and combiners
 
-The reference detectors are for genomes that have no functional annotation of
-their own. They were trained on public annotations of up to 15 species and ship
-with the package: `bridge detectors` lists them, `bridge scan --model NAME` runs
-one.
+What ships with the package, which of it to use for which genome, what
+exactly each detector predicts, and what it was trained on. Accuracy on
+species left out of training is in [results.md](results.md).
 
-This document answers, in order: which detector to use for which genome; what
-exactly each detector predicts; what data it was trained on; how accurate it is
-on species it never saw; and where it fails. Every number was measured with the
-commands of this package; nothing is extrapolated.
+`bridge detectors` lists the 25 detectors and `bridge combiners` the two
+combiners. A bundled detector or combiner is used by name wherever a
+directory is accepted.
+
+## What ships
+
+| Name | What it is | Needs |
+| --- | --- | --- |
+| `promoter-generator-ft`, `open_chromatin-generator-ft`, `enhancer-generator-ft` | the **fine-tuned detectors**: GENERator-v2 1.2B, first 13 of 26 layers, last token, fine-tuned for one kind of element; a 5 MB adapter each | GPU; MIT weights |
+| `tss-genes`, `tss-annotation` | the **combiners**: transcription start sites from the three fine-tuned detectors and gene models (`bridge combine`) | the three detectors; a GFF3 of predicted genes, or an annotation |
+| `*-generator-borzoi`, `*-borzoi`, `*-generator`, `*-dnabert2`, `*-kmer` | the **probe detectors**: a linear model on a frozen encoder ([below](#the-probe-detectors)) | GPU, except `*-kmer` |
 
 ## Which detector for which genome
 
-| Your genome | Promoters | Open chromatin | Basis |
+| Your genome | Start sites | Accessible chromatin | Enhancer candidates |
 | --- | --- | --- | --- |
-| mammal | `promoter-generator-ft` | `open_chromatin-generator-borzoi`; whole genomes cheaply: `open_chromatin-borzoi` | measured: the Borzoi trunk was trained on human and mouse chromatin tracks, and no detector without it comes close in human, mouse or rat |
-| bird, reptile, amphibian | `promoter-generator-ft` | `open_chromatin-generator-ft` or `-generator-borzoi` | promoters measured in chicken; **no chromatin data for these clades**, so neither choice is tested |
-| fish | `promoter-generator-ft` | `open_chromatin-generator-ft` | measured in zebrafish, where the track model no longer helps |
-| grass, other flowering plant | `promoter-generator-ft` | `open_chromatin-generator-ft` | measured; four grasses and *Arabidopsis* are among its training species |
-| insect, nematode, fungus | `promoter-generator-ft` | `open_chromatin-generator-ft`, as a ranking | measured in one or two species per clade; expect an enrichment, not an annotation |
-| anything, without a GPU | `promoter-kmer` | `open_chromatin-kmer` | a ranking by composition; near chance outside vertebrates |
-| a clade with no relative among the training species (e.g. apicomplexans) | none is reliable | none is reliable | *Plasmodium* promoters: 0.08 at best, where chance is 0.01 |
+| mammal | `promoter-generator-ft` | `open_chromatin-generator-borzoi` | `enhancer-generator-borzoi` |
+| other vertebrate, invertebrate, plant or fungus | `bridge combine` with gene models; without them `promoter-generator-ft` | `open_chromatin-generator-ft` | `enhancer-generator-ft` |
+| any, without a GPU | `promoter-kmer` | `open_chromatin-kmer` | `enhancer-kmer` |
+| phylum absent from the [training species](#training-data) | `bridge combine` with gene models | at the random level in the one such species tested | not tested |
 
-This condenses the leave-one-species-out results [below](#per-held-out-species).
-For promoters the fine-tuned detector was the most accurate in 14 of the 15
-held-out species (the exception is human: 0.65 against 0.71 for
-`promoter-generator-borzoi`). For open chromatin it was the most accurate in
-every species outside mammals, and in the three mammals
-`open_chromatin-generator-borzoi` was (0.42–0.58 against 0.24–0.34).
+The table condenses [results.md](results.md). Its evidence comes from
+**tiles**, the non-overlapping 500 bp windows that cover 20 to 45 randomly
+placed megabases of a genome (its **lattice**), in species that the detectors
+were not trained on. **Average precision** (AP) measures how well a score
+ranks the positive tiles above the others: 1 is perfect, and a random score
+reaches the share of positive tiles. **Distal** tiles lie more than 1 kb from
+every gene start. The evidence for each row:
+
+- **Start sites.** The fine-tuned detector alone reaches 0.18–0.85 across
+  eleven species. Joined with predicted gene models it gains in zebrafish
+  (+0.12), fly (+0.31), nematode (+0.10), *Arabidopsis* (+0.13), sea anemone
+  (+0.19) and *Candida* (+0.05), and is 0.01 lower in budding yeast. In
+  mammals the gain is smaller (human +0.07, mouse +0.03, rat +0.01) and in
+  cattle the combination is worse (−0.10), so for a mammal the detector is
+  used alone.
+- **Accessible chromatin.** On distal tiles the fine-tuned detector leads
+  every probe in zebrafish (0.29), fly (0.31) and *Arabidopsis* (0.70); in
+  nematode and budding yeast it reaches 0.32, where a probe on the frozen
+  language model reaches 0.33 and 0.35. In mammals a probe on the language
+  model joined with the Borzoi track model ranks distal regions better: rat
+  0.38 against 0.22, and cattle 0.30 against 0.24, a difference within its
+  interval. Human and mouse are not a test
+  of it, because Borzoi was trained on their assays. In *Candida* the
+  detector reaches 0.44 and G+C content alone 0.59.
+- **Enhancer candidates.** Against a probe with the track model trained on
+  the reference tables, the fine-tuned detector is ahead in fly (0.85 against
+  0.69), nematode (0.59 against 0.37), *Arabidopsis* (0.20 against 0.12) and
+  human (0.65 against 0.53), and level in zebrafish (0.20 against 0.22) and
+  mouse (0.47 against 0.46). In rat and cattle, the two mammals whose data
+  Borzoi never saw, the probe is better (0.41 against 0.21, and 0.32 against
+  0.16).
+- **Phylum absent from training.** In the sea anemone, start sites are found
+  (0.48 with predicted gene models, where random is 0.013) and accessible
+  chromatin is not (0.03, random 0.02). Enhancer candidates could not be
+  tested there.
+
+The probes with the track model in these comparisons are not the shipped
+files. They join the same two encoders, read GENERator at layer 13 where the
+shipped `*-generator-borzoi` read its final layer, and were trained on the
+reference tables with the scored species left out. The shipped files were
+measured in ranking tests and chromosome scans
+([below](#accuracy-on-held-out-species)), not on the lattices.
 
 Then, for any genome that is not one of the training species:
 
-1. **Calibrate on the genome**: `--call-fraction Q`, with `Q` near the fraction
-   of the genome the feature covers — about 0.01 for promoters in a mammal-sized
-   genome, 0.05–0.1 in a compact genome such as *Drosophila* or *Arabidopsis*
+1. **Calibrate on the genome**: `--call-fraction Q`, with `Q` near the
+   fraction of the genome the feature covers, about 0.01 for promoters in a
+   mammal-sized genome and 0.05–0.1 in a compact genome such as *Drosophila*
+   or *Arabidopsis*
    ([why](methodology.md#5-from-scores-to-calls-in-a-genome-never-seen)).
 2. **With `-kmer`, `-borzoi` and `-generator-borzoi` detectors, leave out
    sequence that is mostly repeat** if the FASTA is soft-masked
    (`--max-masked-fraction 0.5`): in mouse their false promoter calls were
-   concentrated there. The GENERator detectors did not need it.
-3. **Candidate enhancers** are open-chromatin calls away from promoter calls
-   ([usage.md](usage.md#candidate-enhancers)); the `enhancer-*` detectors do not
-   separate enhancers from other open chromatin.
-4. **If a few dozen elements are known** in the species, adapt the detector to
+   concentrated there.
+3. **If a few dozen elements are known** in the species, adapt the detector to
    them (`bridge train --start-from`); **if a relative has labelled elements**,
    train with them.
 
 ## What is predicted
 
-All detectors score 500 bp windows (the dense `-borzoi` detectors: the mean of
-16 bins, 512 bp). The definitions are operational: they say which windows of the
-training species counted as examples.
+The fine-tuned detectors were trained and measured on tiles, and
+`bridge combine` scores tiles. `bridge scan` scores overlapping 500 bp
+windows, by default every 125 bp (`--stride`). The definitions are
+operational: they say which tiles of the training species counted as
+examples.
+
+| Detector | A tile is a positive example when ... | ... and a negative example when |
+| --- | --- | --- |
+| `promoter-generator-ft` | it contains a reference transcription start site: one start per gene promoter, supported by mapped 5′ ends of transcripts | it has no reference start within 250 bp |
+| `open_chromatin-generator-ft` | at least 250 bp of it lie in regions open in two or more experiments (ATAC-seq; DNase-seq for some plant samples) | it overlaps no region open in any experiment |
+| `enhancer-generator-ft` | it lies more than 1 kb from every gene start, and at least 250 bp of it lie in candidate enhancers of two or more contexts (a context is one tissue, cell type or developmental stage) | it lies more than 1 kb from every gene start and overlaps no candidate enhancer of any context |
+
+Tiles that are neither are left out, as are tiles with more than 10% N. The
+rules are those of the evaluation
+([protocol.md §4](protocol.md#4-targets-and-labels)), applied to whole
+chromosomes. Three points follow from them:
+
+- A **candidate enhancer** is an interval called from chromatin and
+  transcription assays. For human and mouse it is a distal enhancer-like
+  element of the ENCODE registry; for the other species, the consensus
+  intervals of EnhancerAtlas 3.0 in contexts that passed a check against
+  accessible chromatin ([results.md §2](results.md#2-labels)). None of it was
+  tested in a reporter assay.
+- The enhancer detector never saw a tile next to a gene start, so its scores
+  there are not defined by training
+  ([usage.md](usage.md#candidate-enhancers)).
+- Where a species has one experiment per condition, one experiment suffices
+  for a positive tile: zebrafish (a developmental series) and the four dicots
+  with one leaf sample each.
+- For human and mouse the enhancer rule is membership of the registry, not a
+  count of contexts.
+
+## Training data
+
+Up to 3,000 positive tiles per species and three negative tiles for each,
+drawn uniformly from the tiles the rules allow. A development species is
+absent from the training of any detector scored on it. The megabases on
+which a development species is tested, with a margin, are never training
+tiles; budding yeast is tested whole and has no such exclusion.
+
+| Detector | Species (assembly) | Source |
+| --- | --- | --- |
+| `promoter-generator-ft` | human (hg38), macaque (rheMac8), mouse (mm10), rat (rn6), dog (canFam3), chicken (galGal5), zebrafish (danRer11, lifted from danRer7), fruit fly (dm6), honeybee (Amel_4.5), *C. elegans* (ce11, lifted from ce6), *Arabidopsis* (TAIR10), maize (B73 RefGen_v3), budding yeast (sacCer3), fission yeast (ASM294v2), *Plasmodium falciparum* (ASM276v2) | [EPDnew](https://epd.expasy.org) promoter collections |
+| | *Kluyveromyces lactis* (ASM251v1), *Yarrowia lipolytica* (ASM252v1), *Saccharomyces paradoxus* (ASM207905v1), *Naumovozyma castellii* (ASM23734v1), *Schizosaccharomyces japonicus* (SJ5) | CAGE start clusters of [YeasTSS](http://www.yeastss.org) ([McMillan et al. 2019](https://doi.org/10.1093/database/baz048)); for each annotated gene the strongest cluster from 1,000 bp upstream to 100 bp downstream, if expressed at 1 tag per million or more |
+| `open_chromatin-generator-ft` | human, mouse, rat, fruit fly, *C. elegans* (ce11), budding yeast | [ChIP-Atlas](https://chip-atlas.org) ATAC-seq peaks (MACS2, q < 1e-5) of 24 experiments per species |
+| | zebrafish (danRer11) | [DANIO-CODE](https://danio-code.irb.hr) reproducible ATAC-seq regions of five developmental stages |
+| | *Arabidopsis*, maize (B73 RefGen_v4), sorghum (NCBIv3), *Setaria italica* (v2.0), *Brachypodium distachyon* (v3.0) | [PlantDeepSEA](https://xielab.hzau.edu.cn/PlantDeepSEA/) peaks of 9 to 19 ATAC-seq and DNase-seq samples per species |
+| | pig (Sscrofa11.1) | ATAC-seq peaks of eight tissues in two animals, GEO series GSE158414 |
+| | chicken (GRCg6a) | ATAC-seq peaks of 17 tissues in two animals, FAANG chicken atlas (Figshare article 20032103) |
+| | *Eutrema salsugineum* (Eutsalg1_0), soybean (Glycine_max_v2.0), common bean (PhaVulg1_0), poplar (Pop_tri_v3) | accessible regions of one leaf sample per species, GEO series GSE128434 (Lu et al. 2019) |
+| `enhancer-generator-ft` | human, mouse | distal enhancer-like elements of the [ENCODE registry](https://screen.encodeproject.org) of candidate cis-regulatory elements, version 4 |
+| | rat, zebrafish, fruit fly, *C. elegans*, *Arabidopsis*, pig, chicken | [EnhancerAtlas 3.0](http://singlecelldb.com/EnhancerAtlas3/downloadv3.php) consensus enhancers of the contexts that passed the check |
+
+Twenty species for start sites, eighteen for accessible chromatin, nine for
+enhancer candidates; in each table rat only sets thresholds. Pig is a
+relative of cattle. Cattle, *Nematostella* and *Candida*, the sealed test
+species, contribute no training data.
+
+**Why relatives matter.** Without a grass in training, open chromatin of a
+held-out grass was found with an average precision of 0.03–0.08 in a ranking
+test; with three other grasses, 0.21–0.46
+([design-evidence.md §5](design-evidence.md#5-training-species-related-to-the-target)).
+The same shows on whole stretches of genome: *Arabidopsis*, held out, reaches
+0.70 on distal tiles with a crucifer and three other dicots in training,
+against 0.39 for the same model trained without them, and the sea anemone,
+with no relative, stays at the random level. A relative is not sufficient:
+budding yeast is in training, and in *Candida* G+C content alone ranks
+accessible regions better than the detector.
+
+## How the fine-tuned detectors were made
+
+`bridge finetune` with the settings of
+[methodology.md §3.2](methodology.md#32-fine-tuning-the-encoder-bridge-finetune),
+two epochs, on the tables above
+([`scripts/lattice/ft2_job.py`](../scripts/lattice/ft2_job.py)). Rat only
+sets the thresholds and is not trained on. Call thresholds are set for
+sequence in which 1% of windows carry the feature; in a new genome take them
+from the genome itself (`--call-fraction`).
+
+The shipped files were trained on all other species of their table. Their
+accuracy is estimated in two ways ([results.md](results.md)): by detectors
+trained the same way with one or two development species left out, scored on
+those species; and by the shipped files themselves on three species whose
+data were not read until every method was fixed. Each detector was trained
+once, so the effect of the training seed is not measured.
+
+**The combiners** were trained on the tiles of the eight development species
+([`scripts/lattice/export_combiners.py`](../scripts/lattice/export_combiners.py)).
+Each training tile carries detector scores from detectors that had not seen
+the tile's species.
+
+## The probe detectors
+
+### What they are
+
+A probe learns from a frozen encoder, whose sequence-encoding weights stay fixed.
+
+| Detectors | Encoder | How it was made | Needs |
+| --- | --- | --- | --- |
+| `*-generator-borzoi` | GENERator-v2 1.2B joined with the Borzoi trunk, frozen | probe on the region benchmark | GPU; MIT and CC BY 4.0 weights |
+| `*-borzoi` | Borzoi trunk, frozen, dense | probe on the region benchmark, bins pooled over 500 bp | GPU; 4 s per megabase |
+| `*-generator` | GENERator-v2 1.2B, final layer, mean pooling, frozen | probe on the region benchmark | GPU |
+| `*-dnabert2` | DNABERT-2, frozen | probe on the reference tables | less accurate than the above; comparison detector |
+| `*-kmer` | 6-mer frequencies | probe on the reference tables | CPU only |
+
+`*` means `promoter`, `open_chromatin`, `enhancer` or `openness`; `regulatory`
+has only `kmer` and `dnabert2`. A 6-mer contains six bases. GPU means graphics
+processing unit; CPU means central processing unit. The trunk of Borzoi is the
+part that encodes sequence, without its output heads.
+
+**Fixed split:** training uses all table species except rat and mouse. Rat chooses
+thresholds and regularisation; mouse metrics are stored (`bridge info`). Thresholds
+assume 1% of windows carry the feature. Borzoi's trunk saw human and mouse tracks:
+mouse is not unseen. [Held-out tests](#accuracy-on-held-out-species) use separate runs.
+
+Windows span 500 base pairs (bp); dense `-borzoi` averages 16 bins, or 512 bp.
+Positive examples follow these operational definitions:
 
 | Feature | A window is a positive example when ... |
 | --- | --- |
-| `promoter` | it is centred on a transcription start site of EPDnew (experimentally supported, mostly by CAGE) |
-| `open_chromatin` | at least half of its central 200 bp is covered by an accessibility peak (ATAC-seq; DNase-seq for some plant samples) in at least two samples of the species' panel (zebrafish: one of five replicate-reproducible developmental stages) |
-| `enhancer` | it is centred on an accessible region, lies beyond 2 kb (fly and worm: 1 kb) of every annotated transcription start site, and overlaps H3K27ac peaks of at least two experiments (zebrafish: an "active enhancer" chromatin state at one stage or more) |
-| `openness` (quantitative) | — the target is the fraction of the panel's samples in which the window is open, from 0 to 1 |
-| `regulatory` (overlapping labels) | one label per feature for every window: `promoter` when the window centre is within 100 bp of an EPDnew start site, `open_chromatin` and `enhancer` as above, except that a promoter window is never also an enhancer. A label is left undecided where the evidence is partial or the species has no data for it |
+| `promoter` | it is centred on an EPDnew transcription start site, experimentally supported mostly by CAGE (cap analysis of gene expression) |
+| `open_chromatin` | at least half of its central 200 bp is covered by an accessibility peak from ATAC-seq (assay for transposase-accessible chromatin sequencing), or DNase-seq for some plant samples, in at least two samples of the species' panel; zebrafish requires one of five replicate-reproducible developmental stages |
+| `enhancer` | it is centred on an accessible region, lies beyond 2 kb (fly and worm: 1 kb) of every annotated transcription start site, and overlaps H3K27ac (acetylated histone H3 lysine 27) peaks of at least two experiments; zebrafish requires an active-enhancer chromatin state at one stage or more |
+| `openness` (quantitative) | the target is the fraction of the panel's samples in which the window is open, from 0 to 1 |
+| `regulatory` (overlapping labels) | each window has a label per feature: `promoter` when its centre is within 100 bp of an EPDnew start site; `open_chromatin` and `enhancer` as above, except a promoter window is never also an enhancer. Labels are undecided where evidence is partial or the species lacks data |
 
-"Enhancer" here means *distal accessible sequence carrying an active histone
-mark in some profiled sample*. It is a candidate set; none of it was tested in a
-reporter assay, and the detectors cannot tell it from other open chromatin
-([design-evidence.md
-§9](design-evidence.md#9-enhancer-scores-and-open-chromatin)).
+Enhancers are distal accessible candidates with an active histone mark, not
+reporter-tested elements; probes cannot distinguish them from other open chromatin ([evidence](design-evidence.md#9-enhancer-scores-and-open-chromatin)).
 
-Two kinds of windows without the feature were drawn, both real sequence of the
-same genome:
-
-- **Genomic background**: windows drawn uniformly from the genome, leaving out
-  those within 500 bp of an EPDnew start site (`promoter`), within 100 bp of an
-  accessibility or H3K27ac peak of any sample (`open_chromatin`), or within 100
-  bp of H3K27ac-marked sequence (`enhancer`). This is what a scan mostly sees,
-  and what the shipped detectors were trained and evaluated against.
-- **G+C-matched background**: for every positive window, one window of the same
-  G+C content (5%-wide bins) free of any mark. G+C content alone then barely
-  separates the classes; this harder comparison was used to compare encoders
-  ([encoders.md](encoders.md#measured-comparison)).
-
-## Data
+Both backgrounds use the same genome. **Genomic background** excludes windows
+within 500 bp of EPDnew starts for promoters, within 100 bp of accessibility or
+H3K27ac peaks for open chromatin, or within 100 bp of H3K27ac marks for enhancers.
+Shipped probes use this uniformly sampled background. **G+C-matched background**
+pairs each positive with an unmarked window of matching guanine and cytosine
+(G+C) content in 5%-wide bins ([encoder comparison](encoders.md#measured-comparison)).
 
 | Feature | Species (assembly) | Source |
 | --- | --- | --- |
@@ -87,204 +227,99 @@ same genome:
 | open chromatin, openness | human, mouse, rat, fruit fly, *C. elegans* (ce11), budding yeast | [ChIP-Atlas](https://chip-atlas.org) ATAC-seq peaks (MACS2, q < 1e-5) of 24 experiments per species |
 | | zebrafish (danRer11) | [DANIO-CODE](https://danio-code.irb.hr) reproducible ATAC-seq regions of five developmental stages |
 | | *Arabidopsis* | [PlantDeepSEA](https://xielab.hzau.edu.cn/PlantDeepSEA/) peaks of 14 ATAC-seq and 5 DNase-seq samples |
-| open chromatin (fine-tuned detector only) | maize (B73 RefGen_v4), sorghum (NCBIv3), *Setaria italica* (v2.0), *Brachypodium distachyon* (v3.0) | PlantDeepSEA peaks of 9 to 19 samples per species; genomes from Ensembl Plants |
 | enhancer | human, mouse, rat, fruit fly, *C. elegans* | ChIP-Atlas H3K27ac peaks of 16 experiments per species, with the accessibility panels above and RefSeq transcript starts (UCSC `refGene`) |
 | | zebrafish | DANIO-CODE chromatin states, RefSeq transcript starts |
-| regulatory | the eight species with chromatin data above, without the four grasses | as above |
+| regulatory | the eight species with chromatin data above | as above |
 
-For human and mouse, windows overlapping an ENCODE candidate cis-regulatory
-element (registry V3) are also kept out of the backgrounds of the chromatin
-features (not of `promoter`).
-
-The ChIP-Atlas experiments were chosen by rule, not by hand: at least 60% mapped
-reads and a genome-specific minimum number of peaks, cycling through cell-type
-classes so that no tissue dominates
-([`scripts/reference/panels.json`](../scripts/reference/panels.json)).
-
-**Why the grasses.** Without a relative in training, open chromatin of a
-held-out grass was found with an average precision of 0.03–0.08; with three
-other grasses, 0.21–0.46 ([design-evidence.md
-§5](design-evidence.md#5-training-species-related-to-the-target)). The
-PlantDeepSEA article names *Brachypodium* Bd21-3 v1.1 as its assembly; Bd21 v3.0
-was used instead, on two grounds: its chromosome lengths equal those in the
-archive's manifest, and a detector trained on the other grasses separates the
-resulting windows from background with an AUROC of 0.95, which coordinates laid
-on the wrong sequence would not allow.
-
-Three sets of tables apply these definitions, and it matters which number comes
-from which:
+Human and mouse chromatin backgrounds exclude ENCODE candidate cis-regulatory
+elements (registry V3); promoter backgrounds do not. ChIP-Atlas requires at least
+60% mapped reads and a genome-specific minimum peak count. Selection cycles
+through cell-type classes to avoid tissue dominance ([rules](../scripts/reference/panels.json)).
 
 | Tables | Hold, per species and feature | Used for |
 | --- | --- | --- |
-| **reference tables** (`build.py`) | up to 2,000 positive windows, as many G+C-matched and three times as many genomic background windows | training the shipped `-kmer`, `-dnabert2` and `-generator-ft` detectors; the [G+C comparison](#how-much-of-this-is-base-composition) |
-| **region benchmark** (`regions.py`) | random 114,688 bp regions with up to 500 positive and 1,500 genomic background windows | training the shipped `-generator`, `-borzoi` and `-generator-borzoi` detectors (a dense encoder needs the sequence around a window); **test set of the [per-species tables](#per-held-out-species)** |
-| **grass tables** (`grasses.py`) | as the benchmark, open chromatin of the four grasses | training `open_chromatin-generator-ft`; test set of the grass rows |
+| reference tables (`build.py`) | up to 2,000 positive windows, as many G+C-matched and three times as many genomic background windows | training shipped `-kmer` and `-dnabert2` probes; the [composition comparison](#how-much-is-base-composition) |
+| region benchmark (`regions.py`) | random 114,688 bp regions with up to 500 positive and 1,500 genomic background windows | training shipped `-generator`, `-borzoi` and `-generator-borzoi` probes; test set of the [held-out-species tables](#accuracy-on-held-out-species), except grass rows |
 
 ```bash
 python scripts/reference/build.py   --cache CACHE --out TABLES     # reference tables (downloads 22 GB of genomes)
 python scripts/reference/regions.py --cache CACHE --out BENCH      # region benchmark
-python scripts/reference/grasses.py --cache CACHE --out GRASSES    # the four grasses
 ```
 
-Sampling is seeded; two builds from the same downloads gave identical tables.
+### Accuracy on held-out species
 
-**Licences.** EPDnew, ChIP-Atlas and DANIO-CODE publish their data under CC BY
-4.0. PlantDeepSEA permits any use of its training data with citation. ENCODE
-data are free of restrictions. The detectors are distributed under this
-repository's MIT licence; cite the data sources when you publish results
-obtained with them.
+`bridge crossval --by species` holds each species out once and rotates the
+threshold and regularisation species among the others. Tests use the region
+benchmark, except grass rows: their probes include grasses in training and use
+grass test tables, without Borzoi embeddings. Human and mouse are not unseen for Borzoi.
 
-## The shipped detectors
+**Precision of the top 1%** calls the highest-scoring 1% at 1% prevalence
+(windows carrying the feature). Chance is 0.01. This ranking needs no transferred
+threshold, as `bridge scan --call-fraction 0.01` aims to do. **AUROC**, area under
+the receiver operating characteristic curve, permits literature comparisons but
+is insensitive to scan false positives ([evaluation](methodology.md#9-evaluation-what-each-number-means)).
 
-| Detectors | Encoder | How it was made | Needs |
-| --- | --- | --- | --- |
-| `promoter-`, `open_chromatin-`, `enhancer-generator-ft` | GENERator-v2 1.2B, first 13 layers, last token, **fine-tuned** | `bridge finetune` on the reference tables (open chromatin: with the grasses); a 5 MB adapter each | GPU; MIT weights |
-| `*-generator-borzoi` | GENERator-v2 1.2B joined with the Borzoi trunk, frozen | probe on the region benchmark | GPU; MIT and CC BY 4.0 weights |
-| `*-borzoi` | Borzoi trunk, frozen, dense | probe on the region benchmark, bins pooled over 500 bp | GPU; 4 s per megabase |
-| `*-generator` | GENERator-v2 1.2B, final layer, mean, frozen | probe on the region benchmark | GPU. Superseded by `-generator-ft`; kept so that earlier results can be reproduced |
-| `*-dnabert2` | DNABERT-2, frozen | probe on the reference tables | less accurate than the above; kept for comparison |
-| `*-kmer` | 6-mer frequencies | probe on the reference tables | CPU only |
-
-`*` stands for `promoter`, `open_chromatin`, `enhancer` and `openness`
-(`regulatory`: `kmer` and `dnabert2` only).
-
-**The shipped detector files use one fixed split.** Each was trained on every
-species of its table except two: **rat**, which chooses thresholds (and, for
-probes, regularisation), and **mouse**, which is never used; the mouse metrics
-are stored in the detector and shown by `bridge info`. Call thresholds are set
-for sequence in which 1% of windows carry the feature. Mouse is not an unseen
-species for the detectors that contain the Borzoi trunk, which was trained on
-human and mouse tracks. The per-species tables [below](#per-held-out-species)
-come from separate training runs, one per held-out species: they test the
-procedure, not these files.
-
-What the fine-tuned detectors store about themselves — mouse windows of the
-reference tables (about 2,000 positive, 6,000 genomic background), at a
-prevalence of 1%:
-
-| Detector | AUROC | average precision | precision of the top 1% (range) | at the stored threshold: precision / recall |
-| --- | --- | --- | --- | --- |
-| `promoter-generator-ft` | 0.97 | 0.81 | 0.75 (0.66–0.84) | 0.90 / 0.69 |
-| `open_chromatin-generator-ft` | 0.96 | 0.48 | 0.47 (0.39–0.57) | 0.55 / 0.42 |
-| `enhancer-generator-ft` | 0.95 | 0.30 | 0.34 (0.28–0.42) | 0.39 / 0.31 |
-
-## Accuracy on species the detector has not seen
-
-### How it was measured
-
-Every species is held out once, and the detector is scored on the held-out
-species' windows of the region benchmark (for the grasses: of the grass tables).
-It is trained on the other species, one of which only chooses thresholds (and,
-for probes, regularisation):
-
-- fine-tuned detectors: one `bridge finetune --test-species S` run per species;
-  the threshold species is rat, or mouse when rat is held out;
-- probes on frozen encoders: `bridge crossval --by species`, which takes the
-  threshold species in rotation. The test windows are the same; the training
-  sets differ by that one species.
-
-- **Precision of the top 1%**: the held-out windows are weighted so that 1% of
-  them carry the feature, and the top-scoring 1% are called. This is the
-  operating point `bridge scan --call-fraction 0.01` aims at, and uses no
-  threshold from another species. At this prevalence, chance is 0.01.
-- **AUROC** is given for comparison with the literature; it is insensitive to
-  the false positives that decide a scan ([methodology.md
-  §8](methodology.md#8-evaluation-what-each-number-means)).
-
-Two cautions. Each species has 1,500 background windows, so the top 1% contains
-only a handful of them and a single figure is uncertain by ±0.1 or more; compare
-clades, not neighbouring cells. And a prevalence of 1% is right for a mammal and
-too low for a compact genome, where the same detector is more precise than these
-columns say (see the scans below).
-
-### Per held-out species
-
-Precision of the top 1% for four detectors (the best in bold), and for the
-fine-tuned detector also the average precision at 1% (AP) and the AUROC. An
-empty cell means the combination was not evaluated (Borzoi embeddings were not
-computed for the grass tables).
-
-What differs between the columns. All four are scored on the same test windows.
-`-kmer`, `-generator` and `-generator-borzoi` are probes on frozen encoders
-(`bridge crossval`); `-generator-ft` is fine-tuned. For open chromatin the
-training species differ as well: the probes were trained on the eight original
-species, the fine-tuned detector on those and the grasses, so that pair of
-columns does not isolate fine-tuning. In the grass rows the probes were trained
-with the grasses, on the split of the fine-tuning run. Human and mouse are not
-unseen species for `-generator-borzoi`.
+Two cautions: with 1,500 background windows per species, the top 1% contains few
+background windows; uncertainty is ±0.1 or more, so differences between
+neighbouring cells are not resolved.
+Prevalence of 1% suits mammals but understates precision in compact genomes.
 
 **Promoter**:
 
-| Held-out species | `-kmer` | `-generator` | `-generator-borzoi` | `-generator-ft` | ft: AP | ft: AUROC |
-| --- | --- | --- | --- | --- | --- | --- |
-| human | 0.47 | 0.60 | **0.71** | 0.65 | 0.75 | 0.97 |
-| macaque | 0.59 | 0.72 | 0.71 | **0.78** | 0.85 | 1.00 |
-| mouse | 0.49 | 0.60 | 0.66 | **0.71** | 0.79 | 0.96 |
-| rat | 0.53 | 0.66 | 0.72 | **0.73** | 0.87 | 0.99 |
-| dog | 0.48 | 0.67 | 0.66 | **0.71** | 0.83 | 0.99 |
-| chicken | 0.47 | 0.66 | 0.71 | **0.79** | 0.82 | 0.99 |
-| zebrafish | 0.04 | 0.46 | 0.59 | **0.72** | 0.83 | 0.99 |
-| fruit fly | 0.05 | 0.16 | 0.24 | **0.46** | 0.47 | 0.93 |
-| honeybee | 0.01 | 0.10 | 0.11 | **0.23** | 0.19 | 0.86 |
-| *C. elegans* | 0.01 | 0.17 | 0.23 | **0.27** | 0.25 | 0.90 |
-| *Arabidopsis* | 0.04 | 0.36 | 0.40 | **0.54** | 0.60 | 0.96 |
-| maize | 0.05 | 0.19 | 0.33 | **0.55** | 0.65 | 0.99 |
-| budding yeast | 0.02 | 0.23 | 0.24 | **0.36** | 0.45 | 0.97 |
-| fission yeast | 0.02 | 0.17 | 0.17 | **0.39** | 0.36 | 0.96 |
-| *P. falciparum* | 0.02 | 0.01 | 0.01 | **0.08** | 0.04 | 0.77 |
+| Held-out species | `-kmer` | `-generator` | `-generator-borzoi` |
+| --- | --- | --- | --- |
+| human | 0.47 | 0.60 | 0.71 |
+| macaque | 0.59 | 0.72 | 0.71 |
+| mouse | 0.49 | 0.60 | 0.66 |
+| rat | 0.53 | 0.66 | 0.72 |
+| dog | 0.48 | 0.67 | 0.66 |
+| chicken | 0.47 | 0.66 | 0.71 |
+| zebrafish | 0.04 | 0.46 | 0.59 |
+| fruit fly | 0.05 | 0.16 | 0.24 |
+| honeybee | 0.01 | 0.10 | 0.11 |
+| *C. elegans* | 0.01 | 0.17 | 0.23 |
+| *Arabidopsis* | 0.04 | 0.36 | 0.40 |
+| maize | 0.05 | 0.19 | 0.33 |
+| budding yeast | 0.02 | 0.23 | 0.24 |
+| fission yeast | 0.02 | 0.17 | 0.17 |
+| *P. falciparum* | 0.02 | 0.01 | 0.01 |
 
 **Open chromatin**:
 
-| Held-out species | `-kmer` | `-generator` | `-generator-borzoi` | `-generator-ft` | ft: AP | ft: AUROC |
-| --- | --- | --- | --- | --- | --- | --- |
-| human | 0.08 | 0.18 | **0.58** | 0.24 | 0.25 | 0.89 |
-| mouse | 0.06 | 0.22 | **0.43** | 0.34 | 0.33 | 0.91 |
-| rat | 0.09 | 0.20 | **0.42** | 0.27 | 0.24 | 0.88 |
-| zebrafish | 0.01 | 0.10 | 0.15 | **0.28** | 0.22 | 0.91 |
-| fruit fly | 0.04 | 0.08 | 0.08 | **0.18** | 0.16 | 0.83 |
-| *C. elegans* | 0.06 | 0.20 | 0.21 | **0.29** | 0.33 | 0.92 |
-| *Arabidopsis* | 0.01 | 0.11 | 0.09 | **0.12** | 0.11 | 0.85 |
-| maize | 0.12 | 0.36 |  | **0.47** | 0.55 | 0.97 |
-| sorghum | 0.23 | 0.46 |  | **0.48** | 0.53 | 0.95 |
-| *Setaria* | 0.16 | 0.33 |  | **0.42** | 0.46 | 0.97 |
-| *Brachypodium* | 0.11 | 0.29 |  | **0.39** | 0.39 | 0.95 |
-| budding yeast | 0.07 | 0.17 | 0.23 | **0.33** | 0.28 | 0.91 |
+| Held-out species | `-kmer` | `-generator` | `-generator-borzoi` |
+| --- | --- | --- | --- |
+| human | 0.08 | 0.18 | 0.58 |
+| mouse | 0.06 | 0.22 | 0.43 |
+| rat | 0.09 | 0.20 | 0.42 |
+| zebrafish | 0.01 | 0.10 | 0.15 |
+| fruit fly | 0.04 | 0.08 | 0.08 |
+| *C. elegans* | 0.06 | 0.20 | 0.21 |
+| *Arabidopsis* | 0.01 | 0.11 | 0.09 |
+| maize | 0.12 | 0.36 | |
+| sorghum | 0.23 | 0.46 | |
+| *Setaria* | 0.16 | 0.33 | |
+| *Brachypodium* | 0.11 | 0.29 | |
+| budding yeast | 0.07 | 0.17 | 0.23 |
 
 **Enhancer**:
 
-| Held-out species | `-kmer` | `-generator` | `-generator-borzoi` | `-generator-ft` | ft: AP | ft: AUROC |
-| --- | --- | --- | --- | --- | --- | --- |
-| human | 0.06 | 0.10 | **0.27** | 0.17 | 0.20 | 0.86 |
-| mouse | 0.00 | 0.12 | **0.46** | 0.31 | 0.28 | 0.93 |
-| rat | 0.12 | 0.22 | **0.39** | 0.23 | 0.19 | 0.89 |
-| zebrafish | 0.02 | 0.09 | 0.10 | **0.17** | 0.17 | 0.91 |
-| fruit fly | 0.02 | 0.06 | 0.06 | **0.09** | 0.05 | 0.75 |
-| *C. elegans* | 0.12 | 0.18 | 0.17 | **0.22** | 0.24 | 0.86 |
+| Held-out species | `-kmer` | `-generator` | `-generator-borzoi` |
+| --- | --- | --- | --- |
+| human | 0.06 | 0.10 | 0.27 |
+| mouse | 0.00 | 0.12 | 0.46 |
+| rat | 0.12 | 0.22 | 0.39 |
+| zebrafish | 0.02 | 0.09 | 0.10 |
+| fruit fly | 0.02 | 0.06 | 0.06 |
+| *C. elegans* | 0.12 | 0.18 | 0.17 |
 
-What the tables show:
+Mean promoter precision over 15 species: 0.22 (`-kmer`), 0.38 (`-generator`),
+0.43 (`-generator-borzoi`). Borzoi-trunk probes lead for mammalian chromatin
+(0.42–0.58) and enhancers (0.27–0.46). *Plasmodium* promoters fail; no training
+relative is near, and its genome is about 80% A+T (Gardner et al., *Nature* 2002).
 
-- **Promoters.** Fine-tuning is the best choice in 14 of 15 species and changes
-  most where the frozen detectors were weakest: zebrafish 0.59 → 0.72, fly 0.24
-  → 0.46, maize 0.33 → 0.55, fission yeast 0.17 → 0.39. Mean over the 15
-  species: 0.22 (`-kmer`), 0.38 (`-generator`), 0.43 (`-generator-borzoi`), 0.53
-  (`-generator-ft`).
-- **Open chromatin.** In mammals the detector with the Borzoi trunk is far ahead
-  (0.42–0.58 against 0.24–0.34): its trunk was trained on such data. Everywhere
-  else the fine-tuned detector is ahead, and it is useful mainly where relatives
-  are in training — the grasses, 0.39–0.48. *Arabidopsis*, with four grasses but
-  no other dicot in training, stays at 0.12.
-- **Enhancers** show the same pattern at a lower level: the Borzoi-trunk
-  detector ahead in mammals (0.27–0.46 against 0.17–0.31), the fine-tuned one
-  ahead elsewhere (0.09–0.22).
-- ***Plasmodium* promoters fail** with every detector (AUROC 0.77 at best): no
-  training species is near it, and its genome is about 80% A+T (Gardner et al.,
-  *Nature* 2002).
+### How much is base composition
 
-### How much of this is base composition
-
-Each window was scored by its G+C fraction alone, with no training, and compared
-with the leave-one-species-out AUROC of the `kmer` and `dnabert2` detectors
-against the same genomic background (reference tables):
+G+C alone was compared with leave-one-species-out AUROC on reference backgrounds:
 
 | Held-out species | promoter: G+C / `kmer` / `dnabert2` | open chromatin: G+C / `kmer` / `dnabert2` | enhancer: G+C / `kmer` / `dnabert2` |
 | --- | --- | --- | --- |
@@ -304,192 +339,106 @@ against the same genomic background (reference tables):
 | fission yeast | 0.30 / 0.61 / 0.78 | | |
 | *P. falciparum* | 0.14 / 0.69 / 0.53 | | |
 
-In mammals and chicken, G+C content alone matches the k-mer promoter detector:
-the high vertebrate promoter numbers of weak encoders are largely those genomes'
-G+C-rich promoters. Where G+C says little (yeasts, fly, plants), the k-mer and
-DNABERT-2 detectors are weak, and these are the species in which fine-tuning
-gained most. Honeybee promoters are *poorer* in G+C than the genome (30% against
-34%) and score below background by G+C, by 6-mers and with DNABERT-2 (AUROC
-0.37–0.49).
+G+C alone matches k-mer promoter probes in mammals and chicken; G+C-rich
+promoters explain much of their performance. K-mer and DNABERT-2 probes are weak
+in yeasts, fly and plants. Honeybee promoters have 30% G+C against 34% genome-wide;
+G+C, 6-mers and DNABERT-2 score below background (AUROC 0.37–0.49). Independent
+peak and sequence checks found all chromatin windows met their label definitions.
 
-A separate pass re-read the raw peak files with code independent of the table
-builder and tested every window of the chromatin tables against the definitions:
-no positive failed its definition, no background window had a peak where none is
-allowed, and every sequence matched the genome at its coordinates. The labels
-follow the definitions; whether the definitions capture the biology is a
-separate question.
+Predicted and measured openness have Pearson correlations of 0.34 (`kmer`) and
+0.42 (`dnabert2`) on reference tables; 0.46 (`generator`), 0.47 (`borzoi`) and
+0.53 (`generator-borzoi`) on the region benchmark. Compare within table sets.
+Correlations range from 0.1 to 0.8 between species. Scores rank windows, but
+absolute values are uncalibrated: held-out-species R² ranges from −1.6 to 0.2.
 
-**Quantitative openness** (leave-one-species-out). Predicted and measured
-openness correlate with a Pearson coefficient of 0.34 (`kmer`) and 0.42
-(`dnabert2`) on the reference tables, and of 0.46 (`generator`), 0.47 (`borzoi`)
-and 0.53 (`generator-borzoi`) on the region benchmark; compare within one set of
-tables, not across the two. Between species the coefficient ranges from 0.1 to
-0.8. Predicted openness orders windows; its absolute value is not calibrated
-across species (R² on a held-out species from −1.6 to 0.2).
+### Scans of a held-out chromosome
 
-### Scanning a chromosome of a held-out species
+`bridge evaluate-calls` matches intervals sharing half the shorter one's length.
+Base rate is the fraction of bases in reference elements, or random base-pair
+precision. Cells report calls / precision / recall, counted in elements.
 
-Window metrics describe a classifier; these describe a scan. Calls were compared
-with the reference elements of the scanned region (`bridge evaluate-calls`; a
-call and a reference element match when they share half of the shorter one).
-**Base rate** is the fraction of the region's bases inside reference elements,
-which is the base-pair precision that random calling would achieve; a precision
-should be read against it.
+**Compact genomes.** Held-out folds of frozen GENERator probes scanned 6 Mb of
+*Arabidopsis* chromosome 4 (8–14 Mb) and fly chromosome arm 2L (5–11 Mb):
 
-**Compact genomes, species held out of training.** 6 Mb of *Arabidopsis*
-chromosome 4 (8–14 Mb) and 6 Mb of fly chromosome arm 2L (5–11 Mb), scanned with
-the folds of the leave-one-species-out run that never saw the scanned species.
-"Frozen" is the first-release design under the same condition: a probe on the
-frozen GENERator, final layer. Calls / precision / recall:
+| Scan (reference elements; base rate) | `-generator`, `--call-fraction 0.05` |
+| --- | --- |
+| *Arabidopsis* promoters (1,379; 0.11) | 662 / 0.75 / 0.39 |
+| *Arabidopsis* open chromatin (2,414; 0.19) | 636 / 0.78 / 0.20 |
+| fly promoters (1,032; 0.08) | 580 / 0.47 / 0.31 |
+| fly open chromatin (1,594; 0.07) | 591 / 0.36 / 0.15 |
+| fly enhancers (188; 0.016) | 598 / 0.03 / 0.09 |
 
-| Scan (reference elements; base rate) | frozen, `--call-fraction 0.05` | fine-tuned, `0.05` | fine-tuned, `0.10` |
-| --- | --- | --- | --- |
-| *Arabidopsis* promoters (1,379; 0.11) | 662 / 0.75 / 0.39 | 698 / 0.84 / 0.46 | 1,432 / 0.71 / 0.79 |
-| *Arabidopsis* open chromatin (2,414; 0.19) | 636 / 0.78 / 0.20 | 677 / 0.80 / 0.22 | 1,241 / 0.71 / 0.37 |
-| fly promoters (1,032; 0.08) | 580 / 0.47 / 0.31 | 651 / 0.66 / 0.51 | 1,240 / 0.49 / 0.73 |
-| fly open chromatin (1,594; 0.07) | 591 / 0.36 / 0.15 | 580 / 0.57 / 0.22 | 1,253 / 0.43 / 0.37 |
-| fly enhancers (188; 0.016) | 598 / 0.03 / 0.09 | 612 / 0.05 / 0.18 | 1,285 / 0.05 / 0.36 |
+At call fraction 0.05, *Arabidopsis* 6-mer promoter precision / recall is
+0.23 / 0.11; chromatin is 0.37 / 0.08. Base-pair precision is 1.8 and 1.5 times base rate.
 
-- Promoters of a plant and an insect are found by a detector that never saw
-  either: at a call fraction of 0.10, 71% and 49% of the calls are reference
-  promoters and 79% and 73% of the reference promoters are called.
-- Open-chromatin calls are mostly right at a call fraction of 0.05 (0.80, 0.57)
-  but recover only a fifth of the reference; in base pairs they are 3.5 and 5.7
-  times as precise as random calling.
-- Enhancer calls in fly are 5% right, in base pairs 3.2 times the base rate: not
-  usable.
-- The 6-mer detectors, on the *Arabidopsis* region at a call fraction of 0.05:
-  precision 0.23 for promoters and 0.37 for open chromatin at recalls of 0.11
-  and 0.08 — in base pairs 1.8 and 1.5 times the base rate, where the fine-tuned
-  detectors reach 7.2 and 3.5 times.
-- With the thresholds stored in the detector instead, the fine-tuned fly
-  promoter detector made 46 calls (precision 0.93, recall 0.06) and the
-  open-chromatin detector called 21% of the region (precision 0.36): too strict
-  in one case, too loose in the other. This is why the thresholds should come
-  from the scanned genome.
-
-**Mouse, with the shipped detectors.** A quarter of chromosome 19 (17.6–32.2 Mb:
-100 reference promoters covering 0.33% of it, 668 open regions covering 1.5%,
-179 enhancer windows covering 0.6%). No shipped detector was trained on mouse
-windows; the Borzoi trunk was trained on mouse tracks. Each cell gives calls /
-precision / recall, counted in elements:
+**Mouse, shipped probes.** Chromosome 19's quarter (17.6–32.2 Mb) contains
+100 promoters covering 0.33%, 668 open regions covering 1.5%, and 179 enhancer
+windows covering 0.6%. Mouse is excluded from probe training, not Borzoi's trunk.
 
 | Detector | Thresholds | promoter | open chromatin | enhancer |
 | --- | --- | --- | --- | --- |
 | `-generator` | stored | 58 / 0.78 / 0.51 | 369 / 0.29 / 0.17 | 226 / 0.08 / 0.09 |
 | `-generator` | `--call-fraction 0.01` | 193 / 0.32 / 0.68 | 232 / 0.38 / 0.14 | 278 / 0.09 / 0.13 |
-| `-generator-ft` | stored | 64 / 0.77 / 0.55 | 339 / 0.49 / 0.26 | 278 / 0.14 / 0.22 |
-| `-generator-ft` | `--call-fraction 0.01` | 187 / 0.34 / 0.72 | 269 / 0.54 / 0.22 | 253 / 0.15 / 0.22 |
 | `-generator-borzoi` | stored | 154 / 0.39 / 0.66 | 446 / 0.65 / 0.47 | 430 / 0.20 / 0.54 |
 | `-generator-borzoi` | `--call-fraction 0.01` | 206 / 0.31 / 0.70 | 245 / 0.77 / 0.30 | 220 / 0.25 / 0.35 |
 | `-borzoi` | stored | 162 / 0.31 / 0.55 | 620 / 0.49 / 0.48 | 417 / 0.21 / 0.52 |
 | `-borzoi` | `--call-fraction 0.01` | 209 / 0.26 / 0.60 | 229 / 0.70 / 0.24 | 179 / 0.27 / 0.28 |
 
-In this region a call fraction of 0.01 yields about twice as many promoter calls
-as there are reference promoters, and precision is correspondingly low; the
-stored threshold of `promoter-generator-ft`, tuned on rat, suits mouse (0.77 at
-a recall of 0.55). For promoters the Borzoi-based detectors are less precise
-than the GENERator ones because of their calls in young L1 elements (below); for
-open chromatin and enhancers they are well ahead, as in the window tables.
-
-**Whole chromosomes, with the frozen detectors.** Mouse chromosome 19 (61.4 Mb;
-802 reference promoters, 3,272 open regions covering 2% of it, 878 enhancer
-windows), same layout:
+**Whole mouse chromosome 19.** The 61.4 Mb chromosome contains 802 reference
+promoters, 3,272 open regions covering 2%, and 878 enhancer windows.
 
 | Detector | Thresholds | promoter | open chromatin | enhancer |
 | --- | --- | --- | --- | --- |
 | `-kmer` | stored | 893 / 0.40 / 0.53 | 4,844 / 0.14 / 0.22 | 4,523 / 0.04 / 0.23 |
 | `-kmer` | `--call-fraction 0.01` | 962 / 0.38 / 0.55 | 1,285 / 0.21 / 0.08 | 1,252 / 0.04 / 0.06 |
-| `-dnabert2` | stored | 541 / 0.70 / 0.56 | 2,976 / 0.25 / 0.24 | 3,110 / 0.06 / 0.20 |
-| `-dnabert2` | `--call-fraction 0.01` | 824 / 0.52 / 0.64 | 1,076 / 0.40 / 0.13 | 1,089 / 0.05 / 0.07 |
 | `-generator` | stored | 451 / 0.80 / 0.53 | 2,077 / 0.32 / 0.22 | 1,205 / 0.09 / 0.12 |
 | `-generator` | `--call-fraction 0.01` | 855 / 0.51 / 0.64 | 992 / 0.49 / 0.15 | 1,096 / 0.09 / 0.11 |
 | `-borzoi` | stored | 831 / 0.56 / 0.69 | 2,889 / 0.53 / 0.49 | 1,915 / 0.21 / 0.52 |
 | `-borzoi` | `--call-fraction 0.01` | 1,024 / 0.49 / 0.73 | 1,183 / 0.73 / 0.26 | 897 / 0.30 / 0.34 |
 
-Rat chromosome 20 (56.2 Mb; Borzoi never saw rat; 425 reference promoters, 4,707
-open regions covering 3.1%, 746 enhancer windows), with probes trained with
-mouse and rat exchanging roles:
+**Rat chromosome 20.** Borzoi never saw rat. This 56.2 Mb chromosome contains
+425 reference promoters, 4,707 open regions covering 3.1%, and 746 enhancer
+windows. Probes were trained with mouse and rat exchanging roles.
 
 | Probe on | Thresholds | promoter | open chromatin | enhancer |
 | --- | --- | --- | --- | --- |
 | `kmer` | stored | 1,162 / 0.17 / 0.52 | 5,719 / 0.14 / 0.18 | 13,624 / 0.03 / 0.50 |
 | `kmer` | `--call-fraction 0.01` | 971 / 0.19 / 0.47 | 1,139 / 0.16 / 0.04 | 1,173 / 0.02 / 0.03 |
-| `dnabert2` | stored | 588 / 0.39 / 0.62 | 8,091 / 0.18 / 0.35 | 4,015 / 0.04 / 0.21 |
-| `dnabert2` | `--call-fraction 0.01` | 770 / 0.32 / 0.66 | 1,105 / 0.32 / 0.08 | 918 / 0.05 / 0.06 |
 | `borzoi` | stored | 563 / 0.51 / 0.75 | 3,497 / 0.46 / 0.36 | 4,077 / 0.09 / 0.56 |
 | `borzoi` | `--call-fraction 0.01` | 1,259 / 0.26 / 0.85 | 1,550 / 0.61 / 0.20 | 1,388 / 0.15 / 0.31 |
 
-**What the unconfirmed calls are.** A call that matches no reference element is
-not always wrong. Of the 831 calls of `promoter-borzoi` on mouse chromosome 19,
-56% matched the reference, 10% lay at RefSeq start sites or ENCODE elements that
-EPDnew does not list, and 24% lay in young L1 elements. Of the 451 calls of
-`promoter-generator`, 80% matched, 14% lay at such other annotations and none
-was in an L1. The breakdown, and what leaving out repeats does, is in
-[design-evidence.md §8](design-evidence.md#8-calls-in-a-scanned-genome).
-
-**Cost.** One megabase takes 1 second on four CPU threads (`kmer`), 4 s on an
-A10G (`borzoi`), and with the 13 layers that `-generator-ft` reads about 2
-minutes on an A10G (measured with frozen probes; a merged adapter adds no work)
-or 65 s on an L40S; the 26-layer `-generator` detectors take twice as long. At
-that rate a 100 Mb genome is two hours of L40S per detector, and a mammalian
-genome is out of reach of a language-model window scan: restrict it with
-`--regions` or `--screen`, or use `-borzoi`.
+On the mouse quarter-chromosome, call fraction 0.01 produces about twice as many
+promoter calls as reference promoters. Borzoi probes lead for chromatin and enhancers;
+young L1 repeat calls reduce promoter precision. Of 831 whole-chromosome
+`promoter-borzoi` calls, 56% match EPDnew, 10% overlap other RefSeq starts or ENCODE
+elements, and 24% lie in young L1s. Of 451 `promoter-generator` calls, 80% match,
+14% overlap those other annotations, and none lie in L1s. A call that no
+annotation confirms is not thereby false.
+For soft-masked FASTA, `--max-masked-fraction 0.5` excludes repeat-rich sequence
+concentrating false promoter calls from `-kmer`, `-borzoi` and
+`-generator-borzoi`; GENERator did not need it ([repeat evidence](design-evidence.md#8-calls-in-a-scanned-genome)).
+Calibrate [call fractions on the genome](methodology.md#5-from-scores-to-calls-in-a-genome-never-seen).
+Cost per megabase: 1 second, four CPU threads (`kmer`); 4 s, A10G (`borzoi`).
 
 ## Limits
 
-- Sequence-only detectors give one answer per locus. They cannot say in which
-  tissue or condition a region is open or active.
-- The labels summarise a limited panel of samples under the rules of [What is
-  predicted](#what-is-predicted); they do not cover every tissue or condition.
-  For zebrafish and the plants they come from a different pipeline than for the
-  others.
-- Twelve species have chromatin data and six have enhancer data. A clade without
-  a representative in the tables has not been tested, and the one such case
-  measured (*Plasmodium* promoters) failed.
-- Open chromatin outside mammals and grasses is enriched, not delimited: in fly
-  and *Arabidopsis* the calls recovered a fifth of the reference at a call
-  fraction of 0.05, and in fly four in ten were wrong. The track (`--bedgraph`)
-  is better used as a ranking to combine with other evidence.
-- GENERator and DNABERT-2 were pre-trained, without labels, on genomes that
-  include most species held out here. Borzoi was trained on human and mouse
-  functional tracks. The k-mer detectors have no such exposure.
-- The fine-tuned detectors were trained once, with fixed settings; their
-  variation between training runs was not measured.
+- The probe detectors were trained on fewer species than the fine-tuned ones
+  and on windows centred on elements. Their accuracy above comes from
+  ranking tests on such windows, which is not the task of scoring every tile
+  of a genome; on that task probes of the same construction are measured in
+  [results.md §4](results.md#4-detectors-on-held-out-species).
+- Every detector scores sequence alone, so a locus gets one score for all
+  cell types.
+- Enhancer detectors predict assay-derived candidates, not tested activity
+  ([results.md §6](results.md#6-reporter-tested-sequences)).
+- Detectors built on Borzoi have seen human and mouse assays. For distal
+  accessible chromatin outside mammals, a probe with Borzoi was not better
+  than one on the language model alone
+  ([results.md §4](results.md#4-detectors-on-held-out-species)).
 
-## Reproducing the numbers
+## Reproducing
 
-Below, `ref.FEATURE.tsv` is the rows of `TABLES/FEATURE.tsv` whose label is not
-`background`, followed by `TABLES/FEATURE.genomic.tsv` (the genomic background);
-`bench.FEATURE.tsv` is the same from `BENCH`. For the fine-tuned open-chromatin
-detector and its folds, the same rows of `GRASSES/open_chromatin*.tsv` are
-appended.
-
-```bash
-# a shipped fine-tuned detector (reference tables)
-bridge finetune --encoder generator-v2-1.2b --encoder-option layer=13 --encoder-option pooling=last \
-    --data ref.promoter.tsv --val-species rat --test-species mouse --prevalence 0.01 --out promoter-generator-ft
-
-# one fold of its leave-one-species-out evaluation (region benchmark)
-bridge finetune --encoder generator-v2-1.2b --encoder-option layer=13 --encoder-option pooling=last \
-    --data bench.promoter.tsv --val-species rat --test-species zebrafish --prevalence 0.01 \
-    --no-baseline --bootstrap 0 --out folds/promoter.zebrafish
-
-# the probe columns of the per-species tables (region benchmark)
-bridge crossval --encoder kmer --data bench.promoter.tsv --by species --prevalence 0.01
-bridge crossval --encoder generator-v2-1.2b --data bench.promoter.tsv --by species --prevalence 0.01
-
-# shipped probes: reference tables (kmer, dnabert2) and region benchmark (generator, borzoi, generator-borzoi)
-bridge train --encoder kmer --data ref.promoter.tsv --val-species rat --test-species mouse \
-    --prevalence 0.01 --out promoter-kmer
-python scripts/reference/dense.py --encoder borzoi --bench BENCH --out DETECTORS
-python scripts/reference/dense.py --encoder generator-v2-1.2b+borzoi --bench BENCH --out DETECTORS
-```
-
-`openness` needs `--targets openness` and takes no `--prevalence`; for
-`regulatory` both tables are used whole. The `-generator-borzoi` column of the
-per-species tables went through the same cross-validation routine on the region
-embeddings that `dense.py` caches (the benchmark spans 17 genomes; `bridge
-crossval` takes one `--genome`). The experiments of [design-evidence.md](design-evidence.md)
-other than these ran on embeddings cached outside the repository and are
-described there, not scripted here.
+The fine-tuned detectors and combiners are reproduced by the scripts of
+[results.md §10](results.md#10-how-the-numbers-were-produced). The probe
+detectors are trained on the tables that `build.py` and `regions.py` of
+[`scripts/reference/`](../scripts/reference) write.
