@@ -13,7 +13,13 @@ import torch
 csv.field_size_limit(10**9)
 torch.set_num_threads(3)
 ROOT = L.BENCH
-BENCH = {"kmer": "kmer", "l13": "generator-v2-1.2b.layer13_last", "borzoi": "borzoi"}
+BENCH = {
+    "kmer": "kmer",
+    "l13": "generator-v2-1.2b.layer13_last",
+    "borzoi": "borzoi",
+    "evo2": "evo2-7b",
+    "alphagenome": "alphagenome",
+}
 
 
 def bench(e):
@@ -25,7 +31,15 @@ def bench(e):
 
 def tiles(e, sp):
     p = L.ROOT / sp / f"emb_{e}.npy"
-    return np.load(p if p.exists() else ROOT / "hub/lattice_out" / sp / f"emb_{e}.npy").astype(np.float32)
+    if p.exists() or (ROOT / "hub/lattice_out" / sp / f"emb_{e}.npy").exists():
+        return np.load(p if p.exists() else ROOT / "hub/lattice_out" / sp / f"emb_{e}.npy").astype(np.float32)
+    # an encoder run on its own (lattice_job.py with PARTS=e), possibly on the tiles of a subset of blocks:
+    # the other tiles get no vector, so no score, and are left out wherever this encoder is compared
+    part = ROOT / "hub/lattice_out" / f"{sp}_{e}"
+    x, rows = np.load(part / f"emb_{e}.npy"), np.load(part / "rows.npy")
+    full = np.full((sum(1 for _ in open(L.ROOT / sp / "tiles.tsv")) - 1, x.shape[1]), np.nan, dtype=np.float32)
+    full[rows] = x
+    return full
 
 
 _rows = None

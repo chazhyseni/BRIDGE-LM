@@ -1,6 +1,7 @@
 # Results
 
-Every number here was measured under [protocol.md](protocol.md). Terms:
+Every number here was measured under [protocol.md](protocol.md); its
+[§10](protocol.md#10-scripts-and-versions) lists the scripts and versions. Terms:
 
 - **tile**: one of the non-overlapping 500 bp windows that cover a block;
 - **lattice**: the tiles of the randomly placed 1 Mb blocks of one genome,
@@ -13,12 +14,13 @@ Every number here was measured under [protocol.md](protocol.md). Terms:
   ([reference-detectors.md](reference-detectors.md));
 - **held out**: the scored model was trained without any label of the species.
 
-Eleven species are tested, in two groups ([protocol.md §5](protocol.md#5-species)).
+Thirteen species are tested, in three groups ([protocol.md §5](protocol.md#5-species)).
 §3 to §6 cover the eight **leave-one-out species**: to test one, it is removed
 from training and the models are retrained. The design of the tool was chosen
 from these results, so they can be optimistic. §7 covers the three
 **independent test species**, which took no part in the design or in any
-training and are tested with the bundled models.
+training and are tested with the bundled models. §8 adds two species that
+are also absent from the pre-training of the language model and the gene predictor.
 
 ## 1. The lattices
 
@@ -74,17 +76,15 @@ protocol:
 
 1. **Contexts differ in what they hold.** In some, nine tiles in ten are
    accessible chromatin (zebrafish brain 87%, zebrafish shield-stage embryo
-   92%). In others
-   the intervals are accessible no more often than the genome, or less: 17 of
-   the 23 *Arabidopsis* contexts fail the check, and tiles of the rosette-leaf
-   context are accessible in 3% of cases against 21% for all tiles. Such
-   a context is dropped as an unreliable source of labels; this does not
+   92%). In others the intervals are accessible no more often than the genome,
+   or less: 17 of the 23 *Arabidopsis* contexts fail the check, and tiles of the
+   rosette-leaf context are accessible in 3% of cases against 21% for all tiles.
+   Such a context is dropped as an unreliable source of labels; this does not
    show that its intervals have no enhancer activity.
 2. **With hundreds of contexts the union is half the genome.** Tiles named by
-   two or more kept contexts are 52% of the human lattice and 37% of the
-   mouse one. For these two species the candidate label is the distal
-   enhancer-like element of the ENCODE registry instead: 13,449 human and
-   3,534 mouse tiles.
+   two or more kept contexts are 52% of the human lattice and 37% of the mouse
+   one. For these two species the candidate label is the distal enhancer-like
+   element of the ENCODE registry instead: 13,449 human and 3,534 mouse tiles.
 3. **Some intervals are too long to be elements.** 247,827 human intervals
    exceed 5 kb and touch 57% of the human tiles; the longest fly interval
    spans 445 kb. Intervals over 5 kb are not used as positives.
@@ -94,10 +94,9 @@ protocol:
    lift loses 10.8% of rat intervals. The fly files agree with dm6 as given.
 
 Candidates and accessible chromatin overlap but are not the same label. In
-zebrafish 68% of candidate tiles are accessible and 34% of accessible tiles
-are candidates; in rat 29% and 64%; in human 12% and 98%, because the
-registry draws on far more experiments than the accessible-chromatin
-reference does.
+zebrafish 68% of candidate tiles are accessible and 34% of accessible tiles are
+candidates; in rat 29% and 64%; in human 12% and 98%, because the registry draws
+on far more experiments than the accessible-chromatin reference does.
 
 These labels are candidates. The atlas and the registry rest mainly on
 chromatin and transcription assays, not on reporter tests. Tested activity enters
@@ -141,13 +140,12 @@ What the baselines say:
   at a random level of 0.002–0.005, which is the CpG-island signal. Outside
   mammals no sequence baseline exceeds 0.30, and none is more than 0.10
   above its random level.
-- **Worm is the exception** (0.12), and the reason lies in the reference.
-  Of the worm tiles that hold an annotated start, 14% hold a reference start
-  site (52–81% in the other seven species): the worm reference lists 7,120
-  start sites, and the lattice alone has 6,293 tiles with an annotated start
-  against 1,402 with a reference one. An annotated start that the reference
-  lacks counts as an error, so worm AP understates any method that finds
-  such starts.
+- **Worm is the exception** (0.12), and the reason lies in the reference. Of the
+  worm tiles that hold an annotated start, 14% hold a reference start site
+  (52–81% in the other seven species): the worm reference lists 7,120 start
+  sites, and the lattice alone has 6,293 tiles with an annotated start against
+  1,402 with a reference one. An annotated start that the reference lacks counts
+  as an error, so worm AP understates any method that finds such starts.
 - **Distal accessible chromatin has no cheap baseline.** Gene position is at
   the random level by construction, and G+C content or 6-mers reach 0.03–0.18
   (G+C per species is in §4).
@@ -156,12 +154,11 @@ What the baselines say:
 
 ![Average precision of the detectors for accessible chromatin and enhancer candidates away from gene starts, per species](figures/accuracy-distal.svg)
 
-Each detector here was trained with the scored species left out, on the
-tables of [reference-detectors.md](reference-detectors.md#training-data).
-The two probes are linear models on frozen encoders: the language model
-GENERator-v2 alone, and joined with the track model Borzoi. Borzoi was
-trained on human and mouse assays, so its columns are not a test for those
-two species (§8).
+Each detector here was trained with the scored species left out, on the tables
+of [reference-detectors.md](reference-detectors.md#training-data). The two
+probes are linear models on frozen encoders: the language model GENERator-v2
+alone, and joined with the track model Borzoi. Borzoi was trained on human and
+mouse assays, so its columns are not a test for those two species (§8).
 
 Transcription starts:
 
@@ -425,21 +422,43 @@ What each model had already learned about the species it is scored on.
 
 | Model | Labels or annotations it was trained on | Test species that were new to it |
 | --- | --- | --- |
-| GENERator-v2, pre-trained | no regulatory labels; gene regions of annotated eukaryotic genomes, among them all eleven test genomes (read from its published corpus) | none |
+| GENERator-v2, pre-trained | no regulatory labels; gene regions of annotated eukaryotic genomes, among them the eleven test genomes of §4–§7 (read from its published corpus) | *Dimorphilus* and *Oikopleura* |
 | detectors, tested on a leave-one-out species | tile tables of the other species | all eight |
 | bundled detectors | tile tables of all training species | the three independent test species |
 | Borzoi, frozen | human and mouse assay tracks | all but human and mouse |
 | probes on frozen models | reference tables or lattice tiles of the other species | as the model under them |
-| Helixer | annotations of its training species, among them fly, worm, *Arabidopsis* and budding yeast; the other seven test species served to select the released model | none |
+| Helixer | annotations of its training species, among them fly, worm, *Arabidopsis* and budding yeast; the other seven test species of §4–§7 served to select the released model | *Dimorphilus* and *Oikopleura* |
 | combiners, tested on a leave-one-out species | lattice tiles of the other seven | as their inputs |
 | bundled combiners | lattice tiles of the eight leave-one-out species | as their inputs |
 
-Two consequences. No test species was absent from Helixer's training and
-validation lists (`docs/model_overview.md` in its repository), so the gain
-from predicted genes in such a species was not measured. And the detectors were trained on
-relatives of test species: pig for cattle, *Eutrema* for *Arabidopsis*, and
-budding yeast with four yeasts of its subphylum for *Candida*.
-*Nematostella* has no relative closer than another animal phylum.
+The detectors were trained on relatives of test species: pig for cattle,
+*Eutrema* for *Arabidopsis*, and budding yeast with four yeasts of its
+subphylum for *Candida*. *Nematostella* has no relative closer than another
+animal phylum.
+
+**Two species absent from pre-training.** The annelid *Dimorphilus
+gyrociliatus* and the tunicate *Oikopleura dioica* have no genus entry in the
+GENERator-v2 corpus, are on neither of Helixer's lists
+(`docs/model_overview.md` in its repository), and were in no training set of
+BRIDGE-LM. The bundled detectors and combiners were applied to all scaffolds
+of at least 100 kb (137,460 and 95,316 scored tiles), with genes predicted by
+Helixer's invertebrate model.
+
+| Transcription starts | Random | Probe, frozen language model | Detector | Predicted gene start | Detectors and predicted genes | Annotated start | Detectors and annotation |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| *Dimorphilus* | 0.057 | 0.45 | 0.52 (0.50–0.55) | 0.38 | 0.63 (0.60–0.65) | 0.57 | 0.76 (0.74–0.78) |
+| *Oikopleura* | 0.068 | 0.25 | 0.28 (0.26–0.30) | 0.19 | 0.40 (0.37–0.42) | 0.37 | 0.54 (0.51–0.56) |
+
+Predicted genes add +0.103 (+0.095 to +0.111) and +0.111 (+0.097 to +0.125)
+to the detector, and the combination exceeds trees on the predicted genes
+alone by +0.038 and +0.055. Accessible chromatin was measured in
+*Dimorphilus* only: on distal tiles the detector reaches 0.06 (0.04–0.09)
+against 0.005 at random, below the frozen probe (0.11; −0.049, −0.076 to
+−0.016). Two limits of these labels: the *Dimorphilus* annotation was refined
+with the same CAGE data, which favours its annotated starts; and the
+*Oikopleura* libraries left out trans-spliced transcripts, have no
+replicates, and place 51% of the start clusters used within 500 bp of an
+annotated start (75% in *Dimorphilus*).
 
 **Borzoi on regions it did not train on.** Borzoi held one eighth of the
 human and mouse genomes out of training. In human, 12,600 tiles in 7 of the
@@ -458,12 +477,13 @@ Established in both groups of species:
    trained on: AP 0.18–0.85 on the leave-one-out species and 0.29–0.82 on the
    independent ones, against random levels of 0.002–0.24.
 2. Detectors with gene models locate starts better than the distance to a
-   predicted or annotated gene start, in all eleven species. Against trees
+   predicted or annotated gene start, in all thirteen species. Against trees
    on the gene models alone the gain is resolved in ten; in *Candida* it is
    not (+0.00).
 3. Detectors with predicted genes beat the detector alone in the mean over
    species, by +0.095 on the leave-one-out species and +0.049 on the
-   independent ones.
+   independent ones, and by +0.10 and +0.11 in the two species absent from
+   the pre-training of the language model and the gene predictor (§8).
 
 Not established:
 
@@ -473,11 +493,7 @@ Not established:
    in *Nematostella* and below G+C content in *Candida*.
 3. Enhancer activity. The enhancer detector ranks assay-derived candidates
    above random and predicts reporter activity weakly (§6).
-4. What predicted genes add in a species absent from Helixer's species lists (§8).
+4. Accessible chromatin and enhancer candidates in a species absent from
+   pre-training: one species was tested for the first (§8), none for the second.
 5. The effect of the training seed on the detectors. Each bundled detector
    is one run.
-
-## 10. How the numbers were produced
-
-The scripts, tool versions and download dates behind every number are listed
-in [protocol.md §10](protocol.md#10-scripts-and-versions).

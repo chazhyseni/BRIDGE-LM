@@ -19,6 +19,7 @@ DETECTOR = "#2f6fb5"  # the sequence detectors
 GENES = "#3a8f5c"  # gene models
 COMBINED = "#d9730d"  # detectors joined with gene models
 TRACK = "#7a4fa3"  # the track model Borzoi
+EVO = "#a8483c"  # Evo 2
 TRUTH = "#1f2933"  # elements mapped by assays
 SPECIES = {
     "human": "human",
@@ -32,6 +33,8 @@ SPECIES = {
     "cattle": "cattle",
     "nematostella": "sea anemone",
     "candida": "Candida yeast",
+    "dimorphilus": "marine annelid",
+    "oikopleura": "tunicate",
 }
 ITALIC = {"arabidopsis", "candida"}
 

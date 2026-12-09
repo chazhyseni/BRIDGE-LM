@@ -50,6 +50,8 @@ if __name__ == "__main__":
         R = L.resamples(lat, 1000)
         res[sp] = {}
         for target in [t for t in L.TARGETS + ("tss_all", "enh", "enh_distal", "enh_atlas") if t in lat.y]:
+            if not (lat.use[target] & lat.y[target]).any():
+                continue  # a target the species has no data for
             for name, s in methods(lat, target).items():
                 if len(s) != lat.n:
                     print("length mismatch", sp, name)

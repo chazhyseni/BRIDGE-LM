@@ -21,7 +21,7 @@ for sp in sys.argv[1:] or L.SPECIES:
     }
     R = L.resamples(lat, 1000)
     out[sp] = {}
-    for target in L.TARGETS:
+    for target in [t for t in L.TARGETS if (lat.use[t] & lat.y[t]).any()]:
         for name, s in scores.items():
             sc = L.Scored(lat, target, s)
             p = sc.point()

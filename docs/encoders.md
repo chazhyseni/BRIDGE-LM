@@ -290,7 +290,7 @@ Reading the tables:
 - **The dense trunks are not blind tests in human and mouse**, whose functional
   tracks they were trained on. A species held out here was held out of
   detector training only. Whether its genome was in an encoder's pre-training
-  data differs by encoder (GENERator-v2 saw gene regions of the eleven genomes of results.md; HyenaDNA,
+  data differs by encoder (GENERator-v2 saw gene regions of the eleven genomes of results.md §4–§7; HyenaDNA,
   Caduceus, MutBERT and GENA-LM large T2T used human genomes only; Nucleotide
   Transformer v2 used no plants).
 - The windows are fewer than in the reference tables (about 500 positives per

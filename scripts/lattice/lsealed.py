@@ -1,9 +1,10 @@
 """The comparisons made on the sealed species (docs/protocol.md §9). The list was fixed on the development
 species before any sealed species was scored: the combination tested for each target, the single input it has to
 beat, and the other inputs reported beside them.
-usage: lsealed.py -> compare_sealed.json"""
+usage: lsealed.py -> compare_sealed.json;  lsealed.py unseen -> compare_unseen.json (the species of leval.UNSEEN)"""
 
 import json
+import sys
 
 import lcompare
 import leval as L
@@ -39,12 +40,13 @@ PAIRS = {
         ("stack seq2+geo", "stack ft2+geo"),
     ],
 }
+unseen = sys.argv[1:] == ["unseen"]
 out = {}
 for target, pairs in PAIRS.items():
     out[target] = {}
     for a, b in pairs:
         print(f"\n{target} | {a} minus {b}")
-        r = lcompare.compare(target, a, b, L.SEALED)
+        r = lcompare.compare(target, a, b, L.UNSEEN if unseen else L.SEALED)
         if r:
             out[target][f"{a} | {b}"] = r
-json.dump(out, open(L.ROOT / "compare_sealed.json", "w"), indent=1)
+json.dump(out, open(L.ROOT / ("compare_unseen.json" if unseen else "compare_sealed.json"), "w"), indent=1)

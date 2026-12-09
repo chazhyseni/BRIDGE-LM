@@ -4,11 +4,13 @@ Same blocks, tiles and columns as lattice_build.py. Start sites are the referenc
 a tile that holds a measured start cluster which is not a reference start is left out (`out`), and the column
 `tss_all` labels tiles by every measured start with expression of at least 1.
 usage: lattice_layout.py SPECIES DIR [whole]   (`whole`: tile every chromosome, for genomes too small for blocks)
+       OPEN_SUPPORT=1 when the only accessible-chromatin file is already the consensus of replicates
        -> lattice/SPECIES/{tiles.tsv,blocks.tsv,blocks.fa.gz,report.json}
 """
 
 import gzip
 import json
+import os
 import sys
 import zlib
 from pathlib import Path
@@ -21,7 +23,7 @@ species, directory = sys.argv[1], Path(sys.argv[2])
 whole = len(sys.argv) > 3 and sys.argv[3] == "whole"
 OUT = T.ROOT / species
 OUT.mkdir(parents=True, exist_ok=True)
-src = T.layout(directory, species)
+src = T.layout(directory, species, open_support=int(os.environ.get("OPEN_SUPPORT", 2)))
 g, chroms = src.genome, src.chroms
 size = sum(g.lengths[c] for c in chroms)
 
@@ -67,7 +69,7 @@ with open(OUT / "blocks.tsv", "w") as bt, gzip.open(OUT / "blocks.fa.gz", "wt", 
         if c not in cache:
             lab = T.labels(src, c)
             ts = lab["start"]
-            per = [T.merged(x.get(c, ())) for x in src.open]
+            per = [T.merged(x.get(c, ())) for x in src.open or []]
             lab["open_bp"] = T.cover(T.at_least(per, src.open_support), ts, ts + T.TILE)
             lab["d_ref"] = T.gap(src.tss.get(c), ts, ts + T.TILE)
             lab["d_all"] = T.gap(measured.get(c), ts, ts + T.TILE)
@@ -78,7 +80,8 @@ with open(OUT / "blocks.tsv", "w") as bt, gzip.open(OUT / "blocks.fa.gz", "wt", 
             d_ref, d_all = int(lab["d_ref"][i]), int(lab["d_all"][i])
             tss = "pos" if d_ref == 0 else "near" if d_ref <= T.NEAR else "out" if d_all == 0 else "neg"
             tss_all = "pos" if d_all == 0 else "near" if d_all <= T.NEAR else "neg"
-            op = "pos" if lab["open"][0][i] else "neg" if lab["open"][1][i] else "out"
+            # a species without accessibility data: every tile is left out of that target
+            op = "out" if "open" not in lab else "pos" if lab["open"][0][i] else "neg" if lab["open"][1][i] else "out"
             rows.append(
                 (species, k, c, i * T.TILE, (i + 1) * T.TILE, round(float(n[j]), 3), round(float(gc[j]), 3))
                 + (round(float(masked[j]), 3), tss, op, int(lab["open_bp"][i]), min(d_ref, 10**9))

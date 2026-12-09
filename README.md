@@ -122,20 +122,22 @@ trained on human and mouse assay tracks. How each step works and why:
 
 ## How accurate it is
 
-Accuracy was measured on eleven species. The detectors and combiners of
+Accuracy was measured on thirteen species. The detectors and combiners of
 BRIDGE-LM were never trained on the species they were tested on. Eight
 species were each removed from training in turn, with the models retrained;
 cattle, a sea anemone (*Nematostella*) and the yeast *Candida* were not in
-their training data at all.
+their training data at all. A marine annelid (*Dimorphilus*) and a tunicate
+(*Oikopleura*) are, in addition, absent from the data that the language
+model and the gene predictor were themselves built from.
 
 In each genome, 20 to 45 Mb chosen at random (the whole genome for the two
-yeasts) were cut into 500 bp windows, and each method ranked the windows. The
+yeasts, every scaffold of at least 100 kb for the last two species) were cut into 500 bp windows, and each method ranked the windows. The
 figures give **average precision**: 1 means every window with a true element
 is ranked above every window without one, and a random ranking scores the
 share of windows that hold an element (grey tick). The test is drawn step by
 step in [docs/protocol.md](docs/protocol.md).
 
-![Average precision for transcription start sites in eleven species: random ranking, distance to the nearest gene start, the sequence detector, and the detector joined with gene models](docs/figures/accuracy-start-sites.svg)
+![Average precision for transcription start sites in thirteen species: random ranking, distance to the nearest gene start, the sequence detector, and the detector joined with gene models](docs/figures/accuracy-start-sites.svg)
 
 - The detector finds start sites from sequence alone in every species.
 - Adding predicted gene models helps in most species: by 0.10 on average in
@@ -143,10 +145,12 @@ step in [docs/protocol.md](docs/protocol.md).
   training. It changed nothing in rat and budding yeast (within 0.01), and
   **in cattle it was worse than the detector alone** (0.47 against 0.57).
 - If you already have an annotation, combining it with the detector is more
-  accurate than the annotated start sites alone in all eleven species.
-- The predicted genes in these tests were made with Helixer. None of the
-  eleven species was new to Helixer; see
-  [What it cannot do](#what-it-cannot-do).
+  accurate than the annotated start sites alone in all thirteen species.
+- The first eleven species were known to the models BRIDGE-LM builds on: the
+  language model had read their gene regions, and the gene predictor
+  (Helixer) was trained or selected on their annotations. In the annelid and
+  the tunicate, which neither had seen, the detector reached 0.52 and 0.28
+  (random 0.06 and 0.07), and predicted genes added 0.10 and 0.11.
 
 ![Average precision for accessible chromatin and enhancer candidates more than 1 kb from a gene start: random ranking, G+C content, the sequence detector, and a detector that adds the Borzoi track model](docs/figures/accuracy-distal.svg)
 
@@ -154,7 +158,8 @@ step in [docs/protocol.md](docs/protocol.md).
   *Arabidopsis* reaches 0.70. In the sea anemone, an animal phylum with no
   species in training, the prediction is no better than random, and in
   *Candida* plain G+C content ranks open regions better than the detector
-  (0.59 against 0.44).
+  (0.59 against 0.44). In the marine annelid it is above random but low
+  (0.06 against 0.005).
 - In rat and cattle a detector that includes Borzoi does better for both
   kinds of element. Outside mammals it brings no clear gain. Borzoi was
   trained on human and mouse data, so its values for those two species (open
@@ -184,23 +189,19 @@ Every number, with confidence intervals: [docs/results.md](docs/results.md).
 - **The accuracy figures are agreement with assays**, which are themselves
   incomplete: a start site that is real but silent in the tissues assayed
   counts as an error.
-- **The gain from predicted genes was not measured in a species new to the
-  gene predictor.** Helixer annotates genes from DNA sequence, and its
-  models were built from the published annotations of other species. Its
-  [species lists](https://github.com/usadellab/Helixer/blob/main/docs/model_overview.md)
-  include all eleven test species. Four (fruit fly, nematode worm,
-  *Arabidopsis*, budding yeast) were among the species its models were
-  trained on. The other seven were validation species: not trained on, but
-  used to choose which trained model to release. How much predicted genes
-  add to the detector in a species on neither list is unknown.
-- **The detectors were not tested on a genome new to the language model
-  beneath them.** GENERator-v2 was pre-trained, without any regulatory
-  labels, on gene regions cut from annotated eukaryotic genomes of about
-  13,000 genera. Its
-  [pre-training corpus](https://huggingface.co/datasets/GenerTeam/pretrain_data_eukaryote)
-  holds the gene regions of all eleven test genomes, the three independent
-  ones included. A newly sequenced species without a public annotation would
-  be new to the model, and accuracy there has not been measured.
+- **On genomes new to every model, only start sites are well tested.** The
+  language model (GENERator-v2) was pre-trained, without regulatory labels,
+  on gene regions of annotated eukaryotic genomes of about 13,000 genera
+  ([corpus](https://huggingface.co/datasets/GenerTeam/pretrain_data_eukaryote)),
+  and the gene predictor (Helixer) was built from published annotations
+  ([species lists](https://github.com/usadellab/Helixer/blob/main/docs/model_overview.md)).
+  Eleven of the thirteen test species are in both: fruit fly, nematode worm,
+  *Arabidopsis* and budding yeast were Helixer training species, and the
+  other seven were validation species, used to choose which trained model to
+  release. The two species in neither were tested for start sites. Only the
+  annelid has accessible-chromatin data: there the detector reached 0.06
+  against 0.005 at random. Enhancer candidates were not tested in such a
+  species.
 
 ## Documentation
 

@@ -443,6 +443,6 @@ Cost per megabase: 1 second, four CPU threads (`kmer`); 4 s, A10G (`borzoi`).
 ## Reproducing
 
 The fine-tuned detectors and combiners are reproduced by the scripts of
-[results.md §10](results.md#10-how-the-numbers-were-produced). The probe
+[protocol.md §10](protocol.md#10-scripts-and-versions). The probe
 detectors are trained on the tables that `build.py` and `regions.py` of
 [`scripts/reference/`](../scripts/reference) write.

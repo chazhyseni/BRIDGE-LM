@@ -112,7 +112,7 @@ enhancer activity, and is reported so.
 
 ## 5. Species
 
-Eleven species are tested, in two groups.
+Thirteen species are tested, in three groups.
 
 **Leave-one-out species** are the eight with reference start sites and
 accessible chromatin on one assembly: human, mouse, rat, zebrafish, fly, the
@@ -134,6 +134,19 @@ expect on a new genome.
 No plant is among them: for barley and rice the start sites and the
 accessible regions are on different assemblies. Chicken and pig are in
 training and so cannot serve.
+
+**Species absent from pre-training.** The eleven species above are in the
+pre-training corpus of the language model and in the species lists of the
+gene predictor ([results.md §8](results.md#8-what-the-models-had-seen-of-the-test-species)).
+Two species are in neither, by genus, and in no training set of BRIDGE-LM.
+They are tested with the bundled models, like the independent test species.
+Their assemblies are scaffolds, so every scaffold of at least 100 kb is
+tiled whole and the scaffolds are the units of resampling.
+
+| Species absent from pre-training | Start sites | Accessible chromatin |
+| --- | --- | --- |
+| the annelid *Dimorphilus gyrociliatus* | CAGE clusters found in both of two replicates ([Martín-Durán et al. 2021](https://doi.org/10.1038/s41559-020-01327-6)) | the authors' peaks reproducible between two replicates; one file, so one suffices for a positive tile |
+| the tunicate *Oikopleura dioica* | CAGE of six developmental stages, GEO series GSE78794 ([Danks et al. 2018](https://doi.org/10.1186/s12864-018-4504-5)); clusters with at least 1 tag per million in two stages | none (no called peaks are published) |
 
 ## 6. Splits
 
@@ -213,7 +226,7 @@ a GPU were run as jobs; everything after them runs on a CPU.
 | probes | `lprobe.py`, `ltrain.py` | probes on the reference tables and on lattice tiles of the other species |
 | combiners | `lstack.py`, `export_combiners.py` | gradient-boosted trees with one species left out; the bundled combiners |
 | scoring | `leval.py`, `base0.py`, `lres.py`, `lcompare.py`, `lpairs.py`, `lseeds.py`, `lreport.py` | AP, block resampling, paired differences, seed spread, the tables of [results.md](results.md) |
-| independent test species | `lsealed.py` | the methods and comparisons of results.md §7 |
+| independent test species | `lsealed.py` | the methods and comparisons of results.md §7; with `unseen`, those of the two species absent from pre-training |
 | Borzoi's held-out fold | `lborzoi.py` | human and mouse tiles outside Borzoi's training regions (results.md §8) |
 | reporter sets | `func_windows.py`, `func_job.py`, `func2_job.py`, `lfunc.py`, `lvista.py` | windows, model runs and scores for VISTA and DeepSTARR |
 

@@ -5,7 +5,8 @@ A fold holds out one or two species (`human+fly`); `all` holds out none and give
 For each feature: `bridge finetune` on DATA/train2/tables/FEATURE.tsv without the held-out species, then the
 detector scores every lattice tile of each held-out species (and of every species named in SCORE).
 usage: ft2_job.py DATA FOLD   env: FEATURES (comma list), SCORE (extra species to score), TAG (default ft2),
-       EPOCHS (default 3), BRIDGE_BENCH_REPO (Hub dataset that holds the tables and receives the results)
+       EPOCHS (default 3), BRIDGE_BENCH_REPO (Hub dataset that holds the tables and receives the results),
+       TRAINED=1 (score with the detector of this fold already on the Hub instead of training it)
 """
 
 import csv
@@ -20,7 +21,7 @@ from pathlib import Path
 
 import numpy as np
 import torch
-from huggingface_hub import HfApi
+from huggingface_hub import HfApi, snapshot_download
 from scipy.stats import spearmanr
 
 from bridge import Detector
@@ -60,54 +61,64 @@ def score(det, feature, seqs, half=True, step=4096):
 
 for feature in features:
     t0 = time.time()
-    table = data / "train2" / "tables" / f"{feature}.tsv"
-    present = {r["species"] for r in csv.DictReader(open(table), delimiter="\t")}
-    test = [s for s in held if s in present]
-    val = "mouse" if "rat" in held else "rat"
+    trained = os.environ.get("TRAINED") == "1"
+    present = set()
     out = data / "out" / f"{feature}.{fold}"
-    cmd = ["bridge", "-v", "finetune", "--encoder", "generator-v2-1.2b", "--encoder-option", "layer=13"]
-    cmd += ["--encoder-option", "pooling=last", "--prevalence", "0.01"]
-    cmd += ["--no-baseline", "--bootstrap", "0", "--epochs", os.environ.get("EPOCHS", "3"), "--out", str(out)]
-    if test:
-        cmd += ["--data", str(table), "--val-species", val, "--test-species", ",".join(test)]
-    else:  # nothing held out: the validation species sets the thresholds, and the test split, which the
-        # command requires, is one chromosome of one training species (a check on seen species, not on transfer)
-        rows = list(csv.DictReader(open(table), delimiter="\t"))
-        groups = {(r["species"], r["group"]) for r in rows if r["species"] != val}
-        spare = min(groups, key=lambda g: zlib.crc32(":".join(g).encode()))
-        for r in rows:
-            r["split"] = "val" if r["species"] == val else "test" if (r["species"], r["group"]) == spare else "train"
-        table = data / "out" / f"{feature}.{fold}.tsv"
-        table.parent.mkdir(parents=True, exist_ok=True)
-        with open(table, "w", newline="") as h:
-            w = csv.DictWriter(h, fieldnames=list(rows[0]), delimiter="\t")
-            w.writeheader()
-            w.writerows(rows)
-        print("TEST SPLIT", spare, sum(r["split"] == "test" for r in rows), flush=True)
-        cmd += ["--data", str(table)]
-    out.parent.mkdir(parents=True, exist_ok=True)
-    with open(data / "out" / f"{feature}.{fold}.json", "w") as h:
-        code = subprocess.run(cmd, stdout=h).returncode
-    if code:
-        print("FAILED", feature, fold, flush=True)
-        continue
-    meta = json.loads((out / "probe.json").read_text())
-    print(
-        "TRAINED",
-        feature,
-        fold,
-        json.dumps(
-            {
-                "val": val,
-                "test": test,
-                "examples": meta["examples"],
-                "finetune": meta["finetune"],
-                "seconds": round(time.time() - t0),
-            }
-        ),
-        flush=True,
-    )
-    api.upload_folder(repo_id=REPO, repo_type="dataset", folder_path=str(out), path_in_repo=f"{TAG}/{feature}.{fold}")
+    if trained:
+        snapshot_download(REPO, repo_type="dataset", local_dir=str(data), allow_patterns=[f"{TAG}/{feature}.{fold}/*"])
+        out = data / TAG / f"{feature}.{fold}"
+    else:
+        table = data / "train2" / "tables" / f"{feature}.tsv"
+        present = {r["species"] for r in csv.DictReader(open(table), delimiter="\t")}
+        test = [s for s in held if s in present]
+        val = "mouse" if "rat" in held else "rat"
+        cmd = ["bridge", "-v", "finetune", "--encoder", "generator-v2-1.2b", "--encoder-option", "layer=13"]
+        cmd += ["--encoder-option", "pooling=last", "--prevalence", "0.01"]
+        cmd += ["--no-baseline", "--bootstrap", "0", "--epochs", os.environ.get("EPOCHS", "3"), "--out", str(out)]
+        if test:
+            cmd += ["--data", str(table), "--val-species", val, "--test-species", ",".join(test)]
+        else:  # nothing held out: the validation species sets the thresholds, and the test split, which the
+            # command requires, is one chromosome of one training species (a check on seen species, not on transfer)
+            rows = list(csv.DictReader(open(table), delimiter="\t"))
+            groups = {(r["species"], r["group"]) for r in rows if r["species"] != val}
+            spare = min(groups, key=lambda g: zlib.crc32(":".join(g).encode()))
+            for r in rows:
+                r["split"] = (
+                    "val" if r["species"] == val else "test" if (r["species"], r["group"]) == spare else "train"
+                )
+            table = data / "out" / f"{feature}.{fold}.tsv"
+            table.parent.mkdir(parents=True, exist_ok=True)
+            with open(table, "w", newline="") as h:
+                w = csv.DictWriter(h, fieldnames=list(rows[0]), delimiter="\t")
+                w.writeheader()
+                w.writerows(rows)
+            print("TEST SPLIT", spare, sum(r["split"] == "test" for r in rows), flush=True)
+            cmd += ["--data", str(table)]
+        out.parent.mkdir(parents=True, exist_ok=True)
+        with open(data / "out" / f"{feature}.{fold}.json", "w") as h:
+            code = subprocess.run(cmd, stdout=h).returncode
+        if code:
+            print("FAILED", feature, fold, flush=True)
+            continue
+        meta = json.loads((out / "probe.json").read_text())
+        print(
+            "TRAINED",
+            feature,
+            fold,
+            json.dumps(
+                {
+                    "val": val,
+                    "test": test,
+                    "examples": meta["examples"],
+                    "finetune": meta["finetune"],
+                    "seconds": round(time.time() - t0),
+                }
+            ),
+            flush=True,
+        )
+        api.upload_folder(
+            repo_id=REPO, repo_type="dataset", folder_path=str(out), path_in_repo=f"{TAG}/{feature}.{fold}"
+        )
     det = Detector.load(str(out), device="cuda")
     for species in held + [s for s in os.environ.get("SCORE", "").split(",") if s]:
         if feature == "enhancer" and species not in present and fold != "all":

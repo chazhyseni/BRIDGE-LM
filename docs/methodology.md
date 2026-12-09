@@ -473,10 +473,10 @@ assumes: shape, finite values, determinism, strand invariance, tolerance of
    it separates active from inactive ones weakly
    ([results.md §6](results.md#6-reporter-tested-sequences)).
 6. **Models trained by others.** GENERator-v2 was pre-trained on gene
-   regions of all eleven test genomes. Borzoi was trained on human and mouse
-   assays, and Helixer was trained or validated on annotations of all eleven
-   test species: for those species their output does not show what they do
-   in a species new to them ([results.md §8](results.md#8-what-the-models-had-seen-of-the-test-species)).
+   regions of eleven of the thirteen test genomes, Helixer was trained or
+   validated on annotations of the same eleven, and Borzoi was trained on
+   human and mouse assays. The two species new to all of them were tested for
+   start sites ([results.md §8](results.md#8-what-the-models-had-seen-of-the-test-species)).
 7. **Homology.** Splits by chromosome do not separate paralogues or repeat
    families; exact duplicates are removed, near-duplicates are not. Related
    species share orthologous elements, which is the transfer being measured.

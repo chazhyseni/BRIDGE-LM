@@ -13,7 +13,7 @@ def compare(target, a, b, species=None, n=1000, verbose=True):
     diffs, boots = [], []
     for sp in species or L.SPECIES:
         lat = L.Lattice(sp)
-        if target not in lat.y:
+        if target not in lat.y or not (lat.use[target] & lat.y[target]).any():  # no data for this target
             continue
         m = lres.methods(lat, target)
         if a not in m or b not in m:
