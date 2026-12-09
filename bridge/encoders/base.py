@@ -14,7 +14,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from abc import ABC, abstractmethod
+from pathlib import Path
 from typing import Any, Sequence
 
 import numpy as np
@@ -166,3 +168,46 @@ def batches_by_equal_length(lengths: Sequence[int], budget: int) -> list[list[in
         step = max(1, budget // max(length, 1))
         batches.extend(indices[lo : lo + step] for lo in range(0, len(indices), step))
     return batches
+
+
+_EDGE = 4 << 20
+
+
+def checkpoint_identity(path: str | Path) -> str:
+    """Identifier of a local checkpoint file or directory.
+
+    A SHA-256 over the relative name and size of every file and the first and last 4 MiB of each: enough to tell
+    one set of weights from another without reading tens of gigabytes on every load.
+    """
+    root = Path(path)
+    files = [root] if root.is_file() else sorted(p for p in root.rglob("*") if p.is_file())
+    if not files:
+        raise FileNotFoundError(f"{path}: no checkpoint file")
+    digest = hashlib.sha256()
+    for file in files:
+        size = file.stat().st_size
+        name = file.relative_to(root).as_posix() if file != root else ""  # a single file may be renamed
+        digest.update(f"{name}\0{size}\0".encode())
+        with open(file, "rb") as handle:
+            digest.update(handle.read(_EDGE))
+            if size > 2 * _EDGE:
+                handle.seek(size - _EDGE)
+                digest.update(handle.read(_EDGE))
+    return digest.hexdigest()[:32]
+
+
+def local_checkpoint(path: str, expected: str | None, variable: str) -> tuple[str, str]:
+    """The local checkpoint to load and its identifier.
+
+    A detector records the path and identifier of the weights it was trained on. On another machine the
+    environment variable ``variable`` names where the same weights are; weights with another identifier are
+    refused, because a probe is only valid on the embeddings of the weights it was fitted on.
+    """
+    chosen = os.environ.get(variable) or path
+    if not Path(chosen).exists():
+        raise FileNotFoundError(f"checkpoint {chosen} does not exist; set {variable} to where these weights are")
+    found = checkpoint_identity(chosen)
+    if expected is not None and found != expected:
+        raise ValueError(f"{chosen} is not the checkpoint this detector was trained on ({found} != {expected})")
+    return chosen, found
+

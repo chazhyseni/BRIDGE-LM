@@ -183,3 +183,46 @@ def test_windows_embedded_in_place_are_checked_and_never_cached_by_sequence(rng,
     for name in ("c", "c:8", "c:8-8", ":0-8", "c:x-8", "c:0-8:shuffled1"):
         with pytest.raises(ValueError, match="has no position"):
             embed_in_place(encoder, [name], ["A" * 8], genome.__getitem__)
+
+
+def test_a_detector_reloads_the_local_checkpoint_it_was_trained_on(tmp_path, monkeypatch):
+    """Evo 2 with a stand-in for its package: the saved encoder names its weights and refuses others."""
+    import sys
+    import types
+
+    from bridge.encoders import lm
+    from bridge.encoders.base import checkpoint_identity
+
+    class FakeEvo2:
+        def __init__(self, model, local_path=None):
+            self.loaded = local_path
+
+    monkeypatch.setitem(sys.modules, "evo2", types.SimpleNamespace(Evo2=FakeEvo2))
+    cuda = types.SimpleNamespace(is_available=lambda: True)
+    monkeypatch.setattr(lm, "require_torch", lambda: types.SimpleNamespace(cuda=cuda))
+    monkeypatch.setattr(lm.Evo2Encoder, "_run", lambda self, sequences: np.zeros((len(sequences), 4), np.float32))
+    first, second = tmp_path / "a.pt", tmp_path / "b.pt"
+    first.write_bytes(b"weights of the first checkpoint")
+    second.write_bytes(b"weights of another checkpoint!!")  # same size, other content
+    assert checkpoint_identity(first) != checkpoint_identity(second)
+
+    encoder = build_encoder({"encoder": "evo2-7b", "local_path": str(first)})
+    spec = encoder.spec()
+    assert spec["local_path"] == str(first) and spec["checkpoint_id"] == checkpoint_identity(first)
+    assert build_encoder(spec)._evo.loaded == str(first)  # what Detector.load does with the saved specification
+    assert "local_path" not in build_encoder("evo2-7b").spec()  # weights fetched by the package: nothing recorded
+
+    with pytest.raises(ValueError, match="not the checkpoint"):
+        build_encoder({**spec, "local_path": str(second)})
+    moved = tmp_path / "elsewhere.pt"
+    first.rename(moved)
+    with pytest.raises(FileNotFoundError, match="BRIDGE_EVO2_CHECKPOINT"):
+        build_encoder(spec)
+    monkeypatch.setenv("BRIDGE_EVO2_CHECKPOINT", str(moved))  # the same weights on another machine
+    assert build_encoder(spec)._evo.loaded == str(moved)
+    monkeypatch.setenv("BRIDGE_EVO2_CHECKPOINT", str(second))
+    with pytest.raises(ValueError, match="not the checkpoint"):
+        build_encoder(spec)
+    with pytest.raises(ValueError, match="path is missing"):
+        build_encoder({"encoder": "evo2-7b", "checkpoint_id": spec["checkpoint_id"]})
+

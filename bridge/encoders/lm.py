@@ -18,7 +18,7 @@ from unittest import mock
 import numpy as np
 
 from ..sequence import encode_bases
-from .base import WindowEncoder, batches_by_budget, batches_by_equal_length
+from .base import WindowEncoder, batches_by_budget, batches_by_equal_length, local_checkpoint
 
 _IMPORT_LOCK = threading.Lock()
 
@@ -392,7 +392,8 @@ class Evo2Encoder(WindowEncoder):
     """Evo 2 intermediate-layer embeddings (causal, single-nucleotide; requires the ``evo2`` package and CUDA)."""
 
     def __init__(self, model: str, layer: str, rc_average: bool = True, device: str | None = None,
-                 max_batch_tokens: int = 32768, local_path: str | None = None) -> None:
+                 max_batch_tokens: int = 32768, local_path: str | None = None,
+                 checkpoint_id: str | None = None) -> None:
         self._torch = require_torch()
         if device not in (None, "cuda", "cuda:0"):
             raise ValueError("Evo 2 always runs on the first visible GPU; select one with CUDA_VISIBLE_DEVICES")
@@ -407,8 +408,13 @@ class Evo2Encoder(WindowEncoder):
         self.rc_average = rc_average
         self.max_batch_tokens = max_batch_tokens
         # ``local_path`` is a checkpoint file (.pt) for the architecture named by ``model``; without it the
-        # package downloads the weights. The path is a choice of this machine and is not saved with a detector.
-        self._evo = Evo2(model, local_path=local_path) if local_path else Evo2(model)
+        # package downloads the weights. Path and identifier are saved with a detector (``local_checkpoint``).
+        self.local_path = self.checkpoint_id = None
+        if local_path:
+            self.local_path, self.checkpoint_id = local_checkpoint(local_path, checkpoint_id, "BRIDGE_EVO2_CHECKPOINT")
+        elif checkpoint_id:
+            raise ValueError("this detector was trained on a local Evo 2 checkpoint; its path is missing")
+        self._evo = Evo2(model, local_path=self.local_path) if self.local_path else Evo2(model)
         probe = self._run(["ACGTACGTACGTACGT"])
         self._dim = int(probe.shape[1])
 
@@ -417,7 +423,8 @@ class Evo2Encoder(WindowEncoder):
         return self._dim
 
     def options(self) -> dict[str, Any]:
-        return {"model": self.model_id, "layer": self.layer}
+        local = {"local_path": self.local_path, "checkpoint_id": self.checkpoint_id} if self.local_path else {}
+        return {"model": self.model_id, "layer": self.layer, **local}
 
     def _run(self, sequences: list[str]) -> np.ndarray:
         torch = self._torch

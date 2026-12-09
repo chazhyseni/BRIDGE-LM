@@ -88,20 +88,22 @@ def _dense(class_name: str, model: str, revision: str) -> Callable[..., Encoder]
 
 def _evo2(model: str, layer: str) -> Callable[..., Encoder]:
     def factory(device: str | None = None, rc_average: bool = True, model: str = model,
-                layer: str = layer, local_path: str | None = None) -> Encoder:
+                layer: str = layer, local_path: str | None = None, checkpoint_id: str | None = None) -> Encoder:
         from .lm import Evo2Encoder
 
-        return Evo2Encoder(model=model, layer=layer, rc_average=rc_average, device=device, local_path=local_path)
+        return Evo2Encoder(model=model, layer=layer, rc_average=rc_average, device=device, local_path=local_path,
+                           checkpoint_id=checkpoint_id)
 
     return factory
 
 
 def _alphagenome(device: str | None = None, rc_average: bool = False, model: str = "all_folds",
-                 organism: str = "human", input_length: int = 131_072, checkpoint_path: str | None = None) -> Encoder:
+                 organism: str = "human", input_length: int = 131_072, checkpoint_path: str | None = None,
+                 checkpoint_id: str | None = None) -> Encoder:
     from .dense import AlphaGenomeEncoder
 
     return AlphaGenomeEncoder(model=model, organism=organism, input_length=input_length, rc_average=rc_average,
-                              device=device, checkpoint_path=checkpoint_path)
+                              device=device, checkpoint_path=checkpoint_path, checkpoint_id=checkpoint_id)
 
 
 _TORCH = "bridge-lm[models]"

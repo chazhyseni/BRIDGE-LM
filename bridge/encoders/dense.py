@@ -14,7 +14,7 @@ from typing import Any
 import numpy as np
 
 from ..sequence import encode_bases
-from .base import DenseEncoder
+from .base import DenseEncoder, local_checkpoint
 from .lm import load_checkpoint_state, require_torch, resolve_device
 
 
@@ -140,7 +140,8 @@ class AlphaGenomeEncoder(DenseEncoder):
     bin_size = 128
 
     def __init__(self, model: str = "all_folds", organism: str = "human", input_length: int = 131_072,
-                 rc_average: bool = False, device: str | None = None, checkpoint_path: str | None = None) -> None:
+                 rc_average: bool = False, device: str | None = None, checkpoint_path: str | None = None,
+                 checkpoint_id: str | None = None) -> None:
         if device not in (None, "cuda", "cuda:0"):
             raise ValueError("AlphaGenome runs on the accelerator JAX selects; choose a GPU with CUDA_VISIBLE_DEVICES")
         try:
@@ -163,8 +164,17 @@ class AlphaGenomeEncoder(DenseEncoder):
         self._check_geometry()
         self._jax = jax
         # ``checkpoint_path`` is a local Orbax checkpoint directory; without it the weights come from the Hub.
-        # The path is a choice of this machine and is not saved with a detector.
-        self._model = dna_model.create(checkpoint_path) if checkpoint_path else dna_model.create_from_huggingface(model)
+        # Path and identifier are saved with a detector (``local_checkpoint``).
+        self.checkpoint_path = self.checkpoint_id = None
+        if checkpoint_path:
+            self.checkpoint_path, self.checkpoint_id = local_checkpoint(
+                checkpoint_path, checkpoint_id, "BRIDGE_ALPHAGENOME_CHECKPOINT"
+            )
+        elif checkpoint_id:
+            raise ValueError("this detector was trained on a local AlphaGenome checkpoint; its path is missing")
+        self._model = (
+            dna_model.create(self.checkpoint_path) if self.checkpoint_path else dna_model.create_from_huggingface(model)
+        )
         if self._model._trunk_apply_fn is None:
             raise RuntimeError("this AlphaGenome build does not expose trunk embeddings")
         self._trunk = jax.jit(self._model._trunk_apply_fn)
@@ -176,7 +186,10 @@ class AlphaGenomeEncoder(DenseEncoder):
         return self._dim
 
     def options(self) -> dict[str, Any]:
-        return {"model": self.model_id, "organism": self.organism, "input_length": self.input_length}
+        local = {}
+        if self.checkpoint_path:
+            local = {"checkpoint_path": self.checkpoint_path, "checkpoint_id": self.checkpoint_id}
+        return {"model": self.model_id, "organism": self.organism, "input_length": self.input_length, **local}
 
     def _embed_chunks(self, chunks: list[str]) -> np.ndarray:
         first = self.flank // self.bin_size

@@ -154,9 +154,8 @@ language model reads in the window and what the trunk reads in its surroundings.
   crossval` take `--genome` and a table whose `name` column is `CHROM:START-END`
   (`bridge make-dataset` writes it for genomic negatives), and embed every
   window on its chromosome; `--cache` does not apply, because such a vector
-  belongs to a position, not to a sequence. `bridge evaluate`, which reads
-  sequences without a position, does not apply; compare scan output with `bridge
-  evaluate-calls`.
+  belongs to a position, not to a sequence. `bridge evaluate` reads sequences
+  without a position and does not apply; use `bridge evaluate-calls`.
 * `bridge scan --regions` gives each window the context of its chromosome, not
   of the region only. `--call-fraction` is estimated on the windows inside a
   random sample of at most 64 cores of the dense part.
@@ -351,8 +350,7 @@ genomic background. Each cell gives AUROC / precision of the top 1%.
 Human and mouse are not unseen species for `borzoi` and `generator-borzoi`.
 Predicted and measured openness correlated better with `borzoi` alone in human,
 mouse and rat (Pearson 0.76, 0.71 and 0.71, against 0.69, 0.65 and 0.70 for
-`generator-borzoi`), and better with `generator-borzoi` in the other five
-species.
+`generator-borzoi`), and better with `generator-borzoi` in the other five.
 
 ### Further encoders
 
@@ -407,8 +405,7 @@ so the comparison is indicative
 It is the encoder to try first for a plant detector of your own. It was not
 fine-tuned here: the adapters of `bridge finetune` attach to attention
 projections, which a Mamba model does not have. No reference detector is built
-on it, because it requires `mamba-ssm` and scans at a third of the speed of
-GENERator.
+on it: it requires `mamba-ssm` and scans at a third of GENERator's speed.
 
 ## Requirements
 
@@ -427,7 +424,10 @@ revision (recorded in each detector's `probe.json`), and for these
 execute model code from the Hub on load (`trust_remote_code`); pinning fixes
 that code to the validated revision. Evo 2 and AlphaGenome weights are fetched
 by their own packages, unpinned; local copies: `--encoder-option
-local_path=FILE.pt` (Evo 2), `checkpoint_path=DIR` (AlphaGenome). PyTorch ≥ 2.6.
+local_path=FILE.pt` (Evo 2), `checkpoint_path=DIR` (AlphaGenome). A detector
+records that path with an identifier of the weights and refuses others; on
+another machine `BRIDGE_EVO2_CHECKPOINT` or `BRIDGE_ALPHAGENOME_CHECKPOINT`
+names where they are. PyTorch ≥ 2.6.
 
 ## Verification
 
