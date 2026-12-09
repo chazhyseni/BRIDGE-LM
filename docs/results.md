@@ -425,7 +425,7 @@ What each model had already learned about the species it is scored on.
 
 | Model | Labels or annotations it was trained on | Test species that were new to it |
 | --- | --- | --- |
-| GENERator-v2, pre-trained | no labels; gene regions of eukaryotic genomes | not checked |
+| GENERator-v2, pre-trained | no regulatory labels; gene regions of annotated eukaryotic genomes, among them all eleven test genomes (read from its published corpus) | none |
 | detectors, tested on a leave-one-out species | tile tables of the other species | all eight |
 | bundled detectors | tile tables of all training species | the three independent test species |
 | Borzoi, frozen | human and mouse assay tracks | all but human and mouse |

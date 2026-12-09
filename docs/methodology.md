@@ -472,8 +472,8 @@ assumes: shape, finite values, determinism, strand invariance, tolerance of
    regions called from chromatin assays. On sequences tested in reporter assays
    it separates active from inactive ones weakly
    ([results.md §6](results.md#6-reporter-tested-sequences)).
-6. **Models trained by others.** Which test genomes were in an encoder's
-   pre-training data was not checked. Borzoi was trained on human and mouse
+6. **Models trained by others.** GENERator-v2 was pre-trained on gene
+   regions of all eleven test genomes. Borzoi was trained on human and mouse
    assays, and Helixer was trained or validated on annotations of all eleven
    test species: for those species their output does not show what they do
    in a species new to them ([results.md §8](results.md#8-what-the-models-had-seen-of-the-test-species)).

@@ -192,6 +192,14 @@ Every number, with confidence intervals: [docs/results.md](docs/results.md).
   trained on. The other seven were validation species: not trained on, but
   used to choose which trained model to release. How much predicted genes
   add to the detector in a species on neither list is unknown.
+- **The detectors were not tested on a genome new to the language model
+  beneath them.** GENERator-v2 was pre-trained, without any regulatory
+  labels, on gene regions cut from annotated eukaryotic genomes of about
+  13,000 genera. Its
+  [pre-training corpus](https://huggingface.co/datasets/GenerTeam/pretrain_data_eukaryote)
+  holds the gene regions of all eleven test genomes, the three independent
+  ones included. A newly sequenced species without a public annotation would
+  be new to the model, and accuracy there has not been measured.
 
 ## Documentation
 
