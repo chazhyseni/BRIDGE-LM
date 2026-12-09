@@ -100,7 +100,7 @@ registry draws on far more experiments than the accessible-chromatin
 reference does.
 
 These labels are candidates. The atlas and the registry rest mainly on
-chromatin and transcription assays; few intervals were tested. Tested activity enters
+chromatin and transcription assays, not on reporter tests. Tested activity enters
 through the two reporter sets of [protocol.md §4](protocol.md#4-targets-and-labels).
 
 **Independent test species.** The reference-start rule

@@ -106,8 +106,8 @@ chromosomes. Three points follow from them:
   transcription assays. For human and mouse it is a distal enhancer-like
   element of the ENCODE registry; for the other species, the consensus
   intervals of EnhancerAtlas 3.0 in contexts that passed a check against
-  accessible chromatin ([results.md §2](results.md#2-labels)). Most of these
-  intervals were never tested in a reporter assay.
+  accessible chromatin ([results.md §2](results.md#2-labels)). Being
+  in either source does not mean an interval was tested in a reporter assay.
 - The enhancer detector never saw a tile next to a gene start, so its scores
   there are not defined by training
   ([usage.md](usage.md#candidate-enhancers)).

@@ -71,7 +71,7 @@ the cells and conditions assayed, and few species have one. The enhancer target 
 grades, and a claim names its grade.
 
 *Candidates, on the lattice.* A candidate enhancer is an interval called mainly
-from chromatin and transcription assays; most were never tested. The source is the
+from chromatin and transcription assays; inclusion does not mean it was tested in a reporter assay. The source is the
 per-context consensus of
 [EnhancerAtlas 3.0](http://singlecelldb.com/EnhancerAtlas3/downloadv3.php),
 where a **context** is one tissue, cell type or developmental stage:
