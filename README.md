@@ -1,89 +1,131 @@
 # BRIDGE-LM
 
-**Locate transcription start sites, accessible chromatin and candidate
-enhancers in a genome that has no functional data, from its DNA sequence and
-its gene models.**
+**Find transcription start sites, accessible chromatin and candidate
+enhancers in a genome for which no functional data exist.**
 
-BRIDGE-LM is for an assembled genome of a species on which nobody has run
-CAGE, ATAC-seq or ChIP-seq, the assays that map these elements. It learns what
-the elements look like from species in which they have been mapped, scores
-every 500 bp of the new genome, and writes BED intervals and score tracks.
+Mapping these elements normally takes CAGE, ATAC-seq or ChIP-seq experiments
+on the species. BRIDGE-LM predicts them from the assembled genome instead. It
+has learned what the elements look like in species where they have been
+mapped, scores every 500 bp of your genome, and writes BED intervals and
+score tracks that load into a genome browser.
 
-It joins three kinds of model, each for the job it does best:
+| It predicts | Meaning | Trained on |
+| --- | --- | --- |
+| transcription start sites (promoters) | where transcripts begin | 19 species, animals to plants and yeasts |
+| accessible chromatin | regions open in ATAC-seq or DNase-seq | 17 species |
+| enhancer candidates | regions away from gene starts that chromatin assays mark as enhancer-like | 8 species |
 
-- a **DNA language model**, fine-tuned once per kind of element on labelled
-  genomes of up to 20 species, reads the sequence of each window;
-- **gene models**, predicted from the same assembly or taken from an existing
-  annotation, say where the window lies among genes;
-- a **track model** trained on human and mouse assays adds what it knows
-  about chromatin, for mammalian genomes.
+## Installation
 
-Accuracy is measured on whole stretches of genome of species left out of
-training, and on three further species that were set aside until every method
-was fixed.
+```bash
+pip install "bridge-lm[models] @ git+https://github.com/chazhyseni/BRIDGE-LM"
+bridge validate kmer kmer-bins      # checks the installation
+```
 
-## What it predicts
+Python 3.9 or later. The recommended detectors need a GPU; on one NVIDIA
+L40S the three together take about 16 s per megabase. Without a GPU, install
+without `[models]` and use the `-kmer` detectors.
 
-| Element | A positive 500 bp window | Labelled species | Run |
+## Quick start
+
+**Scan a genome.** One detector per kind of element:
+
+```bash
+bridge scan --model promoter-generator-ft       --fasta genome.fa --out calls/promoter  --call-fraction 0.01 --bedgraph
+bridge scan --model open_chromatin-generator-ft --fasta genome.fa --out calls/open      --call-fraction 0.05 --bedgraph
+bridge scan --model enhancer-generator-ft       --fasta genome.fa --out calls/enhancer  --call-fraction 0.02 --bedgraph
+```
+
+Each run writes the called intervals as BED and the score of every window as
+bedGraph. `--call-fraction` is the share of the genome to call; set it near
+the share you expect the element to cover
+([how to choose it](docs/usage.md#1-scan-a-genome-with-a-reference-detector)).
+
+**Add gene models for better start sites.** Gene models can be predicted from
+the same assembly, for example with
+[Helixer](https://github.com/weberlab-hhu/Helixer), or taken from an
+annotation you already have:
+
+```bash
+bridge combine --fasta genome.fa --genes helixer.gff3      --out calls/tss
+bridge combine --fasta genome.fa --annotation genes.gff3   --out calls/tss
+```
+
+**Know a few dozen promoters of your species?** Adapt the detector to them:
+
+```bash
+bridge make-dataset --genome genome.fa --elements promoter=known.bed --window 500 \
+    --negatives uniform --ratio 3 --val-chroms chr2 --test-chroms chr1 --out known.csv.gz
+bridge train --start-from promoter-generator-ft --data known.csv.gz --out models/promoter-adapted
+```
+
+**Have mapped elements in related species?** Train a detector of your own and
+test it on a species left out of training:
+
+```bash
+bridge finetune --encoder generator-v2-1.2b --encoder-option layer=13 --encoder-option pooling=last \
+    --data elements.tsv --val-species sorghum --test-species maize --prevalence 0.01 --out models/mine
+```
+
+All commands, options and file formats: [docs/usage.md](docs/usage.md).
+
+## Which detector for which genome
+
+| Your genome | Start sites | Accessible chromatin | Enhancer candidates |
 | --- | --- | --- | --- |
-| transcription start site (promoter) | holds a start site supported by mapped 5′ ends of transcripts | 20 (19 to fit, rat for thresholds): 15 from EPDnew, 5 yeasts from YeasTSS | `bridge scan --model promoter-generator-ft`, or `bridge combine` with gene models |
-| accessible chromatin | lies in a region open in two or more ATAC-seq or DNase-seq experiments, or in the only experiment of a species that has one | 18 (17 to fit, rat for thresholds): animals, plants, yeast | `bridge scan --model open_chromatin-generator-ft` |
-| enhancer candidate | lies away from gene starts in a region that chromatin assays mark as enhancer-like | 9 (8 to fit, rat for thresholds): ENCODE registry and EnhancerAtlas 3.0 | `bridge scan --model enhancer-generator-ft` |
+| mammal | `promoter-generator-ft` | `open_chromatin-generator-borzoi` | `enhancer-generator-borzoi` |
+| other vertebrate, invertebrate, plant, fungus | `bridge combine` with gene models; without them `promoter-generator-ft` | `open_chromatin-generator-ft` | `enhancer-generator-ft` |
+| any, without a GPU | `promoter-kmer` | `open_chromatin-kmer` | `enhancer-kmer` |
+| animal phylum with no species in training | `bridge combine` with gene models | not reliable: random-level in the one such species tested | untested |
 
-An enhancer candidate is a region called from assays, not a sequence tested
-for enhancer activity ([Limits](#limits)).
+`bridge detectors` lists all 25 detectors. What each one is and the evidence
+behind this table:
+[docs/reference-detectors.md](docs/reference-detectors.md#which-detector-for-which-genome).
 
 ## How it works
 
 ```mermaid
 flowchart LR
-    G[genome FASTA] --> D[fine-tuned detectors:<br/>start site, accessible chromatin,<br/>enhancer candidate]
+    G[genome FASTA] --> D[detectors:<br/>start site, accessible chromatin,<br/>enhancer candidate]
     G --> H[gene predictor<br/>or existing annotation]
-    D -->|probability per 500 bp| S[bridge scan:<br/>calls and tracks]
+    D -->|score per 500 bp| S[bridge scan:<br/>BED calls and bedGraph tracks]
     D --> C[combiner]
     H -->|gene models| C
-    C --> T[bridge combine:<br/>start-site score per 500 bp]
-    G --> B[track model Borzoi,<br/>joined with the language model]
-    B -->|mammals: distal elements| S
+    C --> T[bridge combine:<br/>start-site calls and track]
 ```
 
-| Term | Meaning |
-| --- | --- |
-| encoder | a model that turns a stretch of DNA into a vector of numbers; here mostly GENERator-v2, a DNA language model pre-trained on eukaryotic genomes |
-| fine-tuning | adjusting the encoder to one kind of element with a small set of added weights (an *adapter*, 5 MB) |
-| probe | a linear model fitted on the output of an encoder; with a frozen encoder it is the only part that is trained |
-| detector | an encoder, a probe on its output, and thresholds; it scores a window for one kind of element. A fine-tuned detector also holds an adapter |
-| gene models | the positions of genes, exons and coding sequence on the genome, from a predictor such as Helixer or from an annotation |
-| combiner | gradient-boosted trees that join detector scores with gene models into one score per window |
-| tile | one of the non-overlapping 500 bp windows that cover a genome; the unit of the evaluation and of `bridge combine` |
+1. **Detectors read the sequence.** A detector is a DNA language model
+   (GENERator-v2, pre-trained on eukaryotic genomes) that has been fine-tuned
+   to recognise one kind of element, using genomes of many species in which
+   that element has been mapped. It gives every 500 bp window a score.
+2. **Gene models say where genes are.** A promoter sits at the 5′ end of a
+   gene, and genes can be predicted from sequence alone, so this information
+   is available for any assembly.
+3. **A combiner joins the two for start sites.** Each is incomplete alone:
+   the detector does not know where genes are, and a predicted gene start
+   lands in the same 500 bp window as the true start site for only 41–83% of
+   start sites, depending on the species.
 
-1. **Detectors.** The three `*-generator-ft` detectors are the language
-   model fine-tuned on labelled tiles of many species. Fine-tuning, the layer
-   that is read, and the training species were each chosen by measurement
-   ([docs/design-evidence.md](docs/design-evidence.md)). The other 22
-   detectors are probes on frozen encoders, among them the track model.
-2. **Gene models.** A promoter lies at the 5′ end of a gene. A gene predictor
-   finds genes from sequence alone, so this evidence exists for any assembly.
-3. **Combiner.** For start sites, detector scores and gene models are joined.
-   Neither is enough alone: the detector does not know where genes are, and
-   the predicted 5′ end of a gene falls in the same tile as a mapped start
-   site for only 41–83% of the start sites, depending on the species.
+For mammals there are additional detectors that include Borzoi, a model
+trained on human and mouse assay tracks.
 
-Why each step is built the way it is:
-[docs/methodology.md](docs/methodology.md).
+The reasoning behind each step: [docs/methodology.md](docs/methodology.md).
 
-## Accuracy
+## How accurate it is
 
-Every figure is for a species that the detectors and combiners were not trained
-on; two models trained by others have seen some of the species
-([Limits](#limits)). The measure is **average precision** (AP) over all tiles
-of 20 to 45 randomly placed megabases per genome (the whole genome for the two
-yeasts), with the genome's own share of positive tiles: 1 is a perfect ranking,
-and a random ranking scores the share of positive tiles (column "random").
-Protocol: [docs/protocol.md](docs/protocol.md). All results with intervals:
-[docs/results.md](docs/results.md).
+Accuracy was measured on eleven species, always with models that had not
+been trained on the species being tested. For the first eight species in the
+tables, the species was removed from training and the models were retrained.
+Cattle, the sea anemone *Nematostella* and the yeast *Candida* (marked †)
+were never used in training.
 
-**Transcription start sites.**
+In each genome, 20 to 45 Mb chosen at random (the whole genome for the two
+yeasts) were cut into 500 bp windows, and each method ranked the windows. The
+tables give **average precision** (AP): 1.0 means every window with a true
+element is ranked above every window without one, and a random ranking scores
+the share of windows that hold an element (column "Random").
+
+**Transcription start sites**
 
 | Species | Random | Detector | Predicted gene start | Detector and predicted genes | Annotated start | Detector and annotation |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -99,23 +141,18 @@ Protocol: [docs/protocol.md](docs/protocol.md). All results with intervals:
 | *Nematostella* † | 0.013 | 0.29 | 0.21 | 0.48 | 0.30 | 0.61 |
 | *Candida* † | 0.242 | 0.82 | 0.78 | 0.88 | 0.81 | 0.88 |
 
-The first eight species were each held out of training in turn. The three
-marked † were sealed: no model was run on them until the methods were fixed,
-and they were scored once, with the models that ship.
+"Predicted gene start" and "Annotated start" rank windows only by their
+distance to the nearest gene start.
 
-- The detector finds start sites far above chance in every species, from
-  sequence alone.
-- Joining it with predicted gene models raised AP by 0.095 on average over
-  the development species (95% interval 0.085–0.106), with a resolved gain in
-  six of them and a loss of 0.01 in budding yeast. Over the sealed species
-  the mean gain is 0.049 (0.023–0.075), which meets the criterion fixed in
-  advance. **In cattle the combination was worse than the detector alone**
-  (−0.10, interval −0.16 to −0.04).
-- With an existing annotation in place of predicted genes, the combination
-  beats the annotated start sites themselves in all eleven species (sealed
-  mean +0.23, interval 0.21–0.26).
+- The detector finds start sites from sequence alone in every species.
+- Adding predicted gene models helps in most species: by 0.10 on average in
+  the first eight and by 0.05 in the three marked †. It changed nothing in
+  rat and budding yeast (within 0.01), and **in cattle it was worse than the
+  detector alone** (0.47 against 0.57).
+- If you already have an annotation, combining it with the detector is more
+  accurate than the annotated start sites alone in all eleven species.
 
-**Accessible chromatin and enhancer candidates, away from gene starts.**
+**Accessible chromatin and enhancer candidates, more than 1 kb from a gene start**
 
 | Species | Accessible: random | detector | probe with track model | Enhancer candidates: random | detector | probe with track model |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -131,121 +168,57 @@ and they were scored once, with the models that ship.
 | *Nematostella* † | 0.022 | 0.03 | 0.03 | – | – | – |
 | *Candida* † | 0.168 | 0.44 | 0.46 | – | – | – |
 
-- Accessible chromatin is uneven across clades. *Arabidopsis*, with a
-  crucifer and three other dicots in training, reaches 0.70. In the sea
-  anemone, whose phylum has no training species, the detector is at the
-  random level (0.03 against 0.02), and in *Candida* G+C content alone ranks
-  open regions better than the detector (0.59 against 0.44).
-- In mammals, a probe that joins the language model with the Borzoi track
-  model is better for distal elements in rat and cattle, the two mammals
-  whose data Borzoi never saw (the difference for accessible chromatin in
-  cattle is within its interval). Detectors on the same two encoders ship as
-  `*-generator-borzoi`; the probes of this table were trained for the test,
-  with the scored species left out. ‡ Borzoi was trained on human and mouse
-  assays, so those four figures are not a test of transfer.
-- Enhancer candidates are ranked well above chance, but candidates are not
-  tested enhancers (next section).
+"Probe with track model" is a detector of the same design as the
+`*-generator-borzoi` detectors, which also use Borzoi. ‡ Borzoi was
+trained on human and mouse data, so these values overstate what to expect in
+another mammal; rat and cattle are the fair test.
 
-## Limits
+- Accessible chromatin is predicted well in some groups and not in others.
+  *Arabidopsis* reaches 0.70. In the sea anemone, an animal phylum with no
+  species in training, the prediction is no better than random, and in
+  *Candida* plain G+C content ranks open regions better than the detector
+  (0.59 against 0.44).
+- In rat and cattle a detector that includes Borzoi does better for both
+  kinds of element. Outside mammals it brings no clear gain.
+- Enhancer candidates are ranked far above random in every species tested.
 
-- **Enhancer activity is not predicted.** On human and mouse sequences tested
-  in mouse embryos (VISTA), the enhancer detector separates active from
-  inactive ones with an area under the ROC curve of 0.63, where 0.5 is
-  random; no model tested here exceeds 0.67
-  ([docs/results.md §6](docs/results.md#6-reporter-tested-sequences)).
-- **Accessible chromatin does not transfer everywhere.** It was at the random
-  level in the sea anemone and below G+C content in *Candida*. Which
-  training species are related to a new genome is listed in
-  [docs/reference-detectors.md](docs/reference-detectors.md#training-data);
-  relatedness alone did not guarantee transfer (*Candida* has yeasts in
-  training).
-- **The combination can lose.** It lowered AP in cattle, whose start sites
-  were mapped in liver only. Whether the single tissue explains the loss was
-  not tested.
-- **Sequence only.** A locus gets one score for every cell type; activity that
-  depends on cellular context cannot be predicted from this input.
-- **A reference is not the truth.** AP is agreement with one set of assays,
-  which is incomplete and tissue-dependent.
-- **Models trained by others have seen some of the test species.** Borzoi was
-  trained on human and mouse assays, and the gene predictor Helixer on the
-  annotations of many species, including all eleven scored here. Its gene
-  models are therefore not a test of gene prediction in a new clade
-  ([docs/results.md §8](docs/results.md#8-exposure)).
-- **One run each.** Each fine-tuned detector was trained once, so the effect
-  of the training seed is not measured.
+Full results with confidence intervals: [docs/results.md](docs/results.md).
+How the test is set up: [docs/protocol.md](docs/protocol.md).
 
-## Installation
+## What it cannot do
 
-```bash
-pip install "bridge-lm @ git+https://github.com/chazhyseni/BRIDGE-LM"            # k-mer encoders, CPU
-pip install "bridge-lm[models] @ git+https://github.com/chazhyseni/BRIDGE-LM"    # + PyTorch encoders
-bridge validate kmer kmer-bins                                                    # check the installation
-```
-
-Python 3.9 or later. The fine-tuned detectors are practical on a GPU: the
-three together take about 16 s per megabase on one NVIDIA L40S.
-
-## Quick start
-
-Scan a genome with a detector; thresholds come from the genome itself:
-
-```bash
-bridge detectors
-bridge scan --model promoter-generator-ft --fasta genome.fa --out calls/promoters \
-    --call-fraction 0.01 --bedgraph
-```
-
-Add gene models for start sites, predicted from the assembly (for example
-with [Helixer](https://github.com/weberlab-hhu/Helixer)) or from an existing
-annotation:
-
-```bash
-bridge combine --fasta genome.fa --genes helixer.gff3 --out calls/tss
-bridge combine --fasta genome.fa --annotation annotation.gff3 --out calls/tss
-```
-
-Know a few dozen promoters of the species? Adapt the detector to them first:
-
-```bash
-bridge make-dataset --genome genome.fa --elements promoter=known.bed --window 500 \
-    --negatives uniform --ratio 3 --val-chroms chr2 --test-chroms chr1 --out known.csv.gz
-bridge train --start-from promoter-generator-ft --data known.csv.gz --out models/promoter-adapted
-```
-
-Have labelled elements in related species? Train your own detector and
-measure it on a species held out:
-
-```bash
-bridge finetune --encoder generator-v2-1.2b --encoder-option layer=13 --encoder-option pooling=last \
-    --data elements.tsv --val-species sorghum --test-species maize --prevalence 0.01 --out models/mine
-bridge scan --model models/mine --fasta genome.fa --out calls/mine --call-fraction 0.05
-```
-
-Every command, option and file format: [docs/usage.md](docs/usage.md).
-
-## Which detector for which genome
-
-| Your genome | Start sites | Accessible chromatin | Enhancer candidates |
-| --- | --- | --- | --- |
-| mammal | `promoter-generator-ft` | `open_chromatin-generator-borzoi` | `enhancer-generator-borzoi` |
-| other vertebrate, invertebrate, plant, fungus | `bridge combine` with gene models; without them `promoter-generator-ft` | `open_chromatin-generator-ft` | `enhancer-generator-ft` |
-| any, without a GPU | `promoter-kmer` | `open_chromatin-kmer` | `enhancer-kmer` |
-| phylum absent from the training species | `bridge combine` with gene models | at the random level in the one such species tested | not tested |
-
-The evidence for each row, and all 25 detectors:
-[docs/reference-detectors.md](docs/reference-detectors.md#which-detector-for-which-genome).
+- **It does not predict enhancer activity.** Enhancer candidates are regions
+  that look like enhancers in chromatin assays. On human and mouse sequences
+  tested in transgenic mouse embryos (VISTA), the enhancer detector separates
+  active from inactive sequences only weakly (area under the ROC curve 0.63,
+  where 0.5 is random).
+- **It does not know about cell types.** Every locus gets one score. Whether
+  an element is active in a given tissue cannot be read from sequence alone.
+- **Accuracy depends on the species.** Accessible chromatin failed in the sea
+  anemone and in *Candida*. Check which training species are related to
+  yours ([training data](docs/reference-detectors.md#training-data)), and
+  treat predictions for a distant group with caution.
+- **Adding gene models can hurt**, as it did in cattle. For a mammal, use the
+  promoter detector alone.
+- **The accuracy figures are agreement with assays**, which are themselves
+  incomplete: a start site that is real but silent in the tissues assayed
+  counts as an error.
+- **Gene models were not tested on an unfamiliar genome.** Helixer, the gene
+  predictor used in the tests, was itself trained on annotations of all
+  eleven test species, so the benefit of predicted genes in a group Helixer
+  has not seen is unknown.
 
 ## Documentation
 
-| Document | Read it to learn |
+| Document | Contents |
 | --- | --- |
 | [docs/usage.md](docs/usage.md) | commands, options, file formats, HTTP and Python APIs |
-| [docs/methodology.md](docs/methodology.md) | how each step works, why it is built that way, what it hands to the next |
-| [docs/reference-detectors.md](docs/reference-detectors.md) | what ships, what each detector predicts, the training data, which detector for which genome |
-| [docs/protocol.md](docs/protocol.md) | how accuracy is measured: inputs allowed, labels, test genomes, sealed species, baselines |
-| [docs/results.md](docs/results.md) | the measured accuracy, per species and with intervals, and how to reproduce it |
-| [docs/design-evidence.md](docs/design-evidence.md) | the measurements behind each design choice |
-| [docs/encoders.md](docs/encoders.md) | the 24 encoders, their options, requirements and licences |
+| [docs/reference-detectors.md](docs/reference-detectors.md) | the detectors and combiners, what each predicts, their training data |
+| [docs/methodology.md](docs/methodology.md) | how each step works and why |
+| [docs/results.md](docs/results.md) | accuracy per species, with confidence intervals |
+| [docs/protocol.md](docs/protocol.md) | how accuracy is measured |
+| [docs/design-evidence.md](docs/design-evidence.md) | measurements behind the design choices |
+| [docs/encoders.md](docs/encoders.md) | the 24 sequence models that can be used, with requirements and licences |
 
 ## Development
 

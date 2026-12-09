@@ -19,12 +19,12 @@ windows at that same prevalence. Precision measures the fraction of calls that
 match the reference; recall measures the fraction of reference elements found.
 These ranking measures do not describe merged calls or their boundaries.
 
-All benchmark species are development species: the read-out was selected on
-all of them. Fine-tuning settings were selected on mouse, *Arabidopsis* and
+Every species of this benchmark also informed the design: the read-out was
+selected on all of them. Fine-tuning settings were selected on mouse, *Arabidopsis* and
 fly. Leaving a species out of fitting does not make it independent of those
 design choices. The evaluation on whole stretches of genome in
 [protocol.md](protocol.md) and [results.md](results.md) is the basis of accuracy
-claims for the shipped detectors.
+claims for the bundled detectors.
 
 The read-out, track-feature, training-relative and alternative-encoder tests
 use a fixed fitting recipe on precomputed embeddings, the numeric vectors
@@ -160,7 +160,7 @@ read-out changes. Relatives alone performed comparably to the full panel;
 this does not establish an optimal training panel for other clades.
 
 The grass tables are reference data. `open_chromatin-generator-ft` uses them;
-the other shipped open-chromatin detectors retain the eight-species panel.
+the other bundled open-chromatin detectors retain the eight-species panel.
 These measurements support training with labelled relatives when available.
 
 ## 6. A few labels from the target species
@@ -201,13 +201,13 @@ another measure is specified. AP means AP at 1% positives.
 | half the training windows, same detector and metric | promoter 0.38 → 0.36, open chromatin 0.24 → 0.25 | little change; larger training sets were not tested |
 | Borzoi predicted tracks or penultimate layer as features | promoter AP, mean of 15 species: 0.33 vs trunk 0.34; joined with GENERator 0.38 vs 0.40 | no gain over trunk embeddings |
 | convolutional network without pre-training | promoter AP: mouse 0.58, *Arabidopsis* 0.03, fly 0.02 | supports pre-training for transfer in this comparison |
-| GENERator-v2 3B | promoter AP, mean of 15 species: 0.33 vs 1.2B 0.32; plants 0.31 vs 0.24, no gain elsewhere | available encoder; no shipped detector |
+| GENERator-v2 3B | promoter AP, mean of 15 species: 0.33 vs 1.2B 0.32; plants 0.31 vs 0.24, no gain elsewhere | available encoder; no bundled detector |
 | Evo 2 7B | promoter AP 0.25 alone; joining to GENERator-3B changes 0.33 → 0.32 | no gain |
 | AlphaGenome replacing Borzoi | mouse open-chromatin AP 0.79 vs 0.68, each joined with GENERator; weak outside amniotes | available encoder; non-commercial weights |
 | other Nucleotide Transformer layers | promoter AP changes within 0.02 | no gain |
-| Omni-DNA 1B (causal, multi-species), GENA-LM large T2T (bidirectional, human) | promoter / open-chromatin / enhancer AP: 0.27 / 0.12 / 0.07 and 0.24 / 0.09 / 0.06, vs final-layer GENERator 0.32 / 0.12 / 0.08; Omni-DNA joined to layer-13 GENERator 0.41 vs 0.46 alone | available encoders; no shipped detectors |
+| Omni-DNA 1B (causal, multi-species), GENA-LM large T2T (bidirectional, human) | promoter / open-chromatin / enhancer AP: 0.27 / 0.12 / 0.07 and 0.24 / 0.09 / 0.06, vs final-layer GENERator 0.32 / 0.12 / 0.08; Omni-DNA joined to layer-13 GENERator 0.41 vs 0.46 alone | available encoders; no bundled detectors |
 | LucaOne (nucleic acids and proteins, 1.8B) | 4.5 windows per second on an A10G; estimated six hours to embed benchmark | validated encoder, not benchmarked |
-| PlantCaduceus, plant-only pre-training | frozen probe matches fine-tuned GENERator on grasses; requires CUDA-only package, scans at a third of the speed | available encoder; no shipped detector |
+| PlantCaduceus, plant-only pre-training | frozen probe matches fine-tuned GENERator on grasses; requires CUDA-only package, scans at a third of the speed | available encoder; no bundled detector |
 
 The [encoder guide](encoders.md#taxon-matched-pre-training) describes the plant
 comparison. Larger models and non-linear probes did not provide a general gain

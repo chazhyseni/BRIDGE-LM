@@ -1,6 +1,6 @@
 # Reference detectors and combiners
 
-What ships with the package, which of it to use for which genome, what
+What is bundled with the package, which of it to use for which genome, what
 exactly each detector predicts, and what it was trained on. Accuracy on
 species left out of training is in [results.md](results.md).
 
@@ -8,7 +8,7 @@ species left out of training is in [results.md](results.md).
 combiners. A bundled detector or combiner is used by name wherever a
 directory is accepted.
 
-## What ships
+## What is bundled
 
 | Name | What it is | Needs |
 | --- | --- | --- |
@@ -61,10 +61,10 @@ every gene start. The evidence for each row:
   chromatin is not (0.03, random 0.02). Enhancer candidates could not be
   tested there.
 
-The probes with the track model in these comparisons are not the shipped
+The probes with the track model in these comparisons are not the bundled
 files. They join the same two encoders, read GENERator at layer 13 where the
-shipped `*-generator-borzoi` read its final layer, and were trained on the
-reference tables with the scored species left out. The shipped files were
+bundled `*-generator-borzoi` read its final layer, and were trained on the
+reference tables with the scored species left out. The bundled files were
 measured in ranking tests and chromosome scans
 ([below](#accuracy-on-held-out-species)), not on the lattices.
 
@@ -120,10 +120,10 @@ chromosomes. Three points follow from them:
 ## Training data
 
 Up to 3,000 positive tiles per species and three negative tiles for each,
-drawn uniformly from the tiles the rules allow. A development species is
-absent from the training of any detector scored on it. The megabases on
-which a development species is tested, with a margin, are never training
-tiles; budding yeast is tested whole and has no such exclusion.
+drawn uniformly from the tiles the rules allow. The megabases on which a
+species is tested ([protocol.md §3](protocol.md#3-unit-tiles-on-a-test-lattice)),
+with a margin, are never training tiles; budding yeast is tested whole and
+has no such exclusion.
 
 | Detector | Species (assembly) | Source |
 | --- | --- | --- |
@@ -140,8 +140,9 @@ tiles; budding yeast is tested whole and has no such exclusion.
 
 Twenty species for start sites, eighteen for accessible chromatin, nine for
 enhancer candidates; in each table rat only sets thresholds. Pig is a
-relative of cattle. Cattle, *Nematostella* and *Candida*, the sealed test
-species, contribute no training data.
+relative of cattle. Cattle, *Nematostella* and *Candida* contribute no
+training data; they are the independent test species of
+[results.md §7](results.md#7-independent-test-species).
 
 **Why relatives matter.** Without a grass in training, open chromatin of a
 held-out grass was found with an average precision of 0.03–0.08 in a ranking
@@ -164,14 +165,15 @@ sets the thresholds and is not trained on. Call thresholds are set for
 sequence in which 1% of windows carry the feature; in a new genome take them
 from the genome itself (`--call-fraction`).
 
-The shipped files were trained on all other species of their table. Their
+The bundled files were trained on all other species of their table. Their
 accuracy is estimated in two ways ([results.md](results.md)): by detectors
-trained the same way with one or two development species left out, scored on
-those species; and by the shipped files themselves on three species whose
-data were not read until every method was fixed. Each detector was trained
-once, so the effect of the training seed is not measured.
+trained the same way with one or two species removed, tested on those
+species; and by the bundled files themselves on three species absent from
+all training. Each detector was trained once, so the effect of the training
+seed is not measured.
 
-**The combiners** were trained on the tiles of the eight development species
+**The combiners** were trained on the tiles of the eight leave-one-out
+species
 ([`scripts/lattice/export_combiners.py`](../scripts/lattice/export_combiners.py)).
 Each training tile carries detector scores from detectors that had not seen
 the tile's species.
@@ -217,7 +219,7 @@ reporter-tested elements; probes cannot distinguish them from other open chromat
 Both backgrounds use the same genome. **Genomic background** excludes windows
 within 500 bp of EPDnew starts for promoters, within 100 bp of accessibility or
 H3K27ac peaks for open chromatin, or within 100 bp of H3K27ac marks for enhancers.
-Shipped probes use this uniformly sampled background. **G+C-matched background**
+Bundled probes use this uniformly sampled background. **G+C-matched background**
 pairs each positive with an unmarked window of matching guanine and cytosine
 (G+C) content in 5%-wide bins ([encoder comparison](encoders.md#measured-comparison)).
 
@@ -238,8 +240,8 @@ through cell-type classes to avoid tissue dominance ([rules](../scripts/referenc
 
 | Tables | Hold, per species and feature | Used for |
 | --- | --- | --- |
-| reference tables (`build.py`) | up to 2,000 positive windows, as many G+C-matched and three times as many genomic background windows | training shipped `-kmer` and `-dnabert2` probes; the [composition comparison](#how-much-is-base-composition) |
-| region benchmark (`regions.py`) | random 114,688 bp regions with up to 500 positive and 1,500 genomic background windows | training shipped `-generator`, `-borzoi` and `-generator-borzoi` probes; test set of the [held-out-species tables](#accuracy-on-held-out-species), except grass rows |
+| reference tables (`build.py`) | up to 2,000 positive windows, as many G+C-matched and three times as many genomic background windows | training bundled `-kmer` and `-dnabert2` probes; the [composition comparison](#how-much-is-base-composition) |
+| region benchmark (`regions.py`) | random 114,688 bp regions with up to 500 positive and 1,500 genomic background windows | training bundled `-generator`, `-borzoi` and `-generator-borzoi` probes; test set of the [held-out-species tables](#accuracy-on-held-out-species), except grass rows |
 
 ```bash
 python scripts/reference/build.py   --cache CACHE --out TABLES     # reference tables (downloads 22 GB of genomes)
@@ -371,7 +373,7 @@ precision. Cells report calls / precision / recall, counted in elements.
 At call fraction 0.05, *Arabidopsis* 6-mer promoter precision / recall is
 0.23 / 0.11; chromatin is 0.37 / 0.08. Base-pair precision is 1.8 and 1.5 times base rate.
 
-**Mouse, shipped probes.** Chromosome 19's quarter (17.6–32.2 Mb) contains
+**Mouse, bundled probes.** Chromosome 19's quarter (17.6–32.2 Mb) contains
 100 promoters covering 0.33%, 668 open regions covering 1.5%, and 179 enhancer
 windows covering 0.6%. Mouse is excluded from probe training, not Borzoi's trunk.
 

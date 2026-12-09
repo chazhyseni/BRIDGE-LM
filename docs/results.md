@@ -10,13 +10,16 @@ throughout:
   of positives among the tiles scored at least as high. A random score has an
   AP equal to the share of positive tiles, shown beside each result;
 - **interval**: 95% percentile interval from 1,000 resamples of the blocks;
-- **detector**: one of the three fine-tuned detectors that ship
+- **detector**: one of the three fine-tuned detectors
   ([reference-detectors.md](reference-detectors.md));
 - **held out**: the scored model was trained without any label of the species.
 
-§3 to §6 are for the eight development species, on which every choice was
-made. §7 is for the three sealed species, scored once after the methods were
-fixed.
+Eleven species are tested, in two groups ([protocol.md §5](protocol.md#5-species)).
+§3 to §6 cover the eight **leave-one-out species**: to test one, it is removed
+from training and the models are retrained. The design of the tool was chosen
+from these results, so they can be optimistic. §7 covers the three
+**independent test species**, which took no part in the design or in any
+training and are tested with the bundled models.
 
 ## 1. The lattices
 
@@ -30,9 +33,9 @@ fixed.
 | worm | ce11 | 20 | 40,000 | 1,402 (3.6%) | 1,428 (4.4%) | 312 (2.3%) | 2,522 (22.0%) |
 | *Arabidopsis* | TAIR10 | 20 | 39,996 | 4,110 (11.4%) | 6,336 (20.9%) | 1,326 (11.0%) | 276 (3.0%) |
 | budding yeast | sacCer3 | 16 | 24,134 | 4,698 (23.3%) | 1,938 (9.5%) | 57 (1.2%) | 328 (7.3%) |
-| cattle (sealed) | ARS-UCD1.2 | 45 | 89,996 | 166 (0.2%) | 814 (1.0%) | 439 (0.5%) | 467 (0.6%) |
-| *Nematostella* (sealed) | jaNemVect1.1 | 20 | 39,977 | 512 (1.3%) | 2,332 (6.3%) | 667 (2.2%) | none |
-| *Candida* (sealed) | ASM18296v3 | 8 | 28,524 | 4,848 (24.2%) | 3,074 (24.3%) | 587 (16.8%) | none |
+| cattle † | ARS-UCD1.2 | 45 | 89,996 | 166 (0.2%) | 814 (1.0%) | 439 (0.5%) | 467 (0.6%) |
+| *Nematostella* † | jaNemVect1.1 | 20 | 39,977 | 512 (1.3%) | 2,332 (6.3%) | 667 (2.2%) | none |
+| *Candida* † | ASM18296v3 | 8 | 28,524 | 4,848 (24.2%) | 3,074 (24.3%) | 587 (16.8%) | none |
 
 Tiles are those with at most 10% N. Each count is of positive tiles, and the
 percentage is their share of the tiles scored for that target, which leaves
@@ -101,13 +104,12 @@ None of these labels is a tested enhancer. The atlas and the registry call
 intervals from chromatin and transcription assays. Tested activity enters
 through the two reporter sets of [protocol.md §4](protocol.md#4-targets-and-labels).
 
-**Sealed species.** Their labels were built from the label files alone,
-before any model was run on them. The reference-start rule
+**Independent test species.** The reference-start rule
 ([protocol.md §4](protocol.md#4-targets-and-labels)) gives 10,910 reference
 starts in cattle, 8,127 in *Nematostella* and 5,176 in *Candida*. The cattle
 starts come from liver only. Of the lattice tiles that hold an annotated
 transcript start, 26% have a reference start within 250 bp in cattle and 33%
-in *Nematostella*, against 54–83% in seven of the development species (19%
+in *Nematostella*, against 54–83% in seven of the leave-one-out species (19%
 in worm, §3). For cattle, seven of the eight atlas contexts passed the check
 for enhancer candidates.
 
@@ -254,8 +256,8 @@ predicted genes** is the combiner `tss-genes`, and **detectors and
 annotation** the combiner `tss-annotation`; each was trained on the tiles of
 the other seven species. The detector scores of those training tiles come
 from detectors that were trained without the tile's own species but, for
-most, with the scored species. The sealed species (§7) are free of this
-path.
+most, with the scored species. The independent test species (§7) are free of
+this path.
 
 | Species | Random | Detector | Predicted gene start | Detectors and predicted genes | Annotated start | Detectors and annotation |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -288,14 +290,14 @@ path.
 - **With an annotation the combination improves on the annotation itself**,
   by +0.144 over the annotated start in the mean, in all eight species.
 - **Frozen probes and the track model add little to it.** Trees that also
-  see the two probes of §4 gain 0.008 (0.003–0.013), so the shipped combiners
+  see the two probes of §4 gain 0.008 (0.003–0.013), so the bundled combiners
   leave them out.
 - **Seeds.** Across five training seeds of the combiner, AP in one species
   varies by at most 0.04 (rat, 0.56–0.60).
 - **Other targets.** Gene models lower AP for distal accessible chromatin
   (−0.063 against the detector). For enhancer candidates they add +0.045
-  (+0.030 to +0.062), in five species of seven. Neither combination ships;
-  §7 shows why for enhancers.
+  (+0.030 to +0.062), in five species of seven. Neither combination is
+  bundled; §7 shows why for enhancers.
 
 ## 6. Reporter-tested sequences
 
@@ -330,13 +332,12 @@ cells (0 is random):
 - By the rule of the protocol, what the enhancer detector has learned is the
   assay consensus. It is not shown to predict enhancer activity.
 
-## 7. Sealed species
+## 7. Independent test species
 
 Cattle, the sea anemone *Nematostella vectensis* and the yeast *Candida
-albicans* took no part in any choice. Before they were scored, the detectors,
-the two combiners and the list of comparisons below were fixed and
-committed. Each was then scored once. No sealed species is among the
-training species of the detectors or of the combiners.
+albicans* took no part in the design of the tool and are absent from the
+training of every detector and combiner. The models tested here are the
+bundled ones.
 
 Transcription starts:
 
@@ -370,10 +371,9 @@ Differences for transcription starts:
 | detectors and annotation, minus annotation alone | +0.133 (+0.111 to +0.155) | 3 of 3 | 0 of 3 | cattle +0.09, *Nematostella* +0.25, *Candida* +0.05 |
 | adding frozen probes and the track model to detectors and predicted genes | +0.035 (+0.026 to +0.043) | 3 of 3 | 0 of 3 | cattle +0.07, *Nematostella* +0.03, *Candida* +0.00 |
 
-**The test of [protocol.md §9](protocol.md#9-when-a-combination-counts).**
-The best single input chosen on the development species is the promoter
-detector. Detectors with predicted genes exceed it by +0.049 (+0.023 to
-+0.075) in the mean, so the combination is accepted. Counting every measured
+**Does combining help?** ([protocol.md §9](protocol.md#9-when-a-combination-counts))
+The best single input on the leave-one-out species is the promoter detector. Detectors with predicted genes exceed it by +0.049 (+0.023 to
++0.075) in the mean, so the answer is yes on average. Counting every measured
 start, including those short of the reference rule, the difference is +0.049
 (+0.029 to +0.069). With an annotation the best single input is the annotated
 start, which the combination exceeds by +0.226 (+0.205 to +0.257); over the
@@ -393,9 +393,9 @@ penalises evidence from gene models. This is a hypothesis and was not
 tested; *Nematostella* has a share of 33% and gained.
 
 **Inputs left out.** Adding the frozen probes and the track model to the
-combiner would have gained +0.035 (+0.026 to +0.043) on the sealed species,
-most of it in cattle (+0.07), against +0.008 on the development species. The
-shipped combiners were fixed before this was known and were not changed.
+combiner gains +0.035 (+0.026 to +0.043) on these three species, most of it
+in cattle (+0.07), against +0.008 on the leave-one-out species. The bundled
+combiners do not use them.
 
 **Accessible chromatin failed in two of three species.**
 
@@ -411,7 +411,7 @@ Over the three species the detector is 0.026 below the probe with the track
 model (−0.051 to −0.000) and not resolved from G+C content (+0.013, −0.024
 to +0.046).
 
-**Enhancer candidates.** Only cattle has candidate labels among the sealed
+**Enhancer candidates.** Only cattle has candidate labels among these
 species. The detector reaches 0.16 (0.11–0.21) against a random 0.006, and
 the probe on reference tables with the track model 0.32 (difference +0.161,
 +0.089 to +0.220). The probe on candidates with the track model reaches
@@ -425,13 +425,13 @@ What each model saw of the species it is scored on.
 | Model | Labels or annotations it was trained on | Species for which its result is transfer |
 | --- | --- | --- |
 | GENERator-v2, pre-trained | none; eukaryotic genomes, and which of the eleven they include was not checked | all eleven |
-| detectors, scored on a development species | tile tables of the other species | all eight |
-| detectors as shipped | tile tables of all training species, none of them sealed | the three sealed |
+| detectors, tested on a leave-one-out species | tile tables of the other species | all eight |
+| bundled detectors | tile tables of all training species | the three independent test species |
 | Borzoi, frozen | human and mouse assay tracks | all but human and mouse |
 | probes on frozen models | reference tables or lattice tiles of the other species | as the model under them |
-| Helixer | gene annotations of all eight development and all three sealed species | none |
-| combiners, scored on a development species | lattice tiles of the other seven | as their inputs |
-| combiners as shipped | lattice tiles of the eight development species | as their inputs |
+| Helixer | gene annotations of all eleven test species | none |
+| combiners, tested on a leave-one-out species | lattice tiles of the other seven | as their inputs |
+| bundled combiners | lattice tiles of the eight leave-one-out species | as their inputs |
 
 Two consequences. Predicted genes are not a test of Helixer on an unseen
 genome in any of the eleven species. And the training species of the
@@ -442,18 +442,18 @@ detectors include relatives of scored species: pig for cattle, *Eutrema* for
 
 ## 9. What is established and what is not
 
-Established, on the development species and again on the sealed ones:
+Established in both groups of species:
 
 1. The promoter detector locates transcription starts in species it was not
-   trained on: AP 0.18–0.85 on the development species and 0.29–0.82 on the
-   sealed ones, against random levels of 0.002–0.24.
+   trained on: AP 0.18–0.85 on the leave-one-out species and 0.29–0.82 on the
+   independent ones, against random levels of 0.002–0.24.
 2. Detectors with gene models locate starts better than the distance to a
    predicted or annotated gene start, in all eleven species. Against trees
    on the gene models alone the gain is resolved in ten; in *Candida* it is
    not (+0.00).
 3. Detectors with predicted genes beat the detector alone in the mean over
-   species, by +0.095 on the development species and +0.049 on the sealed
-   ones.
+   species, by +0.095 on the leave-one-out species and +0.049 on the
+   independent ones.
 
 Not established:
 
@@ -464,7 +464,7 @@ Not established:
 3. Enhancer activity. The enhancer detector ranks assay-derived candidates
    above random and predicts reporter activity weakly (§6).
 4. What predicted genes contribute in a genome Helixer has not seen (§8).
-5. The effect of the training seed on the detectors. Each shipped detector
+5. The effect of the training seed on the detectors. Each bundled detector
    is one run.
 
 ## 10. How the numbers were produced
@@ -482,9 +482,9 @@ a GPU were run as jobs; everything after them runs on a CPU.
 | frozen models | `lattice_job.py`, `kmer_embed.py` | representations per tile |
 | gene models | `genegeo.py` | gene columns per tile, through `bridge.genes` |
 | probes | `lprobe.py`, `ltrain.py` | probes on the reference tables and on lattice tiles of the other species |
-| combiners | `lstack.py`, `export_combiners.py` | gradient-boosted trees with one species left out; the shipped combiners |
+| combiners | `lstack.py`, `export_combiners.py` | gradient-boosted trees with one species left out; the bundled combiners |
 | scoring | `leval.py`, `base0.py`, `lres.py`, `lcompare.py`, `lpairs.py`, `lseeds.py`, `lreport.py` | AP, block resampling, paired differences, seed spread, the tables of this page |
-| sealed species | `lsealed.py` | the fixed list of methods and comparisons, scored once |
+| independent test species | `lsealed.py` | the methods and comparisons of §7 |
 | reporter sets | `func_windows.py`, `func_job.py`, `func2_job.py`, `lfunc.py`, `lvista.py` | windows, model runs and scores for VISTA and DeepSTARR |
 
 Gene prediction used Helixer 0.3.8 with HelixerPost 0.4.0 and the released

@@ -1,10 +1,8 @@
 # Evaluation protocol
 
-How the accuracy of BRIDGE-LM is measured. The results are in
-[results.md](results.md). Every rule below was fixed before the models it
-governs were scored: the label rules for a species before any model was run
-on that species, and the comparison to be made on the sealed species before
-their first score. The dated record is the history of this file.
+How the accuracy of BRIDGE-LM is measured: which inputs a method may use,
+what counts as a true element, which genomes are tested, and how methods are
+compared. The results are in [results.md](results.md).
 
 ## 1. The question
 
@@ -52,18 +50,18 @@ transcript start. Accessible chromatin is also scored on all tiles. For
 zebrafish one experiment suffices for a positive tile, because its reference
 is a developmental series with one experiment per stage.
 
-**Reference start sites.** For the development species (§5) they are the
+**Reference start sites.** For the leave-one-out species (§5) they are the
 [EPDnew](https://epd.expasy.org/epd/) promoters: one start per gene promoter,
-chosen from mapped 5′ ends of transcripts. For the sealed species the same
-kind of label is built from measured start clusters and the annotation. For
-every annotated transcript start, the cluster of highest expression on the
-same strand that lies from 1,000 bp upstream to 100 bp downstream is the
-reference start, if its expression is at least 1 tag per million and, where
-the source lists samples, at least two samples show it. A tile that holds a
-measured cluster which is not a reference start is left out. Because this
-label leans on the annotation, a second one is reported beside it for the
-sealed species: a tile is positive if it holds any measured start that passes
-the expression and sample rule.
+chosen from mapped 5′ ends of transcripts. For the independent test species
+the same kind of label is built from measured start clusters and the
+annotation. For every annotated transcript start, the cluster of highest
+expression on the same strand that lies from 1,000 bp upstream to 100 bp
+downstream is the reference start, if its expression is at least 1 tag per
+million and, where the source lists samples, at least two samples show it. A
+tile that holds a measured cluster which is not a reference start is left out.
+Because this label leans on the annotation, a second one is reported beside it
+for the independent test species: a tile is positive if it holds any measured
+start that passes the expression and sample rule.
 
 **Enhancer candidates.** An enhancer is a sequence that raises transcription
 from a promoter at a distance. Only a reporter assay tests that directly, and
@@ -111,43 +109,47 @@ assay consensus was learned, not enhancer activity, and is reported so.
 
 ## 5. Species
 
-**Development species** are the eight with reference start sites and
+Eleven species are tested, in two groups.
+
+**Leave-one-out species** are the eight with reference start sites and
 accessible chromatin on one assembly: human, mouse, rat, zebrafish, fly, the
-nematode *C. elegans*, *Arabidopsis* and budding yeast. Every choice of
-method was made on them, so results on them are development results.
+nematode *C. elegans*, *Arabidopsis* and budding yeast. To test one of them,
+it is removed from training and the models are retrained. The design of the
+tool (which models, which settings, which combination) was chosen from
+results on these eight, so those results can be optimistic.
 
-**Sealed species** are species whose functional data were not read until the
-methods were fixed. Their labels were built under §4 from the label files
-alone, and each was scored once.
+**Independent test species** took no part in the design and are absent from
+all training. They are tested with the bundled models, and show what to
+expect on a new genome.
 
-| Sealed species | Start sites | Accessible chromatin | Enhancer candidates |
+| Independent test species | Start sites | Accessible chromatin | Enhancer candidates |
 | --- | --- | --- | --- |
 | cattle | RAMPAGE of four livers ([Goszczynski et al. 2021](https://doi.org/10.1101/gr.267336.120)) | two livers, GEO series GSE158414 | EnhancerAtlas 3.0, eight contexts |
 | the sea anemone *Nematostella vectensis* | two replicates, GEO series GSE307384 | two replicates, same series | none |
 | the yeast *Candida albicans* | [YeasTSS](http://www.yeastss.org/) clusters | three parental controls of GEO series GSE284528 | none |
 
-No plant is sealed: for barley and rice the start sites and the accessible
-regions are on different assemblies. Chicken and pig are not eligible,
-because their data are in training.
+No plant is among them: for barley and rice the start sites and the
+accessible regions are on different assemblies. Chicken and pig are in
+training and so cannot serve.
 
 ## 6. Splits
 
-A detector or combiner scored on a development species was not trained on
-labels of that species. Detectors are trained with the species held out.
-Combiners are trained on the tiles of the other development species, and
-every input score of a tile comes from a model that did not see the tile's
-species.
+A detector or combiner tested on a leave-one-out species was trained without
+any label of that species. Detectors are retrained with the species removed.
+Combiners are trained on the tiles of the other seven species, and every
+detector score on a training tile comes from a detector trained without that
+tile's species.
 
-On the sealed species the shipped models are scored: detectors trained on all
-development species, and combiners trained on the lattice tiles of all eight.
-No label of a sealed species entered training. Pig was added to training as a
-relative of cattle.
+The independent test species are scored with the bundled models: detectors
+trained on all training species, and combiners trained on the tiles of the
+eight leave-one-out species. Pig, a relative of cattle, is among the
+training species.
 
 Where a model was trained by others on data of a scored species, the result
 is marked as **exposed** and kept out of statements about transfer. That
 concerns Borzoi, trained on human and mouse tracks, and the gene predictor
-Helixer, trained or validated on the annotation of every development and
-sealed species ([results.md §8](results.md#8-exposure)).
+Helixer, trained or validated on the annotation of all eleven test
+species ([results.md §8](results.md#8-exposure)).
 
 ## 7. Measures and uncertainty
 
@@ -181,8 +183,8 @@ fine-tuned detector exists as one run.
 
 ## 9. When a combination counts
 
-A combination is accepted for a target when, on the sealed species, the
-interval of its difference from the best single input of the same tier lies
-above zero for the mean over species. Which single input is best, and which
-combination is tested, are chosen on the development species only. On the
-development species the same comparison is reported as a development result.
+A combination of evidence is said to work for a target when it beats the
+best single input of the same tier on the independent test species: the 95%
+interval of the difference, averaged over those species, must lie above zero.
+The best single input and the combination to be tested are the ones that did
+best on the leave-one-out species.

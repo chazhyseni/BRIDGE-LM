@@ -58,7 +58,7 @@ bridge validate generator-v2-1.2b --device cuda      # an encoder you intend to 
 ## 1. Scan a genome with a reference detector
 
 ```bash
-bridge detectors                                     # what ships, and what each is for
+bridge detectors                                     # the bundled detectors, and what each is for
 bridge info --model promoter-generator-ft            # thresholds, training species, held-out metrics
 
 bridge scan --model promoter-generator-ft --fasta genome.fa --out calls/promoters \
@@ -101,7 +101,7 @@ models, and gives every tile one score
 ([methodology.md §7](methodology.md#7-gene-models-and-the-combiner-bridge-combine)).
 
 ```bash
-bridge combiners                                     # what ships, and what each needs
+bridge combiners                                     # the bundled combiners, and what each needs
 
 # gene models predicted from the assembly itself, for example by Helixer
 bridge combine --fasta genome.fa --genes helixer.gff3 --out calls/tss
@@ -133,10 +133,10 @@ Three things to know:
   the genome, so a single chromosome or a region is scored differently.
 - **Sequence names must match** between the FASTA file and the gene models.
 - **Measured gain, and where it failed.** With predicted gene models, average
-  precision rose in seven of eight development species (resolved in six) and
-  fell by 0.01 in budding yeast. Of the three sealed species it rose in two
-  and fell by 0.10 in cattle
-  ([results.md §7](results.md#7-sealed-species)). In a mammal, compare with
+  precision rose in seven of the eight species tested by leaving each out of
+  training, and fell by 0.01 in budding yeast. Of three further species
+  absent from all training it rose in two and fell by 0.10 in cattle
+  ([results.md §7](results.md#7-independent-test-species)). In a mammal, compare with
   `promoter-generator-ft` alone.
 
 The three detectors need a GPU. An L40S scored 370 tiles per second and
@@ -165,9 +165,9 @@ active from inactive ones weakly
 a probe on the language model joined with the Borzoi track model ranked
 candidates better (0.41 against 0.21, and 0.32 against 0.16 in average
 precision; [results.md §4](results.md#4-detectors-on-held-out-species) and
-[§7](results.md#7-sealed-species)). `enhancer-generator-borzoi` is the
-shipped detector on those two encoders; it was not itself scored in that
-test.
+[§7](results.md#7-independent-test-species)). `enhancer-generator-borzoi` is the
+bundled detector on those two encoders; the probe of that test was trained
+the same way with the tested species left out.
 
 ## 2. Adapt a detector to a few known elements
 
@@ -273,7 +273,7 @@ kind of detector, with one more file (`adapter.npz`, the trained weight
 updates). Works with `generator-v2-*` (what every result here used), `nt-v2-*`
 and `gena-lm-large-t2t`; other encoders are refused. One positive class, or
 `--multilabel`. Defaults: `--epochs` 3, `--batch-size` 32, `--rank` 16,
-`--learning-rate` 2e-4. The three shipped `*-generator-ft` detectors used
+`--learning-rate` 2e-4. The three bundled `*-generator-ft` detectors used
 these with `--epochs 2`. It needs a GPU that holds the model: 11 minutes on an A10G for 25,000
 windows with the options above. What it does and what it gained: [methodology.md
 §3.2](methodology.md#32-fine-tuning-the-encoder-bridge-finetune).

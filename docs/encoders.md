@@ -285,7 +285,7 @@ Reading the tables:
   training raised the AUROC for open chromatin and enhancers in mammals by
   0.06–0.10. With `dnabert2`, `generator-v2-1.2b` and `borzoi` the mean change
   was between −0.02 and +0.04: leaving distant species out gave no consistent
-  gain, so each shipped detector is trained on every species of its feature.
+  gain, so each bundled detector is trained on every species of its feature.
   What matters is whether the panel holds a relative of the target at all:
   adding three grasses raised a held-out grass four- to eight-fold ([design-evidence.md
   §5](design-evidence.md#5-training-species-related-to-the-target)).
@@ -295,7 +295,7 @@ Reading the tables:
   Caduceus and MutBERT on human genomes only).
 - The windows are fewer than in the reference tables (about 500 positives per
   species instead of 2,000). On the same mouse windows a `dnabert2` probe
-  trained on the benchmark was within 0.007 AUROC of the shipped one trained on
+  trained on the benchmark was within 0.007 AUROC of the bundled one trained on
   the full tables; the `kmer` probe lost 0.03–0.07.
 
 ### Per held-out species

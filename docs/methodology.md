@@ -3,7 +3,7 @@
 This document follows a genome through the pipeline. For every step it says what
 is computed, why it is done that way, what was measured to justify it, and what
 the step hands to the next one. The measurements behind the design choices are
-in [design-evidence.md](design-evidence.md); the accuracy of what ships is in
+in [design-evidence.md](design-evidence.md); the accuracy of the bundled detectors is in
 [results.md](results.md).
 
 ## 1. The problem and the plan
@@ -210,7 +210,7 @@ combined encoders take a probe.
 ### 3.3 Adapting a detector to your species (`bridge train --start-from`)
 
 **What.** If a few elements of the feature *are* known in the species to be
-scanned (a handful of validated promoters, a small ATAC experiment), a shipped
+scanned (a handful of validated promoters, a small ATAC experiment), a bundled
 or trained detector can be adjusted to them instead of being used unchanged or
 discarded.
 
@@ -376,9 +376,9 @@ predictor places a transcript's 5′ end without having learned what a promoter
 looks like. Measured on eight species held out in turn, joining them raised
 average precision for start sites by 0.10 over the detector and by 0.17 over
 the predicted gene starts ([results.md §5](results.md#5-combining-evidence)).
-On three species scored once after the method was fixed, the mean gain over
+On three further species absent from all training, the mean gain over
 the detector was 0.05, and in cattle the combination was 0.10 below it
-([results.md §7](results.md#7-sealed-species)). Joining the three detectors
+([results.md §7](results.md#7-independent-test-species)). Joining the three detectors
 without gene models did not help, so there is no combiner for sequence alone.
 
 **The columns.** For predicted gene models, nine per tile: the distance to the
@@ -393,7 +393,7 @@ composition and gene density comparable.
 
 **The combiner** is an ensemble of gradient-boosted trees (200 trees of at most
 15 leaves, three seeds averaged), trained on the tiles of the eight
-development species. Each training tile carries detector scores from a
+leave-one-out species of [protocol.md §5](protocol.md#5-species). Each training tile carries detector scores from a
 detector that did not see the tile's species, so the combiner learns how much
 to trust a detector on a genome it was not trained on. The trees are stored as
 arrays and evaluated with NumPy.
@@ -459,7 +459,7 @@ software works, not that it is accurate.
 
 ## 12. Limitations
 
-1. **Measured accuracy covers what ships**, on the species and labels of
+1. **Measured accuracy covers the bundled detectors and combiners**, on the species and labels of
    [results.md](results.md). Any other detector is as good as its held-out
    metrics on the user's data.
 2. **Labels define the task.** Element catalogues are assay-, threshold- and
@@ -482,7 +482,7 @@ software works, not that it is accurate.
    families; exact duplicates are removed, near-duplicates are not. Related
    species share orthologous elements, which is the transfer being measured.
 8. **Fine-tuning settings were fixed, not searched**, and they and the read-out
-   were chosen on development species
+   were chosen on the species they are tested on by leave-one-out
    ([design-evidence.md §1](design-evidence.md#1-how-these-numbers-were-measured)).
 9. **Licences.** Several checkpoints are non-commercial
    ([encoders.md](encoders.md)); detectors built on them inherit that.
