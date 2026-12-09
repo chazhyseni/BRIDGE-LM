@@ -207,13 +207,13 @@ counts the species whose own interval lies above zero:
 - **For starts, fine-tuning did not beat a probe on the frozen model** at the
   genome's own share of positives (probe +0.019). For accessible chromatin
   it did (probe −0.036). The ranking test of
-  [findings.md](findings.md) had put the fine-tuned model ahead for both.
+  [design-evidence.md](design-evidence.md) had put the fine-tuned model ahead for both.
 - **Combining sequence models gains little or nothing.** For starts the mean
   gain over the best single input is +0.022, with three species up and two
   down; without the track model there is none (−0.010). For distal
   accessible chromatin there is no gain. This agrees with what score
   averaging showed before
-  ([findings.md §8](findings.md#8-what-was-tried-and-did-not-help)).
+  ([design-evidence.md §7](design-evidence.md#7-options-measured-and-not-adopted)).
 - **Distal accessible chromatin in mammals needs the track model**: 0.58 and
   0.61 in human and mouse, whose tracks it was trained on, and 0.38 in rat,
   which it never saw, against 0.10–0.18 for the language model.
@@ -421,7 +421,7 @@ Gene prediction used Helixer 0.3.8 with HelixerPost 0.4.0 and the released
 models `vertebrate_v0.3_m_0080`, `invertebrate_v0.3_m_0100`,
 `land_plant_v0.3_a_0080` and `fungi_v0.3_a_0100`, on each block with 200 kb
 of flanking sequence. The fine-tuned detectors are the leave-one-species-out
-folds of [findings.md](findings.md). Atlas files were taken from
+folds of [design-evidence.md](design-evidence.md). Atlas files were taken from
 `http://singlecelldb.com/EnhancerAtlas3/DataProcess/download/enhancer/` and
 registry files from `https://downloads.wenglab.org/Registry-V4/` on
 2026-12-08.

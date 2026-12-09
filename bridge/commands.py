@@ -341,6 +341,34 @@ def cmd_scan(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_combine(args: argparse.Namespace) -> int:
+    from . import combine
+
+    if not args.combiner and bool(args.genes) == bool(args.annotation):
+        raise SystemExit("error: give --genes (predicted gene models) or --annotation (an existing annotation)")
+    kind = "genes" if args.genes else "annotation"
+    chosen = args.combiner or [f"{target}-{kind}" for target in names(args.targets)]
+    emit(combine.run(args.fasta, args.out, chosen, genes=args.genes, annotation=args.annotation,
+                     call_fraction=args.call_fraction, device=args.device, batch_size=args.batch_size))
+    return 0
+
+
+def cmd_combiners(args: argparse.Namespace) -> int:
+    from . import combine
+
+    rows = [("name", "target", "needs", "detectors", "trained on")]
+    for name in combine.bundled():
+        meta = combine.Combiner.load(name).meta
+        needs = ("genome, predicted gene models (GFF3)" if any(c.startswith("gene ") for c in meta["columns"])
+                 else "genome, annotation (GFF3/GTF)" if "annotated start distance" in meta["columns"] else "genome")
+        rows.append((name, meta["target"], needs, ", ".join(d for d, _ in meta.get("detectors", {}).values()),
+                     f"{len(meta.get('species', []))} species"))
+    widths = [max(len(row[c]) for row in rows) for c in range(len(rows[0]))]
+    for row in rows:
+        print("  ".join(cell.ljust(width) for cell, width in zip(row, widths)).rstrip(), file=OUTPUT)
+    return 0
+
+
 def cmd_evaluate_calls(args: argparse.Namespace) -> int:
     def load(path: str) -> list[Interval]:
         return [iv for iv in read_bed(path) if args.label is None or iv.name == args.label]

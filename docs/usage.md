@@ -91,8 +91,8 @@ tracks).
 ### Candidate enhancers
 
 The enhancer detectors do not separate enhancers from other open chromatin
-([findings.md
-§10](findings.md#10-the-enhancer-detectors-do-not-separate-enhancers-from-other-open-chromatin)).
+([design-evidence.md
+§9](design-evidence.md#9-enhancer-scores-and-open-chromatin)).
 Candidate distal elements are better obtained as open-chromatin calls away from
 promoter calls:
 
@@ -160,8 +160,8 @@ unknown for that row. `bridge train --targets NAME[,NAME2]` fits a regression
 detector on numeric columns.
 
 **Which species.** Include every related species that has labels: relatives in
-the training table were the largest single effect measured ([findings.md
-§6](findings.md#6-the-training-species-had-no-relatives-of-the-target)).
+the training table were the largest single effect measured ([design-evidence.md
+§5](design-evidence.md#5-training-species-related-to-the-target)).
 
 ### A probe on a frozen encoder
 

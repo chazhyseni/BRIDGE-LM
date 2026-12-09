@@ -44,13 +44,13 @@ clade. Every figure below is for a species left out of training.
   the other 12 species, and the mean of 11 detectors was far below the best
   single one. Only averages of scores and probes on joined representations were
   tested; training two models jointly was not. Each job is therefore given to
-  the best-suited model, by feature and clade ([docs/findings.md
-  §8](docs/findings.md#8-what-was-tried-and-did-not-help)).
+  the best-suited model, by feature and clade ([docs/design-evidence.md
+  §7](docs/design-evidence.md#7-options-measured-and-not-adopted)).
 
 These figures describe transfer to the species that were tested. They are not a
 guarantee for a new genome, whose calls cannot be checked. What was wrong with
 the first design, and what each correction bought, is in
-[docs/findings.md](docs/findings.md).
+[docs/design-evidence.md](docs/design-evidence.md).
 
 ## What you can and cannot do with it
 
@@ -104,8 +104,8 @@ Two things to weigh against this:
 - **Open chromatin away from genes is where a detector adds something.** In
   mouse, calls away from annotated starts were right 61% of the time and held
   37% of all reference regions. In *Arabidopsis* and fly they held 5% and 15%,
-  while annotated starts alone held 46% and 35% ([docs/findings.md
-  §9](docs/findings.md#9-what-the-evaluation-hid)).
+  while annotated starts alone held 46% and 35% ([docs/design-evidence.md
+  §8](docs/design-evidence.md#8-calls-in-a-scanned-genome)).
 - **Projection from a related species was not compared:** carrying its elements
   over through a genome alignment.
 
@@ -139,7 +139,7 @@ annotations: EPDnew, ChIP-Atlas, DANIO-CODE, PlantDeepSEA, ENCODE.
    chromosomes. Published benchmarks test each model within a task; they do not
    test transfer to an unprofiled species.
 2. **A measured account of what makes transfer work**
-   ([docs/findings.md](docs/findings.md)). Three changes raised accuracy on
+   ([docs/design-evidence.md](docs/design-evidence.md)). Three changes raised accuracy on
    held-out species. Reading GENERator at a middle layer instead of its last
    raised the mean average precision for promoters from 0.32 to 0.46.
    Fine-tuning it, with that read-out, raised the mean precision of the top 1%
@@ -330,7 +330,7 @@ Every command, option and file format: [docs/usage.md](docs/usage.md).
 | Document | Read it to learn |
 | --- | --- |
 | [docs/methodology.md](docs/methodology.md) | how each step works, **why** it is built that way, what it hands to the next |
-| [docs/findings.md](docs/findings.md) | what was wrong with the first design, every experiment that tested it, what did not help, what GENEB does and does not show |
+| [docs/design-evidence.md](docs/design-evidence.md) | what was wrong with the first design, every experiment that tested it, what did not help, what GENEB does and does not show |
 | [docs/protocol.md](docs/protocol.md) | the evaluation fixed for new work: tiers of input, targets, test lattice, sealed species, baselines, when a combination counts |
 | [docs/results.md](docs/results.md) | what has been measured under that protocol: baselines, sequence models, gene models as a second kind of evidence, enhancer candidates, reporter-tested enhancers, what is and is not established |
 | [docs/reference-detectors.md](docs/reference-detectors.md) | what ships, the data, accuracy per held-out species and per scanned chromosome, which detector for which genome |

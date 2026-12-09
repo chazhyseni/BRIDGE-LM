@@ -63,8 +63,8 @@ training species counted as examples.
 "Enhancer" here means *distal accessible sequence carrying an active histone
 mark in some profiled sample*. It is a candidate set; none of it was tested in a
 reporter assay, and the detectors cannot tell it from other open chromatin
-([findings.md
-§10](findings.md#10-the-enhancer-detectors-do-not-separate-enhancers-from-other-open-chromatin)).
+([design-evidence.md
+§9](design-evidence.md#9-enhancer-scores-and-open-chromatin)).
 
 Two kinds of windows without the feature were drawn, both real sequence of the
 same genome:
@@ -103,8 +103,8 @@ classes so that no tissue dominates
 
 **Why the grasses.** Without a relative in training, open chromatin of a
 held-out grass was found with an average precision of 0.03–0.08; with three
-other grasses, 0.21–0.46 ([findings.md
-§6](findings.md#6-the-training-species-had-no-relatives-of-the-target)). The
+other grasses, 0.21–0.46 ([design-evidence.md
+§5](design-evidence.md#5-training-species-related-to-the-target)). The
 PlantDeepSEA article names *Brachypodium* Bd21-3 v1.1 as its assembly; Bd21 v3.0
 was used instead, on two grounds: its chromosome lengths equal those in the
 archive's manifest, and a detector trained on the other grasses separates the
@@ -426,7 +426,7 @@ not always wrong. Of the 831 calls of `promoter-borzoi` on mouse chromosome 19,
 EPDnew does not list, and 24% lay in young L1 elements. Of the 451 calls of
 `promoter-generator`, 80% matched, 14% lay at such other annotations and none
 was in an L1. The breakdown, and what leaving out repeats does, is in
-[findings.md §9](findings.md#9-what-the-evaluation-hid).
+[design-evidence.md §8](design-evidence.md#8-calls-in-a-scanned-genome).
 
 **Cost.** One megabase takes 1 second on four CPU threads (`kmer`), 4 s on an
 A10G (`borzoi`), and with the 13 layers that `-generator-ft` reads about 2
@@ -490,6 +490,6 @@ python scripts/reference/dense.py --encoder generator-v2-1.2b+borzoi --bench BEN
 `regulatory` both tables are used whole. The `-generator-borzoi` column of the
 per-species tables went through the same cross-validation routine on the region
 embeddings that `dense.py` caches (the benchmark spans 17 genomes; `bridge
-crossval` takes one `--genome`). The experiments of [findings.md](findings.md)
+crossval` takes one `--genome`). The experiments of [design-evidence.md](design-evidence.md)
 other than these ran on embeddings cached outside the repository and are
 described there, not scripted here.

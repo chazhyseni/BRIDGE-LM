@@ -212,6 +212,25 @@ def build_parser() -> argparse.ArgumentParser:
     _common(p)
     p.set_defaults(func=commands.cmd_scan)
 
+    p = sub.add_parser("combine", help="score 500 bp tiles of a genome by combining the fine-tuned "
+                                       "detectors with gene models or an existing annotation")
+    p.add_argument("--fasta", required=True, help="genome to score (soft-masked if available)")
+    p.add_argument("--out", required=True, help="output directory")
+    p.add_argument("--genes", help="GFF3 of gene models predicted from this assembly, e.g. by Helixer")
+    p.add_argument("--annotation", help="existing annotation of this assembly (GFF3 or GTF) with transcript rows; "
+                                        "give this or --genes")
+    p.add_argument("--targets", default="tss", help="comma-separated targets (default: tss); see `bridge combiners`")
+    p.add_argument("--combiner", action="append", metavar="NAME_OR_DIR",
+                   help="use this combiner instead of the bundled one for a target (repeatable)")
+    p.add_argument("--call-fraction", type=float, default=0.01,
+                   help="share of tiles written to TARGET.bed, highest scores first (default: 0.01)")
+    p.add_argument("--batch-size", type=int, default=2048, help="tiles embedded at a time (default: 2048)")
+    _common(p)
+    p.set_defaults(func=commands.cmd_combine)
+
+    p = sub.add_parser("combiners", help="list the combiners shipped with the package")
+    p.set_defaults(func=commands.cmd_combiners)
+
     p = sub.add_parser("evaluate-calls", help="compare called elements with reference intervals")
     p.add_argument("--pred", required=True, help="BED of called elements")
     p.add_argument("--truth", required=True, help="BED of reference elements")

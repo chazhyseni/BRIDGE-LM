@@ -29,6 +29,10 @@ VARIANTS = {  # which kinds of evidence a variant may see
     "seq2-noborzoi": ("ft2", "probe13", "desc"),
     "seq2+geo": ("ft2", "probe", "desc", "geo"),
     "seq2+annot": ("ft2", "probe", "desc", "annot"),
+    # those detectors and sequence descriptors only: no frozen probe, no track model
+    "ft2": ("ft2", "desc"),
+    "ft2+geo": ("ft2", "desc", "geo"),
+    "ft2+annot": ("ft2", "desc", "annot"),
 }
 
 
@@ -79,7 +83,8 @@ def table(sp, variant):
     return _cols[(sp, variant)]
 
 
-def fit_apply(target, variant, held, seed=0, species=None):
+def fit(target, variant, held=None, seed=0, species=None):
+    """Combiner trained on the lattice tiles of every species but `held`."""
     xs, ys = [], []
     for s in species or L.SPECIES:
         if s == held:
@@ -98,7 +103,11 @@ def fit_apply(target, variant, held, seed=0, species=None):
         l2_regularization=1.0,
         random_state=seed,
     )
-    model.fit(np.concatenate(xs), np.concatenate(ys))
+    return model.fit(np.concatenate(xs), np.concatenate(ys))
+
+
+def fit_apply(target, variant, held, seed=0, species=None):
+    model = fit(target, variant, held, seed, species)
     X, _, _ = table(held, variant)
     return model.predict_proba(X)[:, 1].astype(np.float32), model
 

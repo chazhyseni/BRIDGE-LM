@@ -80,6 +80,16 @@ for target in ("tss", "open_distal", "enh_distal"):
         ("stack seq2+geo", "stack seq2"),
         ("stack seq2+annot", "annotated start"),
         ("stack seq2+annot", "stack annot"),
+        ("stack ft2", NEW),
+        ("stack ft2", "stack seq2"),
+        ("stack ft2+geo", "stack seq2+geo"),
+        ("stack ft2+geo", "stack ft2"),
+        ("stack ft2+geo", NEW),
+        ("stack ft2+geo", best1),
+        ("stack ft2+geo", "predicted gene start"),
+        ("stack ft2+geo", "stack geo"),
+        ("stack ft2+annot", "stack seq2+annot"),
+        ("stack ft2+annot", "stack annot"),
     ]
     pairs = list(dict.fromkeys(pairs))
     out[target] = {"single_mean_ap": aps, "best_single_T0": best0, "best_single_T1_predicted": best1, "pairs": {}}

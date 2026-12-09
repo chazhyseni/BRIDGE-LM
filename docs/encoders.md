@@ -12,7 +12,7 @@ options it takes, and what was measured.
 ## Choosing an encoder
 
 The choice follows from what was measured on species held out of training
-([Measured comparison](#measured-comparison), [findings.md](findings.md)):
+([Measured comparison](#measured-comparison), [design-evidence.md](design-evidence.md)):
 
 1. **Always train `kmer` first.** It needs no GPU and sets the bar; every
    detector on another encoder reports whether it beats a k-mer probe fitted on
@@ -24,8 +24,8 @@ The choice follows from what was measured on species held out of training
    and the fine-tuned detector was the best of all in 14 of them; for open
    chromatin it was the best everywhere outside mammals
    ([reference-detectors.md](reference-detectors.md#per-held-out-species)). The
-   read-out alone accounts for part of it ([findings.md
-   §3–4](findings.md#3-the-representation-was-read-at-the-wrong-place)).
+   read-out alone accounts for part of it ([design-evidence.md
+   §2–4](design-evidence.md#2-read-out-layer-and-pooling)).
 3. **For a probe on a frozen language model: `generator-v2-1.2b` with
    `layer=13`, `pooling=last`** — promoter average precision 0.46 against 0.32
    for the released final-layer mean, at half the cost. **In plants,
@@ -178,7 +178,7 @@ detector, so a scan rebuilds exactly the encoder that was trained.
 | `input_length=N` | `alphagenome` | a power of two from 16,384 to 1,048,576 bp |
 
 `layer=13`, `pooling=last` is what the fine-tuned reference detectors use; why:
-[findings.md §3](findings.md#3-the-representation-was-read-at-the-wrong-place).
+[design-evidence.md §2](design-evidence.md#2-read-out-layer-and-pooling).
 A fine-tuned detector additionally records `adapter` and `adapter_sha256`,
 written by `bridge finetune`; they are not set by hand.
 
@@ -188,7 +188,7 @@ The tables of this section are for **linear probes on frozen encoders as the
 first release read them**: language models at the final layer with mean pooling
 (Evo 2 at the intermediate layer its authors recommend), dense trunks as the
 mean of their bins over the window. They rank encoders under that protocol. What
-fine-tuning and a different read-out change is in [findings.md](findings.md) and
+fine-tuning and a different read-out change is in [design-evidence.md](design-evidence.md) and
 [reference-detectors.md](reference-detectors.md#accuracy-on-species-the-detector-has-not-seen).
 
 **Data.** The region benchmark
@@ -287,8 +287,8 @@ Reading the tables:
   was between −0.02 and +0.04: leaving distant species out gave no consistent
   gain, so each shipped detector is trained on every species of its feature.
   What matters is whether the panel holds a relative of the target at all:
-  adding three grasses raised a held-out grass four- to eight-fold ([findings.md
-  §6](findings.md#6-the-training-species-had-no-relatives-of-the-target)).
+  adding three grasses raised a held-out grass four- to eight-fold ([design-evidence.md
+  §5](design-evidence.md#5-training-species-related-to-the-target)).
 - **The dense trunks are not blind tests in human and mouse**, whose functional
   tracks they were trained on. The language models were pre-trained, without
   labels, on genomes that include most of the species held out here (HyenaDNA,
@@ -359,8 +359,8 @@ GENEB ranks Omni-DNA 1B, LucaOne and GENA-LM large among the best frozen models
 for promoters, mouse enhancers and accessibility. They were integrated, and the
 first and the last were put through the same comparison (LucaOne was too slow,
 see below; average precision with 1% of windows positive, mean over held-out
-species, fitted with the fixed recipe of [findings.md
-§2](findings.md#2-how-to-read-the-numbers)):
+species, fitted with the fixed recipe of [design-evidence.md
+§1](design-evidence.md#1-how-these-numbers-were-measured)):
 
 | Encoder | promoter (15) | open chromatin (8) | enhancer (6) |
 | --- | --- | --- | --- |
@@ -376,8 +376,8 @@ species, fitted with the fixed recipe of [findings.md
 Neither model beat GENERator, and adding Omni-DNA to GENERator lowered the
 promoter figure. `lucaone` passed validation on an A10G but was not benchmarked:
 at 4.5 windows per second the benchmark would have taken six hours of GPU. A
-high rank in GENEB did not carry over to transfer between species ([findings.md
-§11](findings.md#11-what-geneb-shows-what-it-does-not-and-what-was-taken-from-it)).
+high rank in GENEB did not carry over to transfer between species ([design-evidence.md
+§10](design-evidence.md#10-comparison-with-geneb)).
 
 ### Taxon-matched pre-training
 

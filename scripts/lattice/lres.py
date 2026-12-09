@@ -11,6 +11,7 @@ import numpy as np
 HUB = L.BENCH / "hub/lattice_out"
 FEATURE = {
     "tss": "promoter",
+    "tss_all": "promoter",
     "open": "open_chromatin",
     "open_distal": "open_chromatin",
     "enh": "enhancer",
@@ -24,7 +25,7 @@ def methods(lat, target):
     out = {"G+C": lat.gc, "CpG o/e": np.load(L.ROOT / sp / "cpg.npy"), "annotated start": -lat.dist_annot.astype(float)}
     for p in sorted((L.ROOT / sp).glob(f"probe_{f}.*.npy")):
         out["probe " + p.name.split(".", 1)[1][:-4]] = np.load(p)
-    base = {"open_distal": "open", "enh_distal": "enh", "enh_atlas": "enh"}.get(target, target)
+    base = {"open_distal": "open", "enh_distal": "enh", "enh_atlas": "enh", "tss_all": "tss"}.get(target, target)
     for p in sorted((L.ROOT / sp).glob(f"lat_{base}.*.npy")):
         out["lattice-trained " + p.name.split(".", 1)[1][:-4]] = np.load(p)
     for p in sorted((L.ROOT / sp).glob(f"stack_{base}.*.npy")):
@@ -48,7 +49,7 @@ if __name__ == "__main__":
         lat = L.Lattice(sp)
         R = L.resamples(lat, 1000)
         res[sp] = {}
-        for target in [t for t in L.TARGETS + ("enh", "enh_distal", "enh_atlas") if t in lat.y]:
+        for target in [t for t in L.TARGETS + ("tss_all", "enh", "enh_distal", "enh_atlas") if t in lat.y]:
             for name, s in methods(lat, target).items():
                 if len(s) != lat.n:
                     print("length mismatch", sp, name)

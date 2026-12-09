@@ -1,6 +1,7 @@
 """Fine-tune one fold on the tile tables and score the lattice of the species it held out.
 
-A fold holds out one or two species (`human+fly`); `all` holds out none and gives the detector that is shipped.
+A fold holds out one or two species (`human+fly`); `all` holds out none and gives the detector that is shipped
+(the validation species, rat, still only sets its thresholds).
 For each feature: `bridge finetune` on DATA/train2/tables/FEATURE.tsv without the held-out species, then the
 detector scores every lattice tile of each held-out species (and of every species named in SCORE).
 usage: ft2_job.py DATA FOLD   env: FEATURES (comma list), SCORE (extra species to score), TAG (default ft2),
@@ -14,6 +15,7 @@ import os
 import subprocess
 import sys
 import time
+import zlib
 from pathlib import Path
 
 import numpy as np
@@ -64,10 +66,25 @@ for feature in features:
     val = "mouse" if "rat" in held else "rat"
     out = data / "out" / f"{feature}.{fold}"
     cmd = ["bridge", "-v", "finetune", "--encoder", "generator-v2-1.2b", "--encoder-option", "layer=13"]
-    cmd += ["--encoder-option", "pooling=last", "--data", str(table), "--val-species", val, "--prevalence", "0.01"]
+    cmd += ["--encoder-option", "pooling=last", "--prevalence", "0.01"]
     cmd += ["--no-baseline", "--bootstrap", "0", "--epochs", os.environ.get("EPOCHS", "3"), "--out", str(out)]
     if test:
-        cmd += ["--test-species", ",".join(test)]
+        cmd += ["--data", str(table), "--val-species", val, "--test-species", ",".join(test)]
+    else:  # nothing held out: the validation species sets the thresholds, and the test split, which the
+        # command requires, is one chromosome of one training species (a check on seen species, not on transfer)
+        rows = list(csv.DictReader(open(table), delimiter="\t"))
+        groups = {(r["species"], r["group"]) for r in rows if r["species"] != val}
+        spare = min(groups, key=lambda g: zlib.crc32(":".join(g).encode()))
+        for r in rows:
+            r["split"] = "val" if r["species"] == val else "test" if (r["species"], r["group"]) == spare else "train"
+        table = data / "out" / f"{feature}.{fold}.tsv"
+        table.parent.mkdir(parents=True, exist_ok=True)
+        with open(table, "w", newline="") as h:
+            w = csv.DictWriter(h, fieldnames=list(rows[0]), delimiter="\t")
+            w.writeheader()
+            w.writerows(rows)
+        print("TEST SPLIT", spare, sum(r["split"] == "test" for r in rows), flush=True)
+        cmd += ["--data", str(table)]
     out.parent.mkdir(parents=True, exist_ok=True)
     with open(data / "out" / f"{feature}.{fold}.json", "w") as h:
         code = subprocess.run(cmd, stdout=h).returncode

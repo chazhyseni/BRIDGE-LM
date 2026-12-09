@@ -10,8 +10,10 @@ import sys
 import leval as L
 import numpy as np
 
+from bridge.genes import GENE_FEATURES as NAMES
+from bridge.genes import tile_features
+
 HUB = L.BENCH / "hub/lattice/genepred/helixer"
-NAMES = ["d5", "signed5", "d_cds", "genic", "cds", "utr5", "intron", "d_gene", "genes_100kb"]
 
 
 def read_gff(species):
@@ -42,68 +44,15 @@ def by_chrom(items, key):
     return {c: np.array(sorted(v)) for c, v in d.items()}
 
 
-def gap(a, s, e):
-    if a is None or not len(a):
-        return np.full(len(s), 10**9)
-    i = np.searchsorted(a, s)
-    left = np.where(i > 0, s - a[np.maximum(i - 1, 0)], 10**9)
-    right = np.where(i < len(a), a[np.minimum(i, len(a) - 1)] - (e - 1), 10**9)
-    return np.maximum(np.minimum(left, right), 0)
-
-
-def cover(spans, chrom, s, e):
-    """Bases of each tile [s, e) covered by the union of spans on chrom (tiles sorted or not)."""
-    iv = sorted((a, b) for c, a, b, *_ in spans if c == chrom)
-    out = np.zeros(len(s), dtype=np.int32)
-    if not iv:
-        return out
-    lo, hi = int(s.min()), int(e.max())
-    mask = np.zeros(hi - lo + 1, dtype=np.int8)
-    for a, b in iv:
-        a, b = max(a, lo), min(b, hi)
-        if b > a:
-            mask[a - lo : b - lo] = 1
-    c = np.concatenate([[0], np.cumsum(mask)])
-    return (c[e - lo] - c[s - lo]).astype(np.int32)
-
-
 def features(species):
+    """Per-tile gene features of bridge.genes, the code a scan with `bridge combine` runs."""
     genes, parts = read_gff(species)
     rows = list(csv.DictReader(open(L.ROOT / species / "tiles.tsv"), delimiter="\t"))
     chrom = np.array([r["chrom"] for r in rows])
     s = np.array([int(r["start"]) for r in rows])
     e = np.array([int(r["end"]) for r in rows])
-    X = np.zeros((len(rows), len(NAMES)), dtype=np.float32)
+    X = tile_features([g[:4] for g in genes], parts, chrom, s, e)
     five = [(c, a if st == "+" else b - 1, st) for c, a, b, st, _ in genes]
-    cds_start = {}
-    for c, a, b, st in parts["CDS"]:
-        cds_start.setdefault(c, []).append(
-            a if st == "+" else b - 1
-        )  # every CDS segment end facing 5'; nearest suffices as a proximity cue
-    for c in np.unique(chrom):
-        m = chrom == c
-        sc, ec = s[m], e[m]
-        mid = (sc + ec) // 2
-        f5 = sorted((p, st) for cc, p, st in five if cc == c)
-        pos = np.array([p for p, _ in f5])
-        strand = np.array([1 if st == "+" else -1 for _, st in f5])
-        X[m, 0] = gap(pos, sc, ec)
-        if len(pos):
-            i = np.clip(np.searchsorted(pos, mid), 1, len(pos) - 1) if len(pos) > 1 else np.zeros(len(mid), dtype=int)
-            j = np.where(np.abs(pos[np.maximum(i - 1, 0)] - mid) <= np.abs(pos[i] - mid), np.maximum(i - 1, 0), i)
-            X[m, 1] = (mid - pos[j]) * strand[j]
-        X[m, 2] = gap(np.array(sorted(cds_start.get(c, []))), sc, ec)
-        body = [(cc, a, b) for cc, a, b, _, _ in genes if cc == c]
-        g = cover(body, c, sc, ec)
-        ex = cover(parts["exon"], c, sc, ec)
-        X[m, 3] = g / 500
-        X[m, 4] = cover(parts["CDS"], c, sc, ec) / 500
-        X[m, 5] = cover(parts["five_prime_UTR"], c, sc, ec) / 500
-        X[m, 6] = np.maximum(g - ex, 0) / 500
-        ends = np.array(sorted([a for _, a, b in body] + [b for _, a, b in body]))
-        X[m, 7] = np.where(g > 0, 0, gap(ends, sc, ec))
-        starts = np.array(sorted(a for _, a, b in body))
-        X[m, 8] = np.searchsorted(starts, mid + 50000) - np.searchsorted(starts, mid - 50000) if len(starts) else 0
     return X, genes, five
 
 

@@ -1,0 +1,169 @@
+"""The combiner: exported trees agree with scikit-learn, gene-model columns have the documented meaning, and
+`bridge combine` scores a synthetic genome end to end."""
+
+from __future__ import annotations
+
+import gzip
+import json
+
+import numpy as np
+import pytest
+from sklearn.ensemble import HistGradientBoostingClassifier
+
+from bridge import combine, genes, synthetic
+from bridge.cli import main
+from bridge.encoders import build_encoder
+from bridge.train import train_window_probe
+
+
+def boosted(X, y, seed=0):
+    return HistGradientBoostingClassifier(max_iter=40, max_leaf_nodes=7, min_samples_leaf=5, random_state=seed).fit(
+        X, y
+    )
+
+
+def test_exported_trees_reproduce_sklearn_including_missing_values(rng):
+    X = rng.normal(size=(3000, 6)).astype(np.float32)
+    X[rng.random(X.shape) < 0.1] = np.nan
+    y = np.nan_to_num(X[:, 0]) + np.nan_to_num(X[:, 2]) ** 2 + rng.normal(size=len(X)) > 1
+    model = boosted(X, y)
+    trees = combine.Trees.from_sklearn(model)
+    assert np.allclose(trees.probability(X, step=700), model.predict_proba(X)[:, 1], atol=1e-12)
+
+
+def test_combiner_round_trip_and_ranks(tmp_path, rng):
+    X = rng.normal(size=(2000, 2)).astype(np.float32)
+    y = X[:, 0] > 0.3
+    columns = ["a", "b"]
+    full = np.concatenate([X, combine.ranks(X)], axis=1)
+    c = combine.Combiner(columns, [combine.Trees.from_sklearn(boosted(full, y, s)) for s in (0, 1)], {"target": "t"})
+    c.save(tmp_path / "c")
+    again = combine.Combiner.load(tmp_path / "c")
+    table = {"a": X[:, 0], "b": X[:, 1]}
+    assert again.names == ["a", "b", "a (rank)", "b (rank)"]
+    assert np.array_equal(again.predict(table), c.predict(table))
+    assert ((c.predict(table) > 0.5) == y).mean() > 0.97
+    with pytest.raises(ValueError, match="not given: b"):
+        c.predict({"a": X[:, 0]})
+    r = combine.ranks(np.array([[3.0], [np.nan], [1.0], [2.0]], dtype=np.float32))[:, 0]
+    assert np.isnan(r[1]) and np.allclose(r[[0, 2, 3]], [1.0, 1 / 3, 2 / 3])
+
+
+GFF = """##gff-version 3
+c1\tx\tgene\t1001\t3000\t.\t+\t.\tID=g1
+c1\tx\tfive_prime_UTR\t1001\t1100\t.\t+\t.\tParent=g1
+c1\tx\texon\t1001\t1600\t.\t+\t.\tParent=g1
+c1\tx\tCDS\t1101\t1600\t.\t+\t0\tParent=g1
+c1\tx\texon\t2501\t3000\t.\t+\t.\tParent=g1
+c1\tx\tCDS\t2501\t3000\t.\t+\t0\tParent=g1
+c1\tx\tgene\t6001\t7000\t.\t-\t.\tID=g2
+c1\tx\texon\t6001\t7000\t.\t-\t.\tParent=g2
+c1\tx\tCDS\t6001\t6900\t.\t-\t0\tParent=g2
+"""
+
+
+def test_gene_columns_of_a_tile(tmp_path):
+    path = tmp_path / "genes.gff3"
+    path.write_text(GFF)
+    found, parts = genes.read_gene_models(path)
+    assert found == [("c1", 1000, 3000, "+"), ("c1", 6000, 7000, "-")]
+    start = np.arange(0, 8000, 500)
+    X = genes.tile_features(found, parts, np.full(len(start), "c1"), start, start + 500)
+    col = {name: X[:, k] for k, name in enumerate(genes.GENE_FEATURES)}
+    assert col["d5"][2] == 0 and col["d5"][0] == 501 and col["d5"][13] == 0  # 5' ends at 1000 (+) and 6999 (-)
+    assert col["signed5"][3] == 750 and col["signed5"][12] == 749  # downstream of each gene's own 5' end
+    assert col["signed5"][1] == -250 and col["signed5"][14] == -251  # upstream of it
+    assert np.allclose(col["utr5"][2], 100 / 500) and np.allclose(col["cds"][2], 400 / 500)
+    assert np.isclose(col["intron"][3], 0.8) and col["intron"][4] == 1 and col["intron"][5] == 0  # intron: 1600-2500
+    assert col["genic"][2] == 1 and col["genic"][7] == 0
+    assert col["d_gene"][2] == 0 and col["d_gene"][7] == 500 and col["d_gene"][10] == 501
+    assert col["d_cds"][2] == 0 and col["d_cds"][13] == 0 and col["d_cds"][15] == 601  # CDS 5' ends: 1100, 2500, 6899
+    assert set(col["genes_100kb"]) == {2}
+    with pytest.raises(ValueError, match="no 'gene' rows"):
+        (tmp_path / "empty.gff3").write_text("##gff-version 3\n")
+        genes.read_gene_models(tmp_path / "empty.gff3")
+
+
+def test_describe_tiles_a_genome(tmp_path):
+    fasta = tmp_path / "g.fa"
+    tile = "ACGT" * 125
+    fasta.write_text(f">a\n{tile}{'N' * 500}{'cg' * 250}{'A' * 499}\n>short\nACGT\n")
+    tiles = combine.describe(fasta)
+    assert list(tiles.chrom) == ["a", "a"] and list(tiles.start) == [0, 1000]  # the N tile and the tail are left out
+    assert np.allclose(tiles.table["G+C"], [0.5, 1.0]) and np.allclose(tiles.table["masked"], [0.0, 1.0])
+    assert np.allclose(tiles.table["CpG o/e"], [125 * 500 / (125 * 125), 250 * 500 / (250 * 250)])
+    calls, threshold = combine.top_tiles(tiles, np.array([0.2, 0.9]), 0.5)
+    assert calls == [("a", 1000, 1500, pytest.approx(0.9))] and 0.2 < threshold <= 0.9
+
+
+def test_combine_scores_a_synthetic_genome(tmp_path, capsys):
+    encoder = build_encoder("kmer")
+    probe = train_window_probe(
+        encoder, synthetic.window_table(150, window=500, seed=3), ["background", "element"], n_boot=10
+    )
+    probe.save(tmp_path / "detector")
+    sequences, truth = synthetic.genome({"c1": 150_000, "c2": 100_000}, element_length=500, spacing=6000, seed=1)
+    fasta, gff = tmp_path / "genome.fa", tmp_path / "genes.gff3"
+    synthetic.write_genome(fasta, sequences)
+    gff.write_text(
+        "".join(
+            f"{t.chrom}\tx\tgene\t{t.start + 251}\t{t.start + 3000}\t.\t+\t.\tID=g{k}\n" for k, t in enumerate(truth)
+        )
+    )
+
+    tiles = combine.describe(fasta)
+    combine.add_gene_columns(tiles, gff)
+    from bridge.scan import Detector
+
+    tiles.table["element score"] = combine.detector_scores(Detector.load(tmp_path / "detector"), fasta, "element")
+    columns = ["element score", "G+C", "gene d5", "gene signed5"]
+    X = np.stack([tiles.table[c] for c in columns], axis=1)
+    y = np.array(
+        [
+            any(
+                t.chrom == c and t.start < s + 500 and s < t.end and min(t.end, s + 500) - max(t.start, s) >= 250
+                for t in truth
+            )
+            for c, s in zip(tiles.chrom, tiles.start)
+        ]
+    )
+    assert 20 < y.sum() < 60
+    train = tiles.chrom == "c1"
+    full = np.concatenate([X, combine.ranks(X)], axis=1)
+    meta = {
+        "name": "demo",
+        "target": "element",
+        "detectors": {"element score": [str(tmp_path / "detector"), "element"]},
+    }
+    combine.Combiner(columns, [combine.Trees.from_sklearn(boosted(full[train], y[train]))], meta).save(
+        tmp_path / "demo"
+    )
+
+    out = tmp_path / "out"
+    code = main(
+        [
+            "combine",
+            "--fasta",
+            str(fasta),
+            "--genes",
+            str(gff),
+            "--combiner",
+            str(tmp_path / "demo"),
+            "--out",
+            str(out),
+            "--call-fraction",
+            "0.05",
+            "--device",
+            "cpu",
+        ]
+    )
+    assert code == 0 and json.loads(capsys.readouterr().out)["tiles"] == len(tiles.start)
+    rows = [line.rstrip("\n").split("\t") for line in gzip.open(out / "tiles.tsv.gz", "rt")]
+    assert rows[0][:4] == ["chrom", "start", "end", "element"] and len(rows) == len(tiles.start) + 1
+    score = np.array([float(r[3]) for r in rows[1:]])
+    held = ~train
+    assert score[held][y[held]].min() > score[held][~y[held]].max()  # every planted tile of the unseen chromosome first
+    called = [line.split("\t") for line in open(out / "element.bed")]
+    assert all(len(c) == 5 and c[3] == "element" for c in called)
+    assert sum(1 for line in open(out / "element.bedgraph")) == len(tiles.start)
+    assert json.loads((out / "combine.json").read_text())["element"]["calls"] == len(called)
