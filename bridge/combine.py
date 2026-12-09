@@ -14,14 +14,14 @@ from __future__ import annotations
 import contextlib
 import json
 import warnings
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterator, Sequence
 
 import numpy as np
 from scipy.stats import rankdata
 
-from .genes import GENE_FEATURES, read_gene_models, read_transcript_starts, start_distance, tile_features
+from .genes import GENE_FEATURES, read_gene_models, read_stranded_starts, start_distance, tile_features
 from .sequence import read_fasta
 
 TILE = 500
@@ -177,6 +177,7 @@ class Tiles:
     chrom: np.ndarray
     start: np.ndarray
     table: dict[str, np.ndarray]
+    starts: list[tuple] = field(default_factory=list)  # (chromosome, position, strand) of gene or transcript starts
 
     @property
     def end(self) -> np.ndarray:
@@ -256,6 +257,7 @@ def add_gene_columns(tiles: Tiles, gff: str | Path) -> None:
     """Add the gene-model columns (``bridge.genes.GENE_FEATURES``) from a GFF3 file of gene models."""
     genes, parts = read_gene_models(gff)
     _check_names(gff, {g[0] for g in genes}, tiles, "gene")
+    tiles.starts += [(c, a if strand == "+" else b - 1, strand) for c, a, b, strand in genes]
     X = tile_features(genes, parts, tiles.chrom, tiles.start, tiles.end)
     for k, name in enumerate(GENE_FEATURES):
         tiles.table[f"gene {name}"] = X[:, k]
@@ -263,9 +265,27 @@ def add_gene_columns(tiles: Tiles, gff: str | Path) -> None:
 
 def add_annotation_column(tiles: Tiles, annotation: str | Path) -> None:
     """Add the distance of every tile to the nearest annotated transcript start (GFF3 or GTF)."""
-    starts = read_transcript_starts(annotation)
+    stranded = read_stranded_starts(annotation)
+    tiles.starts += stranded
+    starts: dict[str, np.ndarray] = {}
+    for chrom in sorted({s[0] for s in stranded}):
+        starts[chrom] = np.unique([p for c, p, _ in stranded if c == chrom]).astype(np.int64)
     _check_names(annotation, set(starts), tiles, "transcript")
     tiles.table["annotated start distance"] = start_distance(starts, tiles.chrom, tiles.start, tiles.end)
+
+
+def call_strands(calls: Sequence[tuple], starts: Sequence[tuple]) -> list[str]:
+    """Strand of the gene or transcript starts that lie inside each call; ``.`` if there is none or both strands."""
+    by_chrom: dict[str, tuple[np.ndarray, np.ndarray]] = {}
+    for chrom in {s[0] for s in starts}:
+        rows = sorted((p, strand) for c, p, strand in starts if c == chrom)
+        by_chrom[chrom] = (np.array([p for p, _ in rows], dtype=np.int64), np.array([s for _, s in rows]))
+    out = []
+    for chrom, start, end, *_ in calls:
+        position, strand = by_chrom.get(chrom, (np.empty(0, dtype=np.int64), np.empty(0, dtype=str)))
+        inside = set(strand[np.searchsorted(position, start) : np.searchsorted(position, end)])
+        out.append(inside.pop() if len(inside) == 1 else ".")
+    return out
 
 
 def top_tiles(tiles: Tiles, score: np.ndarray, fraction: float) -> tuple[list[tuple[str, int, int, float]], float]:
@@ -297,7 +317,8 @@ def run(
 
     Writes ``tiles.tsv.gz`` (every tile with its columns and combined scores), and per combiner target
     ``TARGET.bedgraph`` (score track) and ``TARGET.bed`` (the top ``call_fraction`` of tiles, neighbours merged;
-    the fifth column is the highest score of the interval on the BED scale of 0 to 1000).
+    the fifth column is the highest score of the interval on the BED scale of 0 to 1000, and the sixth, for start
+    sites, the strand of the gene or transcript starts inside the interval).
     """
     import gzip
 
@@ -333,9 +354,11 @@ def run(
         target = c.meta["target"]
         scores[target] = score = c.predict(tiles.table)
         calls, threshold = top_tiles(tiles, score, call_fraction)
+        # A start site has a direction, which the gene models give; other targets have none.
+        strands = call_strands(calls, tiles.starts) if target == "tss" else ["."] * len(calls)
         with open(out / f"{target}.bed", "w") as handle:
-            for chrom, start, end, value in calls:
-                handle.write(f"{chrom}\t{start}\t{end}\t{target}\t{round(1000 * value)}\n")
+            for (chrom, start, end, value), strand in zip(calls, strands):
+                handle.write(f"{chrom}\t{start}\t{end}\t{target}\t{round(1000 * value)}\t{strand}\n")
         with open(out / f"{target}.bedgraph", "w") as handle:
             for chrom, start, value in zip(tiles.chrom, tiles.start, score):
                 handle.write(f"{chrom}\t{start}\t{start + TILE}\t{value:.4f}\n")

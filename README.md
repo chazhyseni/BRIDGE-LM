@@ -158,7 +158,8 @@ step in [docs/protocol.md](docs/protocol.md).
 - In rat and cattle a detector that includes Borzoi does better for both
   kinds of element. Outside mammals it brings no clear gain. Borzoi was
   trained on human and mouse data, so its values for those two species (open
-  triangles) do not show what to expect in another mammal. The purple
+  triangles) do not show what to expect in another mammal. In human the
+  gain holds on the regions Borzoi was not trained on. The purple
   triangles are detectors of the same design as the bundled
   `*-generator-borzoi` detectors, trained without the species tested.
 - Enhancer candidates are ranked far above random in every species tested.

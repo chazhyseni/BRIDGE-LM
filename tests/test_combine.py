@@ -79,7 +79,7 @@ def test_gene_columns_of_a_tile(tmp_path):
     assert col["d_gene"][2] == 0 and col["d_gene"][7] == 500 and col["d_gene"][10] == 501
     assert col["d_cds"][2] == 0 and col["d_cds"][13] == 0 and col["d_cds"][15] == 601  # CDS 5' ends: 1100, 2500, 6899
     assert set(col["genes_100kb"]) == {2}
-    with pytest.raises(ValueError, match="no 'gene' rows"):
+    with pytest.raises(ValueError, match="no gene with a strand"):
         (tmp_path / "empty.gff3").write_text("##gff-version 3\n")
         genes.read_gene_models(tmp_path / "empty.gff3")
 
@@ -182,8 +182,9 @@ def test_combine_scores_a_synthetic_genome(tmp_path, capsys):
     held = ~train
     assert score[held][y[held]].min() > score[held][~y[held]].max()  # every planted tile of the unseen chromosome first
     called = [line.split("\t") for line in open(out / "element.bed")]
-    assert all(len(c) == 5 and c[3] == "element" for c in called)
-    assert all(c[4].strip().isdigit() and 0 <= int(c[4]) <= 1000 for c in called)  # BED scores are integers
+    assert all(len(c) == 6 and c[3] == "element" for c in called)
+    assert all(c[4].isdigit() and 0 <= int(c[4]) <= 1000 for c in called)  # BED scores are integers
+    assert {c[5].strip() for c in called} == {"."}  # only start-site calls carry a strand
     assert sum(1 for line in open(out / "element.bedgraph")) == len(tiles.start)
     assert json.loads((out / "combine.json").read_text())["element"]["calls"] == len(called)
 
@@ -240,3 +241,80 @@ def test_a_genome_without_a_scorable_tile_is_refused(tmp_path):
     fasta.write_text(f">c1\n{'N' * 1500}\n")
     with pytest.raises(ValueError, match="nothing to score"):
         combine.describe(fasta)
+
+
+def test_gene_models_of_other_tools(tmp_path):
+    def write(name, rows):
+        path = tmp_path / name
+        path.write_text("".join("\t".join(str(v) for v in row) + "\n" for row in rows))
+        return path
+
+    def gtf(gene, transcript):
+        return f'gene_id "{gene}"; transcript_id "{transcript}";'
+
+    # GTF without gene rows. Gene A (+): two isoforms; the one with the longer coding sequence stands for it.
+    # Gene B (-): its 5' end is its highest coordinate. Gene C has no coding sequence, so no 5' UTR.
+    path = write(
+        "models.gtf",
+        [
+            ("c1", "x", "exon", 101, 300, ".", "+", ".", gtf("A", "A.1")),
+            ("c1", "x", "exon", 501, 900, ".", "+", ".", gtf("A", "A.1")),
+            ("c1", "x", "CDS", 251, 300, ".", "+", "0", gtf("A", "A.1")),
+            ("c1", "x", "CDS", 501, 800, ".", "+", "1", gtf("A", "A.1")),
+            ("c1", "x", "exon", 151, 300, ".", "+", ".", gtf("A", "A.2")),
+            ("c1", "x", "CDS", 281, 300, ".", "+", "0", gtf("A", "A.2")),
+            ("c1", "x", "exon", 2001, 2400, ".", "-", ".", gtf("B", "B.1")),
+            ("c1", "x", "exon", 2601, 2900, ".", "-", ".", gtf("B", "B.1")),
+            ("c1", "x", "CDS", 2101, 2400, ".", "-", "0", gtf("B", "B.1")),
+            ("c1", "x", "CDS", 2601, 2700, ".", "-", "0", gtf("B", "B.1")),
+            ("c1", "x", "exon", 4001, 4500, ".", "+", ".", gtf("C", "C.1")),
+        ],
+    )
+    found, parts = genes.read_gene_models(path)
+    assert sorted(found) == [("c1", 100, 900, "+"), ("c1", 2000, 2900, "-"), ("c1", 4000, 4500, "+")]
+    assert sorted(parts["five_prime_UTR"]) == [("c1", 100, 250, "+"), ("c1", 2700, 2900, "-")]
+    assert ("c1", 150, 300, "+") not in parts["exon"] and ("c1", 4000, 4500, "+") in parts["exon"]
+    assert genes.read_stranded_starts(path) == [
+        ("c1", 100, "+"),
+        ("c1", 150, "+"),
+        ("c1", 2899, "-"),
+        ("c1", 4000, "+"),
+    ]
+
+    # GFF3 that states its 5' UTRs: they are used as given. Genes of another kind are left out with their transcripts.
+    path = write(
+        "models.gff3",
+        [
+            ("c1", "x", "gene", 101, 900, ".", "+", ".", "ID=g1"),
+            ("c1", "x", "mRNA", 101, 900, ".", "+", ".", "ID=t1;Parent=g1"),
+            ("c1", "x", "exon", 101, 900, ".", "+", ".", "Parent=t1"),
+            ("c1", "x", "five_prime_UTR", 101, 200, ".", "+", ".", "Parent=t1"),
+            ("c1", "x", "CDS", 301, 800, ".", "+", "0", "ID=c;Parent=t1"),
+            ("c1", "x", "ncRNA_gene", 2001, 2500, ".", "+", ".", "ID=g2"),
+            ("c1", "x", "lnc_RNA", 2001, 2500, ".", "+", ".", "ID=t2;Parent=g2"),
+            ("c1", "x", "exon", 2001, 2500, ".", "+", ".", "Parent=t2"),
+        ],
+    )
+    found, parts = genes.read_gene_models(path)
+    assert found == [("c1", 100, 900, "+")] and parts["five_prime_UTR"] == [("c1", 100, 200, "+")]
+    assert genes.read_stranded_starts(path) == [("c1", 100, "+"), ("c1", 2000, "+")]  # an annotation keeps both
+
+    # AUGUSTUS: gene and transcript rows hold a bare identifier; no exon rows, the coding segments are the exons.
+    path = write(
+        "augustus.gff",
+        [
+            ("c1", "AUGUSTUS", "gene", 101, 900, ".", "-", ".", "g1"),
+            ("c1", "AUGUSTUS", "transcript", 101, 900, ".", "-", ".", "g1.t1"),
+            ("c1", "AUGUSTUS", "CDS", 101, 300, ".", "-", "0", gtf("g1", "g1.t1")),
+            ("c1", "AUGUSTUS", "CDS", 501, 900, ".", "-", "0", gtf("g1", "g1.t1")),
+        ],
+    )
+    found, parts = genes.read_gene_models(path)
+    assert found == [("c1", 100, 900, "-")] and parts["five_prime_UTR"] == []
+    assert sorted(parts["exon"]) == [("c1", 100, 300, "-"), ("c1", 500, 900, "-")]
+
+
+def test_calls_take_the_strand_of_the_start_inside_them():
+    calls = [("c1", 0, 500, 0.9), ("c1", 1000, 2000, 0.8), ("c1", 3000, 3500, 0.7), ("c2", 0, 500, 0.6)]
+    starts = [("c1", 499, "-"), ("c1", 1200, "+"), ("c1", 1900, "-"), ("c1", 3500, "+"), ("c2", 10, "+")]
+    assert combine.call_strands(calls, starts) == ["-", ".", ".", "+"]  # both strands, or no start inside: unset

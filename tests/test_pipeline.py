@@ -85,6 +85,14 @@ def test_window_workflow(project, capsys):
     assert any(e["motif_counts"].get("AP1", 0) > 0 for e in payload["elements"])
     header = open(f"{prefix}.tsv").readline().split("\t")
     assert header[:4] == ["chrom", "start", "end", "label"]
+    assert all(len(line.rstrip("\n").split("\t")) == 6 for line in open(f"{prefix}.bed"))  # standard BED
+    peaks = [line.rstrip("\n").split("\t") for line in open(f"{prefix}.narrowPeak")]
+    assert len(peaks) == len(calls) and all(len(p) == 10 and p[7:9] == ["-1", "-1"] for p in peaks)
+    by_start = {e["start"]: e for e in payload["elements"]}
+    for p in peaks:  # the summit is an offset inside the interval, and the signal the peak probability
+        element = by_start[int(p[1])]
+        assert 0 <= int(p[9]) < int(p[2]) - int(p[1]) and int(p[1]) + int(p[9]) == element["summit"]
+        assert float(p[6]) == pytest.approx(element["score"], abs=1e-4) and int(p[4]) == round(1000 * element["score"])
     bedgraph = [line.split("\t") for line in open(f"{prefix}.element.bedgraph")]
     assert all(0 <= float(row[3]) <= 1 and int(row[1]) < int(row[2]) for row in bedgraph)
     assert all(int(a[2]) <= int(b[1]) for a, b in zip(bedgraph, bedgraph[1:]))

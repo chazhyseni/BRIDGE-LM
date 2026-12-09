@@ -113,12 +113,14 @@ bridge combine --fasta genome.fa --annotation annotation.gff3 --out calls/tss
 
 | Input | Combiner | Reads from the file |
 | --- | --- | --- |
-| `--genes GFF3` | `tss-genes` | `gene`, `exon`, `CDS` and `five_prime_UTR` rows, as Helixer writes them |
-| `--annotation GFF3_OR_GTF` | `tss-annotation` | the 5′ ends of `mRNA`, `transcript` and `lnc_RNA` rows |
+| `--genes GFF3_OR_GTF` | `tss-genes` | each gene with the exons, coding sequence and 5′ UTR of one transcript |
+| `--annotation GFF3_OR_GTF` | `tss-annotation` | the 5′ end of every transcript |
 
 The output directory holds `tss.bedgraph` (the score of every scored tile),
 `tss.bed` (the highest-scoring tiles, neighbours merged; the fifth column is
-the highest score of the interval, from 0 to 1000), `tiles.tsv.gz`
+the highest score of the interval, from 0 to 1000, and the sixth the strand
+of the gene start inside it, or `.` if there is none or one on each strand),
+`tiles.tsv.gz`
 (every scored tile with its inputs) and `combine.json`. A tile is scored if
 it is a complete 500 bp and at most 10% N; a tile absent from the output was
 not scored, which is not a negative prediction. `--call-fraction Q` (default
@@ -129,8 +131,15 @@ of the tiles of a mammal or zebrafish, 1–6% in fly, nematode and sea anemone,
 and 11–24% in *Arabidopsis* and two yeasts
 ([results.md §1](results.md#1-the-lattices)).
 
-Three things to know:
+Four things to know:
 
+- **Gene files of other tools are read; accuracy with them is unmeasured.** `--genes`
+  reads GFF3 and GTF as written by Helixer, AUGUSTUS, BRAKER, NCBI and
+  Ensembl. One transcript stands for each gene, the one with the longest
+  coding sequence. Its 5′ UTR is taken from the file if the file states
+  5′ UTRs, and otherwise is the exon sequence upstream of its first coding
+  base. The bundled combiner was trained on Helixer's output, and its
+  accuracy with the gene models of another tool has not been measured.
 - **Give the whole assembly.** Half of the combiner's inputs are ranks within
   the genome, so a single chromosome or a region is scored differently.
 - **Sequence names must match** between the FASTA file and the gene models.
@@ -367,10 +376,11 @@ which question: [methodology.md
 
 `bridge scan --out PREFIX` writes:
 
-- `PREFIX.bed`: `chrom, start, end, label, score×1000, ., peak probability, mean
-  probability, summit` (0-based, half-open). The first six columns are
-  standard BED and the last three are not; for a browser that reads BED
-  strictly, keep the first six (`cut -f1-6`);
+- `PREFIX.bed`: standard six-column BED, `chrom, start, end, label,
+  score×1000, .` (0-based, half-open);
+- `PREFIX.narrowPeak`: the same calls in ENCODE narrowPeak format, which adds
+  the peak probability and the summit as an offset from the start. For the
+  UCSC browser, put `track type=narrowPeak` on a first line;
 - `PREFIX.tsv`: `chrom, start, end, label, score, mean_score, summit, length,
   nearest_gene, tss_distance, motifs`;
 - `PREFIX.json`: the calls, the thresholds used and how they were set (with
@@ -385,7 +395,7 @@ classes may overlap. Regression detectors call no elements and write one
 on.
 
 `bridge combine --out DIR` writes, per target, `DIR/TARGET.bedgraph` (score of
-every tile) and `DIR/TARGET.bed` (`chrom, start, end, target, highest score` of
+every tile) and `DIR/TARGET.bed` (`chrom, start, end, target, highest score, strand` of
 the called tiles, neighbours merged), and once `DIR/tiles.tsv.gz` (every tile
 with its combined scores, detector probabilities, sequence descriptors and
 gene-model columns) and `DIR/combine.json` (tile count, threshold and number

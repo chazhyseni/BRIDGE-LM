@@ -203,7 +203,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--max-masked-fraction", type=float,
                    help="skip windows/bins of which more than this is soft-masked (lower-case) in the FASTA, "
                         "e.g. 0.5 for repeats; they are skipped as N-rich windows are (default: ignore masking)")
-    p.add_argument("--formats", default="bed,tsv,json", help="comma-separated outputs: bed, tsv, json")
+    p.add_argument("--formats", default="bed,narrowPeak,tsv,json",
+                   help="comma-separated outputs: bed, narrowPeak, tsv, json")
     p.add_argument("--bedgraph", action="store_true", help="also write per-class probability tracks")
     p.add_argument("--motifs", help="MEME or JASPAR motif file; hits are counted per element")
     p.add_argument("--motif-pvalue", type=float, default=1e-4, help="per-position motif p-value (default: 1e-4)")

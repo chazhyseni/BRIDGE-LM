@@ -216,7 +216,7 @@ def cmd_scan(args: argparse.Namespace) -> int:
     from . import output
 
     formats = names(args.formats)
-    unknown = sorted(set(formats) - {"bed", "tsv", "json"})
+    unknown = sorted(set(formats) - {"bed", "narrowPeak", "tsv", "json"})
     if unknown:
         raise SystemExit(f"error: unknown output format(s) {unknown}; choose from bed, tsv, json")
     detector = Detector.load(args.model, device=args.device)
@@ -326,7 +326,8 @@ def cmd_scan(args: argparse.Namespace) -> int:
             if fmt == "json":
                 output.write_json(handle, elements, stats)
             else:
-                {"bed": output.write_bed, "tsv": output.write_tsv}[fmt](handle, elements)
+                writers = {"bed": output.write_bed, "narrowPeak": output.write_narrowpeak, "tsv": output.write_tsv}
+                writers[fmt](handle, elements)
         written.append(str(path))
     if keep_tracks:
         first = 0 if detector.probe.is_regression else 1

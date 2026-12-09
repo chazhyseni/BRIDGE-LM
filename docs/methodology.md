@@ -370,8 +370,8 @@ detectors** apply the rules per class; **regression detectors** return a track.
 start sites from three kinds of columns: the probabilities of the three
 fine-tuned detectors, sequence descriptors (G+C, CpG observed/expected, share
 of soft-masked bases), and the position of the tile among gene models. Gene
-models come from a predictor run on the same assembly (`--genes`, a GFF3 file
-as Helixer writes it) or from an existing annotation (`--annotation`).
+models come from a predictor run on the same assembly (`--genes`, a GFF3 or
+GTF file) or from an existing annotation (`--annotation`).
 
 **Why.** A sequence detector does not know where genes are, and a gene
 predictor is trained to delimit transcripts, not to recognise active

@@ -392,7 +392,7 @@ class Evo2Encoder(WindowEncoder):
     """Evo 2 intermediate-layer embeddings (causal, single-nucleotide; requires the ``evo2`` package and CUDA)."""
 
     def __init__(self, model: str, layer: str, rc_average: bool = True, device: str | None = None,
-                 max_batch_tokens: int = 32768) -> None:
+                 max_batch_tokens: int = 32768, local_path: str | None = None) -> None:
         self._torch = require_torch()
         if device not in (None, "cuda", "cuda:0"):
             raise ValueError("Evo 2 always runs on the first visible GPU; select one with CUDA_VISIBLE_DEVICES")
@@ -406,7 +406,9 @@ class Evo2Encoder(WindowEncoder):
         self.layer = layer
         self.rc_average = rc_average
         self.max_batch_tokens = max_batch_tokens
-        self._evo = Evo2(model)
+        # ``local_path`` is a checkpoint file (.pt) for the architecture named by ``model``; without it the
+        # package downloads the weights. The path is a choice of this machine and is not saved with a detector.
+        self._evo = Evo2(model, local_path=local_path) if local_path else Evo2(model)
         probe = self._run(["ACGTACGTACGTACGT"])
         self._dim = int(probe.shape[1])
 

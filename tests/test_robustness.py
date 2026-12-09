@@ -227,7 +227,7 @@ def test_stride_is_validated_whatever_the_sequence_length():
 def test_tsv_rows_keep_their_columns_when_names_contain_whitespace(tmp_path):
     import io
 
-    from bridge.output import TSV_COLUMNS, write_bed, write_tsv
+    from bridge.output import TSV_COLUMNS, write_bed, write_narrowpeak, write_tsv
 
     element = Element("chr 1", 0, 10, "e", 0.9, 0.8, 5, {"nearest_gene": "Alpha\tBeta\nGamma", "tss_distance": 3})
     handle = io.StringIO()
@@ -237,7 +237,10 @@ def test_tsv_rows_keep_their_columns_when_names_contain_whitespace(tmp_path):
     assert "Alpha Beta Gamma" in rows[1]
     handle = io.StringIO()
     write_bed(handle, [element])
-    assert len(handle.getvalue().rstrip("\n").split("\t")) == 9
+    assert len(handle.getvalue().rstrip("\n").split("\t")) == 6
+    handle = io.StringIO()
+    write_narrowpeak(handle, [element])
+    assert handle.getvalue().rstrip("\n").split("\t")[4:] == ["900", ".", "0.9000", "-1", "-1", "5"]
 
 
 def test_nonfinite_motif_entries_and_bad_annotation_intervals_are_rejected(tmp_path):

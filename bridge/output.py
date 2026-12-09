@@ -1,4 +1,4 @@
-"""Writers for scan results: BED, TSV, JSON and bedGraph."""
+"""Writers for scan results: BED, narrowPeak, TSV, JSON and bedGraph."""
 
 from __future__ import annotations
 
@@ -36,11 +36,20 @@ def _field(value: object) -> str:
 
 
 def write_bed(handle: TextIO, elements: Iterable[Element]) -> None:
-    """BED6 with the peak probability scaled to 0-1000, plus peak, mean and summit columns."""
+    """Standard six-column BED: the score is the peak probability scaled to 0-1000, the strand is unset."""
+    for e in elements:
+        handle.write(f"{_field(e.chrom)}\t{e.start}\t{e.end}\t{_field(e.label)}\t{int(round(1000 * e.score))}\t.\n")
+
+
+def write_narrowpeak(handle: TextIO, elements: Iterable[Element]) -> None:
+    """ENCODE narrowPeak (BED6+4): signalValue is the peak probability and ``peak`` the summit's offset from the start.
+
+    The format's pValue and qValue columns are -1, its value for "not used": a probability is neither.
+    """
     for e in elements:
         handle.write(
             f"{_field(e.chrom)}\t{e.start}\t{e.end}\t{_field(e.label)}\t{int(round(1000 * e.score))}\t.\t"
-            f"{e.score:.4f}\t{e.mean_score:.4f}\t{e.summit}\n"
+            f"{e.score:.4f}\t-1\t-1\t{e.summit - e.start}\n"
         )
 
 

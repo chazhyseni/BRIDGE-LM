@@ -426,8 +426,8 @@ revision (recorded in each detector's `probe.json`), and for these
 `--encoder-option model=/local/dir` loads a local copy instead. Several of them
 execute model code from the Hub on load (`trust_remote_code`); pinning fixes
 that code to the validated revision. Evo 2 and AlphaGenome weights are fetched
-by their own packages; BRIDGE-LM offers no option to pin or redirect them.
-PyTorch 2.6 or later is required.
+by their own packages, unpinned; local copies: `--encoder-option
+local_path=FILE.pt` (Evo 2), `checkpoint_path=DIR` (AlphaGenome). PyTorch ≥ 2.6.
 
 ## Verification
 

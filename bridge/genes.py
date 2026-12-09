@@ -3,11 +3,13 @@
 A gene model places a transcript's 5' end, its coding sequence and its introns on the genome. A promoter lies
 at a 5' end, and distal elements lie away from them, so the position of a tile among the gene models of its
 chromosome is evidence about what the tile is. The gene models can be predicted from the assembly alone
-(Helixer writes the GFF3 read here) or come from an existing annotation.
+(Helixer writes the GFF3 the bundled combiner was trained on; GFF3 and GTF of other tools are read too) or
+come from an existing annotation.
 """
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import numpy as np
@@ -20,54 +22,195 @@ GENE_FEATURES = ["d5", "signed5", "d_cds", "genic", "cds", "utr5", "intron", "d_
 nearest 5'-facing end of a coding segment; the tile's share inside a gene, coding sequence, 5' UTR and intron;
 distance to the nearest gene for tiles outside every gene; the number of genes that start within 50 kb."""
 PARTS = ("CDS", "five_prime_UTR", "exon")
-TRANSCRIPTS = ("mRNA", "transcript", "lnc_RNA")
+TRANSCRIPTS = ("mRNA", "transcript", "lnc_RNA", "noncoding_transcript")
+UTR5 = ("five_prime_UTR", "five_prime_utr", "5'-UTR", "5UTR")
+UTR_OTHER = ("three_prime_UTR", "three_prime_utr", "3'-UTR", "3UTR", "UTR")
+_GTF_ATTRIBUTE = re.compile(r'(\w+) "([^"]*)"')
 
 
-def read_gene_models(path: str | Path) -> tuple[list[tuple], dict[str, list[tuple]]]:
-    """Genes and their parts from a GFF3 file, as ``(chromosome, start, end, strand)`` with 0-based starts.
+class _Transcript:
+    """Rows of one transcript: ``kind`` -> [(chromosome, start, end)], 0-based half-open."""
 
-    ``gene`` rows give the gene bodies; ``CDS``, ``five_prime_UTR`` and ``exon`` rows give the parts.
-    Rows without a strand are left out: every gene column depends on which end of a gene is its 5' end.
+    def __init__(self) -> None:
+        self.gene: str | None = None
+        self.span: tuple | None = None  # (chromosome, start, end, strand) of the transcript's own row
+        self.parts: dict[str, list[tuple]] = {"exon": [], "CDS": [], "utr5": [], "utr": []}
+        self.strand: str | None = None
+        self.named = False  # its own row has a transcript type
+
+    def add(self, kind: str, chrom: str, start: int, end: int, strand: str) -> None:
+        self.parts[kind].append((chrom, start, end))
+        self.strand = self.strand or (strand if strand in ("+", "-") else None)
+
+    def extent(self) -> tuple | None:
+        rows = [r for rows in self.parts.values() for r in rows]
+        if self.span is not None:
+            return self.span
+        if not rows or self.strand is None:
+            return None
+        return (rows[0][0], min(r[1] for r in rows), max(r[2] for r in rows), self.strand)
+
+    def exons(self) -> list[tuple]:
+        """Exon rows; where a file gives none, the coding and untranslated segments, which are the known exons."""
+        return self.parts["exon"] or self.parts["CDS"] + self.parts["utr5"] + self.parts["utr"]
+
+    def utr5(self, strand: str) -> list[tuple]:
+        """Exonic sequence upstream of the first coding base, in the transcript's direction. None without CDS."""
+        if not self.parts["CDS"]:
+            return []
+        if strand == "+":
+            first = min(r[1] for r in self.parts["CDS"])
+            return [(c, a, min(b, first)) for c, a, b in self.exons() if a < first]
+        first = max(r[2] for r in self.parts["CDS"])
+        return [(c, max(a, first), b) for c, a, b in self.exons() if b > first]
+
+
+def _parse(path: str | Path) -> tuple[dict[str, tuple], dict[str, _Transcript], bool]:
+    """Gene rows by identifier, transcripts by identifier, and whether the file states 5' UTRs itself.
+
+    Reads GFF3 (``ID``/``Parent``), GTF (``gene_id``/``transcript_id``) and the AUGUSTUS form of GTF, in which
+    gene and transcript rows carry a bare identifier. A feature becomes a transcript by having exon, CDS or UTR
+    rows; its gene is the ``gene`` row it points to. Transcripts of other gene-level features (``ncRNA_gene``,
+    ``pseudogene``) are left out, as those features are.
     """
-    genes: list[tuple] = []
-    parts: dict[str, list[tuple]] = {name: [] for name in PARTS}
+    genes: dict[str, tuple] = {}
+    transcripts: dict[str, _Transcript] = {}
+    other: dict[str, list[str]] = {}  # identifier of any other feature -> its parents
+    explicit_utr5 = False
     with _open_text(path) as handle:
-        for line in handle:
-            if line.startswith("##FASTA"):
+        for number, line in enumerate(handle, 1):
+            if line.startswith(("##FASTA", ">")):
                 break
             if line.startswith("#") or not line.strip():
                 continue
             f = line.rstrip("\r\n").split("\t")
             if len(f) < 9:
-                raise ValueError(f"{path}: expected 9 tab-separated GFF3 columns, found {len(f)}")
-            if f[6] not in ("+", "-"):
+                raise ValueError(f"{path}, line {number}: expected 9 tab-separated GFF3/GTF columns, found {len(f)}")
+            kind, strand, text = f[2], f[6], f[8].strip()
+            try:
+                chrom, start, end = f[0], int(f[3]) - 1, int(f[4])
+            except ValueError:
+                raise ValueError(f"{path}, line {number}: start and end must be integers") from None
+            if end <= start:
                 continue
-            row = (f[0], int(f[3]) - 1, int(f[4]), f[6])
-            if f[2] == "gene":
-                genes.append(row)
-            elif f[2] in parts:
-                parts[f[2]].append(row)
+            gtf = 'gene_id "' in text or 'transcript_id "' in text
+            gff3 = not gtf and "=" in text
+            if gtf:
+                pairs = dict(_GTF_ATTRIBUTE.findall(text))
+                ident = pairs.get("gene_id") if kind == "gene" else pairs.get("transcript_id")
+                if ident is None and kind in TRANSCRIPTS:
+                    ident = f"line {number}"  # a transcript row without transcript_id still marks a start
+                parents = [pairs["transcript_id"]] if pairs.get("transcript_id") else []
+                gene_of = pairs.get("gene_id")
+            elif gff3:
+                pairs = dict(item.split("=", 1) for item in text.split(";") if "=" in item)
+                ident, gene_of = pairs.get("ID"), None
+                parents = [p for p in pairs.get("Parent", "").split(",") if p]
+            else:  # AUGUSTUS: gene and transcript rows hold the identifier alone
+                ident, parents, gene_of = text.rstrip(";") or None, [], None
+                if kind != "gene" and ident:
+                    parents = [ident]
+            if kind == "gene":
+                if strand in ("+", "-") and ident:
+                    known = genes.get(ident)
+                    genes[ident] = (chrom, min(start, known[1]), max(end, known[2]), strand) if known else (
+                        chrom, start, end, strand)
+                elif ident:
+                    other[ident] = []
+                continue
+            part = "exon" if kind == "exon" else "CDS" if kind in ("CDS", "stop_codon") else (
+                "utr5" if kind in UTR5 else "utr" if kind in UTR_OTHER else None)
+            if part is None:  # a transcript row, or a feature this module does not use
+                if not ident:
+                    continue
+                if gff3:
+                    other[ident] = parents
+                elif kind not in TRANSCRIPTS:  # GTF: a row is a transcript by its type
+                    continue
+                if strand in ("+", "-"):
+                    t = transcripts.setdefault(ident, _Transcript())
+                    t.span, t.strand, t.named = (chrom, start, end, strand), strand, kind in TRANSCRIPTS
+                    t.gene = t.gene or gene_of
+                continue
+            explicit_utr5 = explicit_utr5 or part == "utr5"
+            for parent in parents:
+                t = transcripts.setdefault(parent, _Transcript())
+                t.add(part, chrom, start, end, strand)
+                t.gene = t.gene or gene_of
+    for ident, t in transcripts.items():  # GFF3: the gene of a transcript is the gene row it points to
+        if t.gene is None:
+            parents = other.get(ident)
+            if ident in genes:  # parts attached to the gene row itself
+                t.gene = ident
+            elif parents is None or not parents:
+                t.gene = ident  # no gene row at all: the transcript stands for its gene
+            else:
+                t.gene = next((p for p in parents if p in genes), None)
+    used = {ident: t for ident, t in transcripts.items() if t.named or any(t.parts.values())}
+    return genes, used, explicit_utr5
+
+
+def read_gene_models(path: str | Path) -> tuple[list[tuple], dict[str, list[tuple]]]:
+    """Genes and their parts from a GFF3 or GTF file, as ``(chromosome, start, end, strand)`` with 0-based starts.
+
+    One transcript stands for each gene, the one with the longest coding sequence, as a gene predictor writes
+    one. Its exons, coding segments and 5' UTR are the parts. The 5' UTR is taken from the file if the file
+    states 5' UTRs, and otherwise is the exonic sequence upstream of the transcript's first coding base. A gene
+    without a ``gene`` row spans its transcripts. Genes without a strand are left out: every gene column depends
+    on which end of a gene is its 5' end.
+    """
+    rows, transcripts, explicit_utr5 = _parse(path)
+    by_gene: dict[str, list[_Transcript]] = {}
+    for t in transcripts.values():
+        if t.gene is not None and any(t.parts.values()):
+            by_gene.setdefault(t.gene, []).append(t)
+    genes: list[tuple] = []
+    parts: dict[str, list[tuple]] = {name: [] for name in PARTS}
+
+    def length(segments: list[tuple]) -> int:
+        return sum(b - a for _, a, b in segments)
+
+    for ident in list(rows) + [g for g in by_gene if g not in rows]:
+        mine = by_gene.get(ident, [])
+        gene = rows.get(ident)
+        if gene is None:  # no gene row: the span of the transcripts
+            spans = [e for e in (t.extent() for t in mine) if e is not None]
+            if not spans:
+                continue
+            gene = (spans[0][0], min(e[1] for e in spans), max(e[2] for e in spans), spans[0][3])
+        genes.append(gene)
+        if not mine:
+            continue
+        strand = gene[3]
+        chosen = max(mine, key=lambda t: (length(t.parts["CDS"]), length(t.exons())))
+        parts["CDS"] += [(c, a, b, strand) for c, a, b in chosen.parts["CDS"]]
+        parts["exon"] += [(c, a, b, strand) for c, a, b in chosen.exons()]
+        utr5 = chosen.parts["utr5"] if explicit_utr5 else chosen.utr5(strand)
+        parts["five_prime_UTR"] += [(c, a, b, strand) for c, a, b in utr5 if b > a]
     if not genes:
-        raise ValueError(f"{path}: no 'gene' rows with a strand; a GFF3 file of gene models is expected")
+        raise ValueError(f"{path}: no gene with a strand; a GFF3 or GTF file of gene models is expected")
     return genes, parts
+
+
+def read_stranded_starts(path: str | Path) -> list[tuple]:
+    """The 5' end of every transcript of a GFF3 or GTF annotation, as ``(chromosome, position, strand)``."""
+    _, transcripts, _ = _parse(path)
+    found = set()
+    for t in transcripts.values():
+        extent = t.extent()
+        if extent is not None:
+            chrom, start, end, strand = extent
+            found.add((chrom, start if strand == "+" else end - 1, strand))
+    if not found:
+        raise ValueError(f"{path}: no transcript with a strand")
+    return sorted(found)
 
 
 def read_transcript_starts(path: str | Path) -> dict[str, np.ndarray]:
     """Sorted 5' ends (0-based) of the transcripts of a GFF3 or GTF annotation, per chromosome."""
     found: dict[str, set[int]] = {}
-    with _open_text(path) as handle:
-        for line in handle:
-            if line.startswith("##FASTA"):
-                break
-            if line.startswith("#") or not line.strip():
-                continue
-            f = line.rstrip("\r\n").split("\t")
-            if len(f) < 9:
-                raise ValueError(f"{path}: expected 9 tab-separated GFF3/GTF columns, found {len(f)}")
-            if f[2] in TRANSCRIPTS and f[6] in ("+", "-"):
-                found.setdefault(f[0], set()).add(int(f[3]) - 1 if f[6] == "+" else int(f[4]) - 1)
-    if not found:
-        raise ValueError(f"{path}: no transcript rows with a strand ({', '.join(TRANSCRIPTS)})")
+    for chrom, position, _ in read_stranded_starts(path):
+        found.setdefault(chrom, set()).add(position)
     return {chrom: np.array(sorted(points), dtype=np.int64) for chrom, points in found.items()}
 
 

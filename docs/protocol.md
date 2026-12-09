@@ -194,3 +194,34 @@ best single input of the same tier on the independent test species: the 95%
 interval of the difference, averaged over those species, must lie above zero.
 The best single input and the combination to be tested are the ones that did
 best on the leave-one-out species.
+
+## 10. Scripts and versions
+
+The scripts are in [`scripts/lattice/`](../scripts/lattice), and those that
+draw the figures in [`scripts/figures/`](../scripts/figures). They read and
+write under the directory named by `BRIDGE_BENCH`. Steps that run models on
+a GPU were run as jobs; everything after them runs on a CPU.
+
+| Step | Script | What it does |
+| --- | --- | --- |
+| lattice | `lattice_layout.py`, `lattice_build.py`, `tss_reference.py` | places the blocks, cuts the tiles, applies the reference-start rule, labels accessible chromatin |
+| enhancer labels | `enh_labels.py` | context check and candidate labels ([results.md §2](results.md#2-labels)) |
+| training tables | `tilelab.py`, `train_tiles.py` | labels the tiles of the training species and samples the tables |
+| detectors | `ft2_job.py` | fine-tunes one detector per feature with a species left out, or on all, and scores lattice tiles |
+| frozen models | `lattice_job.py`, `kmer_embed.py` | representations per tile |
+| gene models | `genegeo.py` | gene columns per tile, through `bridge.genes` |
+| probes | `lprobe.py`, `ltrain.py` | probes on the reference tables and on lattice tiles of the other species |
+| combiners | `lstack.py`, `export_combiners.py` | gradient-boosted trees with one species left out; the bundled combiners |
+| scoring | `leval.py`, `base0.py`, `lres.py`, `lcompare.py`, `lpairs.py`, `lseeds.py`, `lreport.py` | AP, block resampling, paired differences, seed spread, the tables of [results.md](results.md) |
+| independent test species | `lsealed.py` | the methods and comparisons of results.md §7 |
+| Borzoi's held-out fold | `lborzoi.py` | human and mouse tiles outside Borzoi's training regions (results.md §8) |
+| reporter sets | `func_windows.py`, `func_job.py`, `func2_job.py`, `lfunc.py`, `lvista.py` | windows, model runs and scores for VISTA and DeepSTARR |
+
+Gene prediction used Helixer 0.3.8 with HelixerPost 0.4.0 and the released
+models `vertebrate_v0.3_m_0080`, `invertebrate_v0.3_m_0100`,
+`land_plant_v0.3_a_0080` and `fungi_v0.3_a_0100`, on each block with 200 kb
+of flanking sequence. Atlas files were taken from
+`http://singlecelldb.com/EnhancerAtlas3/DataProcess/download/enhancer/` and
+registry files from `https://downloads.wenglab.org/Registry-V4/` on
+2026-12-08. AP gives tied tiles one shared threshold, and
+`tests/test_lattice_eval.py` checks that no measure depends on their order.

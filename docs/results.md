@@ -441,6 +441,15 @@ relatives of test species: pig for cattle, *Eutrema* for *Arabidopsis*, and
 budding yeast with four yeasts of its subphylum for *Candida*.
 *Nematostella* has no relative closer than another animal phylum.
 
+**Borzoi on regions it did not train on.** Borzoi held one eighth of the
+human and mouse genomes out of training. In human, 12,600 tiles in 7 of the
+45 blocks lie there and touch no training input. On them the probe with
+Borzoi exceeds the detector for open distal tiles by +0.342 (+0.214 to
++0.422), against +0.334 on all tiles: its advantage in human does not come
+from having trained on the regions scored. For enhancer candidates it stays
+below the detector (−0.080, −0.139 to −0.011). The mouse lattice has 37 open
+positives in 5 held-out blocks, too few to tell (+0.334, +0.249 to +0.996).
+
 ## 9. What is established and what is not
 
 Established in both groups of species:
@@ -470,30 +479,5 @@ Not established:
 
 ## 10. How the numbers were produced
 
-The scripts are in [`scripts/lattice/`](../scripts/lattice), and those that
-draw the figures in [`scripts/figures/`](../scripts/figures). They read and
-write under the directory named by `BRIDGE_BENCH`. Steps that run models on
-a GPU were run as jobs; everything after them runs on a CPU.
-
-| Step | Script | What it does |
-| --- | --- | --- |
-| lattice | `lattice_layout.py`, `lattice_build.py`, `tss_reference.py` | places the blocks, cuts the tiles, applies the reference-start rule, labels accessible chromatin |
-| enhancer labels | `enh_labels.py` | context check and candidate labels (§2) |
-| training tables | `tilelab.py`, `train_tiles.py` | labels the tiles of the training species and samples the tables |
-| detectors | `ft2_job.py` | fine-tunes one detector per feature with a species left out, or on all, and scores lattice tiles |
-| frozen models | `lattice_job.py`, `kmer_embed.py` | representations per tile |
-| gene models | `genegeo.py` | gene columns per tile, through `bridge.genes` |
-| probes | `lprobe.py`, `ltrain.py` | probes on the reference tables and on lattice tiles of the other species |
-| combiners | `lstack.py`, `export_combiners.py` | gradient-boosted trees with one species left out; the bundled combiners |
-| scoring | `leval.py`, `base0.py`, `lres.py`, `lcompare.py`, `lpairs.py`, `lseeds.py`, `lreport.py` | AP, block resampling, paired differences, seed spread, the tables of this page |
-| independent test species | `lsealed.py` | the methods and comparisons of §7 |
-| reporter sets | `func_windows.py`, `func_job.py`, `func2_job.py`, `lfunc.py`, `lvista.py` | windows, model runs and scores for VISTA and DeepSTARR |
-
-Gene prediction used Helixer 0.3.8 with HelixerPost 0.4.0 and the released
-models `vertebrate_v0.3_m_0080`, `invertebrate_v0.3_m_0100`,
-`land_plant_v0.3_a_0080` and `fungi_v0.3_a_0100`, on each block with 200 kb
-of flanking sequence. Atlas files were taken from
-`http://singlecelldb.com/EnhancerAtlas3/DataProcess/download/enhancer/` and
-registry files from `https://downloads.wenglab.org/Registry-V4/` on
-2026-12-08. AP gives tied tiles one shared threshold, and
-`tests/test_lattice_eval.py` checks that no measure depends on their order.
+The scripts, tool versions and download dates behind every number are listed
+in [protocol.md §10](protocol.md#10-scripts-and-versions).
