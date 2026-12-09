@@ -113,11 +113,16 @@ The reasoning behind each step: [docs/methodology.md](docs/methodology.md).
 
 ## How accurate it is
 
-Accuracy was measured on eleven species, always with models that had not
-been trained on the species being tested. For the first eight species in the
-tables, the species was removed from training and the models were retrained.
-Cattle, the sea anemone *Nematostella* and the yeast *Candida* (marked †)
-were never used in training.
+Accuracy was measured on eleven species. The detectors and combiners of
+BRIDGE-LM were never trained on the species they were tested on: for the
+first eight species in the tables, the species was removed from training and
+the models were retrained, and cattle, the sea anemone *Nematostella* and the
+yeast *Candida* (marked †) were not in the training data at all.
+
+Two models that BRIDGE-LM builds on were trained by others and are not
+covered by this: Borzoi was trained on human and mouse assays, and the gene
+predictor Helixer on annotations of all eleven species. Values that depend
+on them are marked or discussed below.
 
 In each genome, 20 to 45 Mb chosen at random (the whole genome for the two
 yeasts) were cut into 500 bp windows, and each method ranked the windows. The
