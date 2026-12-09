@@ -6,6 +6,8 @@ Species come from three places: the reference annotations of scripts/reference (
 `grass`) and directories in the layout of `layout` (genome.fa, chroms.txt, tss.bed, annot_tss.bed, open/*.bed).
 """
 
+from __future__ import annotations
+
 import gzip
 import json
 import os
