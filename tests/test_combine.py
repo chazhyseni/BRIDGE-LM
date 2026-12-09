@@ -317,6 +317,8 @@ def test_gene_models_of_other_tools(tmp_path):
     bare.write_text("".join(f"c1\tx\t{kind}\t{a}\t{b}\t.\t+\t.\t{attributes}\n" for kind, a, b, attributes in rows))
     spans, pieces = genes.read_gene_models(bare)
     assert spans == [("c1", 600, 2000, "+")] and pieces["five_prime_UTR"] == [("c1", 600, 700, "+")]
+    bare.write_text("".join(f"c1\tx\t{kind}\t{a}\t{b}\t.\t+\t.\t{attributes}\n" for kind, a, b, attributes in rows[:3]))
+    assert genes.read_gene_models(bare)[0] == spans  # alone, the transcript has the same span
     assert sorted(parts["five_prime_UTR"]) == [("c1", 100, 250, "+"), ("c1", 2700, 2900, "-")]
     assert ("c1", 150, 300, "+") not in parts["exon"] and ("c1", 4000, 4500, "+") in parts["exon"]
     assert genes.read_stranded_starts(path) == [

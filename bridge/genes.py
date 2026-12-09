@@ -36,6 +36,7 @@ class _Transcript:
         self.span: tuple | None = None  # (chromosome, start, end, strand) of the transcript's own row
         self.parts: dict[str, list[tuple]] = {"exon": [], "CDS": [], "utr5": [], "utr": []}
         self.strand: str | None = None
+        self.direct = False  # its parts are attached to the gene row itself
         self.named = False  # its own row has a transcript type
 
     def add(self, kind: str, chrom: str, start: int, end: int, strand: str) -> None:
@@ -138,6 +139,7 @@ def _parse(path: str | Path) -> tuple[dict[str, tuple], dict[str, _Transcript], 
                 t.add(part, chrom, start, end, strand)
                 t.gene = t.gene or gene_of
     for ident, t in transcripts.items():  # GFF3: the gene of a transcript is the gene row it points to
+        t.direct = ident in genes  # parts attached to the gene row itself, not to a transcript
         if t.gene is None:
             parents = other.get(ident)
             if ident in genes:  # parts attached to the gene row itself
@@ -180,8 +182,8 @@ def read_gene_models(path: str | Path) -> tuple[list[tuple], dict[str, list[tupl
         # The span, like the parts, is that of the chosen transcript: another isoform that begins further
         # upstream must not move the gene's 5' end away from the 5' UTR and coding start reported with it.
         chosen = max(mine, key=lambda t: (length(t.parts["CDS"]), length(t.exons())))
-        # A single transcript without a row of its own (parts attached to the gene row) spans the gene row.
-        extent = None if gene is not None and len(mine) == 1 and chosen.span is None else chosen.extent()
+        # Parts attached to the gene row itself are no transcript of their own: the gene row is their span.
+        extent = None if gene is not None and chosen.direct else chosen.extent()
         if extent is None and gene is None:
             continue
         strand = gene[3] if gene is not None else extent[3]
