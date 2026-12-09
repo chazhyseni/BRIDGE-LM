@@ -188,8 +188,8 @@ def test_combine_scores_a_synthetic_genome(tmp_path, capsys):
     assert json.loads((out / "combine.json").read_text())["element"]["calls"] == len(called)
 
     # Arguments are checked before any detector runs, and the two ways of naming one target twice are refused.
-    for bad, message in ((0.0, "between 0 and 1"), (1.5, "between 0 and 1")):
-        with pytest.raises(ValueError, match=message):
+    for bad in (0.0, 1.0, 1.5):
+        with pytest.raises(ValueError, match="between 0 and 1"):
             combine.run(fasta, tmp_path / "bad", [tmp_path / "demo"], genes=gff, call_fraction=bad, device="cpu")
     assert not (tmp_path / "bad").exists()
     with pytest.raises(ValueError, match="same target"):
