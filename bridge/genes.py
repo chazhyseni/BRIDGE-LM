@@ -27,23 +27,28 @@ def read_gene_models(path: str | Path) -> tuple[list[tuple], dict[str, list[tupl
     """Genes and their parts from a GFF3 file, as ``(chromosome, start, end, strand)`` with 0-based starts.
 
     ``gene`` rows give the gene bodies; ``CDS``, ``five_prime_UTR`` and ``exon`` rows give the parts.
+    Rows without a strand are left out: every gene column depends on which end of a gene is its 5' end.
     """
     genes: list[tuple] = []
     parts: dict[str, list[tuple]] = {name: [] for name in PARTS}
     with _open_text(path) as handle:
         for line in handle:
+            if line.startswith("##FASTA"):
+                break
             if line.startswith("#") or not line.strip():
                 continue
-            f = line.rstrip("\n").split("\t")
+            f = line.rstrip("\r\n").split("\t")
             if len(f) < 9:
                 raise ValueError(f"{path}: expected 9 tab-separated GFF3 columns, found {len(f)}")
+            if f[6] not in ("+", "-"):
+                continue
             row = (f[0], int(f[3]) - 1, int(f[4]), f[6])
             if f[2] == "gene":
                 genes.append(row)
             elif f[2] in parts:
                 parts[f[2]].append(row)
     if not genes:
-        raise ValueError(f"{path}: no 'gene' rows; a GFF3 file of gene models is expected")
+        raise ValueError(f"{path}: no 'gene' rows with a strand; a GFF3 file of gene models is expected")
     return genes, parts
 
 
@@ -56,13 +61,13 @@ def read_transcript_starts(path: str | Path) -> dict[str, np.ndarray]:
                 break
             if line.startswith("#") or not line.strip():
                 continue
-            f = line.rstrip("\n").split("\t")
+            f = line.rstrip("\r\n").split("\t")
             if len(f) < 9:
                 raise ValueError(f"{path}: expected 9 tab-separated GFF3/GTF columns, found {len(f)}")
-            if f[2] in TRANSCRIPTS:
+            if f[2] in TRANSCRIPTS and f[6] in ("+", "-"):
                 found.setdefault(f[0], set()).add(int(f[3]) - 1 if f[6] == "+" else int(f[4]) - 1)
     if not found:
-        raise ValueError(f"{path}: no transcript rows ({', '.join(TRANSCRIPTS)})")
+        raise ValueError(f"{path}: no transcript rows with a strand ({', '.join(TRANSCRIPTS)})")
     return {chrom: np.array(sorted(points), dtype=np.int64) for chrom, points in found.items()}
 
 
@@ -138,11 +143,19 @@ def tile_features(
         X[m, 2] = _gap(np.array(sorted(a if strand == "+" else b - 1 for a, b, strand in cds), dtype=np.int64), s, e)
         body = [(a, b) for a, b, _ in here]
         inside = _cover(body, s, e)
-        exon = _cover([(a, b) for a, b, _ in part_rows["exon"].get(c, [])], s, e)
+        exons = [(a, b) for a, b, _ in part_rows["exon"].get(c, [])]
+        exon = _cover(exons, s, e)
+        if body:  # a gene given without exons has no known introns: only genes that hold an exon count
+            a0, b0 = np.array(body, dtype=np.int64).T
+            split = [body[k] for k in np.flatnonzero(_cover(exons, a0, b0) > 0)]
+        else:
+            split = []
         X[m, 3] = inside / width[m]
         X[m, 4] = _cover([(a, b) for a, b, _ in cds], s, e) / width[m]
         X[m, 5] = _cover([(a, b) for a, b, _ in part_rows["five_prime_UTR"].get(c, [])], s, e) / width[m]
-        X[m, 6] = np.maximum(inside - exon, 0) / width[m]
+        X[m, 6] = np.maximum(_cover(split, s, e) - exon, 0) / width[m]
+        # A gene's right boundary is the base after its last one. The bundled combiners were trained on this
+        # column as it is, so the convention is part of their input.
         bounds = np.array(sorted([a for a, _ in body] + [b for _, b in body]), dtype=np.int64)
         X[m, 7] = np.where(inside > 0, 0, _gap(bounds, s, e))
         starts = np.array(sorted(a for a, _ in body), dtype=np.int64)

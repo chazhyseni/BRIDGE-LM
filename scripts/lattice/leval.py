@@ -11,7 +11,7 @@ import numpy as np
 BENCH = Path(os.environ.get("BRIDGE_BENCH", "bench"))  # working directory: reference tables, caches, job outputs
 ROOT = BENCH / "lattice"
 SPECIES = ["human", "mouse", "rat", "zebrafish", "fly", "worm", "arabidopsis", "budding_yeast"]
-SEALED = ["cattle", "nematostella", "candida"]  # scored once, after the methods were fixed (protocol §5)
+SEALED = ["cattle", "nematostella", "candida"]  # the independent test species (protocol §5)
 TARGETS = ("tss", "open", "open_distal")
 
 

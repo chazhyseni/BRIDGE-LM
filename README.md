@@ -84,15 +84,7 @@ behind this table:
 
 ## How it works
 
-```mermaid
-flowchart LR
-    G[genome FASTA] --> D[detectors:<br/>start site, accessible chromatin,<br/>enhancer candidate]
-    G --> H[gene predictor<br/>or existing annotation]
-    D -->|score per 500 bp| S[bridge scan:<br/>BED calls and bedGraph tracks]
-    D --> C[combiner]
-    H -->|gene models| C
-    C --> T[bridge combine:<br/>start-site calls and track]
-```
+![A genome is read by three sequence detectors and, for start sites, joined with gene models by a combiner; bridge scan and bridge combine write BED and bedGraph files](docs/figures/overview.svg)
 
 1. **Detectors read the sequence.** A detector is a DNA language model
    (GENERator-v2, pre-trained on eukaryotic genomes) that has been fine-tuned
@@ -106,79 +98,57 @@ flowchart LR
    lands in the same 500 bp window as the true start site for only 41–83% of
    start sites, depending on the species.
 
-For mammals there are additional detectors that include Borzoi, a model
-trained on human and mouse assay tracks.
+The figure below shows the three on real data: 80 kb of the fruit fly genome,
+scored by models trained without fly. The grey bands mark the windows that
+hold a start site mapped by experiment.
 
-The reasoning behind each step: [docs/methodology.md](docs/methodology.md).
+![Four tracks over 80 kb of fly chromosome X: mapped start sites, predicted genes, the score of the sequence detector, and the score of the detector joined with the gene models](docs/figures/example-locus.svg)
+
+1. The detector scores a window highly where no gene begins. The combination
+   lowers it.
+2. The detector scores a true start site low. A predicted gene begins there,
+   and the combination raises it.
+3. A gene is predicted to begin where no start site was mapped. The
+   combination scores it highly, which counts as an error in the tests.
+4. A mapped start site lies inside a predicted gene, far from any predicted
+   gene start. Neither method finds it.
+
+This stretch was picked because both methods are as accurate on it as on the
+fly genome as a whole, not because it looks good.
+
+For mammals there are additional detectors that include Borzoi, a model
+trained on human and mouse assay tracks. How each step works and why:
+[docs/methodology.md](docs/methodology.md).
 
 ## How accurate it is
 
 Accuracy was measured on eleven species. The detectors and combiners of
-BRIDGE-LM were never trained on the species they were tested on: for the
-first eight species in the tables, the species was removed from training and
-the models were retrained, and cattle, the sea anemone *Nematostella* and the
-yeast *Candida* (marked †) were not in the training data at all.
-
-Two models that BRIDGE-LM builds on were trained by others and are not
-covered by this: Borzoi was trained on human and mouse assays, and the gene
-predictor Helixer on annotations of all eleven species. Values that depend
-on them are marked or discussed below.
+BRIDGE-LM were never trained on the species they were tested on. Eight
+species were each removed from training in turn, with the models retrained;
+cattle, a sea anemone (*Nematostella*) and the yeast *Candida* were not in
+the training data at all.
 
 In each genome, 20 to 45 Mb chosen at random (the whole genome for the two
 yeasts) were cut into 500 bp windows, and each method ranked the windows. The
-tables give **average precision** (AP): 1.0 means every window with a true
-element is ranked above every window without one, and a random ranking scores
-the share of windows that hold an element (column "Random").
+figures give **average precision**: 1 means every window with a true element
+is ranked above every window without one, and a random ranking scores the
+share of windows that hold an element (grey tick). The test is drawn step by
+step in [docs/protocol.md](docs/protocol.md).
 
-**Transcription start sites**
-
-| Species | Random | Detector | Predicted gene start | Detector and predicted genes | Annotated start | Detector and annotation |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| human | 0.005 | 0.56 | 0.46 | 0.63 | 0.50 | 0.69 |
-| mouse | 0.004 | 0.56 | 0.30 | 0.59 | 0.54 | 0.75 |
-| rat | 0.002 | 0.57 | 0.31 | 0.57 | 0.52 | 0.68 |
-| zebrafish | 0.004 | 0.27 | 0.17 | 0.40 | 0.39 | 0.50 |
-| fly | 0.057 | 0.49 | 0.70 | 0.80 | 0.81 | 0.85 |
-| worm | 0.036 | 0.18 | 0.13 | 0.28 | 0.12 | 0.25 |
-| *Arabidopsis* | 0.114 | 0.72 | 0.75 | 0.85 | 0.59 | 0.83 |
-| budding yeast | 0.233 | 0.85 | 0.77 | 0.84 | 0.81 | 0.88 |
-| cattle † | 0.002 | 0.57 | 0.30 | 0.47 | 0.22 | 0.53 |
-| *Nematostella* † | 0.013 | 0.29 | 0.21 | 0.48 | 0.30 | 0.61 |
-| *Candida* † | 0.242 | 0.82 | 0.78 | 0.88 | 0.81 | 0.88 |
-
-"Predicted gene start" and "Annotated start" rank windows only by their
-distance to the nearest gene start. The predicted genes come from Helixer,
-which was trained on annotations of all eleven species, so the two columns
-that use them may be better here than on a genome Helixer has not seen.
+![Average precision for transcription start sites in eleven species: random ranking, distance to the nearest gene start, the sequence detector, and the detector joined with gene models](docs/figures/accuracy-start-sites.svg)
 
 - The detector finds start sites from sequence alone in every species.
 - Adding predicted gene models helps in most species: by 0.10 on average in
-  the first eight and by 0.05 in the three marked †. It changed nothing in
-  rat and budding yeast (within 0.01), and **in cattle it was worse than the
-  detector alone** (0.47 against 0.57).
+  the eight species removed in turn and by 0.05 in the three never in
+  training. It changed nothing in rat and budding yeast (within 0.01), and
+  **in cattle it was worse than the detector alone** (0.47 against 0.57).
 - If you already have an annotation, combining it with the detector is more
   accurate than the annotated start sites alone in all eleven species.
+- The predicted genes come from Helixer, which was itself trained on
+  annotations of all eleven species. On a genome Helixer has not seen, the
+  gene-model results may be lower.
 
-**Accessible chromatin and enhancer candidates, more than 1 kb from a gene start**
-
-| Species | Accessible: random | detector | probe with track model | Enhancer candidates: random | detector | probe with track model |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| human | 0.020 | 0.24 | 0.58 ‡ | 0.228 | 0.65 | 0.53 ‡ |
-| mouse | 0.009 | 0.31 | 0.61 ‡ | 0.049 | 0.47 | 0.46 ‡ |
-| rat | 0.015 | 0.22 | 0.38 | 0.040 | 0.21 | 0.41 |
-| zebrafish | 0.086 | 0.29 | 0.19 | 0.039 | 0.20 | 0.22 |
-| fly | 0.038 | 0.31 | 0.15 | 0.528 | 0.85 | 0.69 |
-| worm | 0.023 | 0.32 | 0.27 | 0.220 | 0.59 | 0.37 |
-| *Arabidopsis* | 0.110 | 0.70 | 0.32 | 0.030 | 0.20 | 0.12 |
-| budding yeast | 0.012 | 0.32 | 0.19 | – | – | – |
-| cattle † | 0.005 | 0.24 | 0.30 | 0.006 | 0.16 | 0.32 |
-| *Nematostella* † | 0.022 | 0.03 | 0.03 | – | – | – |
-| *Candida* † | 0.168 | 0.44 | 0.46 | – | – | – |
-
-"Probe with track model" is a detector of the same design as the
-`*-generator-borzoi` detectors, which also use Borzoi. ‡ Borzoi was
-trained on human and mouse data, so these values overstate what to expect in
-another mammal; rat and cattle are the fair test.
+![Average precision for accessible chromatin and enhancer candidates more than 1 kb from a gene start: random ranking, G+C content, the sequence detector, and a detector that adds the Borzoi track model](docs/figures/accuracy-distal.svg)
 
 - Accessible chromatin is predicted well in some groups and not in others.
   *Arabidopsis* reaches 0.70. In the sea anemone, an animal phylum with no
@@ -186,11 +156,14 @@ another mammal; rat and cattle are the fair test.
   *Candida* plain G+C content ranks open regions better than the detector
   (0.59 against 0.44).
 - In rat and cattle a detector that includes Borzoi does better for both
-  kinds of element. Outside mammals it brings no clear gain.
+  kinds of element. Outside mammals it brings no clear gain. Borzoi was
+  trained on human and mouse data, so its values for those two species (open
+  triangles) overstate what to expect in another mammal. The purple
+  triangles are detectors of the same design as the bundled
+  `*-generator-borzoi` detectors, trained without the species tested.
 - Enhancer candidates are ranked far above random in every species tested.
 
-Full results with confidence intervals: [docs/results.md](docs/results.md).
-How the test is set up: [docs/protocol.md](docs/protocol.md).
+Every number, with confidence intervals: [docs/results.md](docs/results.md).
 
 ## What it cannot do
 

@@ -277,7 +277,7 @@ Reading the tables:
   parts, and the highest mean correlation with openness. Per held-out species
   and against genomic background its AUROC was at most 0.014 below the better
   part, except for zebrafish enhancers (0.03 below `generator-v2-1.2b`). It
-  ships as the `-generator-borzoi` detectors.
+  is bundled as the `-generator-borzoi` detectors.
 - **Removing distant species from training helps a pre-trained encoder little;
   adding relatives helps a great deal.** Probes fitted on mammals only,
   vertebrates only or non-vertebrates only were compared with probes fitted on

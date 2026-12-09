@@ -25,6 +25,8 @@ evaluated.
 
 ## 3. Unit: tiles on a test lattice
 
+![Random megabases of a test genome are cut into 500 bp tiles, the tiles are labelled from experiments, each method ranks them, and the ranking is summarised as average precision](figures/evaluation.svg)
+
 The unit is a **tile**: one of the non-overlapping 500 bp windows that cover a
 block of genome. Tiles with more than 10% N are left out.
 

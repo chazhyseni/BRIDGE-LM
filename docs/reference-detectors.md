@@ -119,6 +119,8 @@ chromosomes. Three points follow from them:
 
 ## Training data
 
+![Matrix of 31 species by kind of element, showing which species each fine-tuned detector was trained on, which were also tested by removing them from training, and which were used only for testing](figures/species.svg)
+
 Up to 3,000 positive tiles per species and three negative tiles for each,
 drawn uniformly from the tiles the rules allow. The megabases on which a
 species is tested ([protocol.md §3](protocol.md#3-unit-tiles-on-a-test-lattice)),

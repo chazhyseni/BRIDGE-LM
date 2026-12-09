@@ -1,7 +1,6 @@
 # Results
 
-Every number here was measured under [protocol.md](protocol.md). Terms used
-throughout:
+Every number here was measured under [protocol.md](protocol.md). Terms:
 
 - **tile**: one of the non-overlapping 500 bp windows that cover a block;
 - **lattice**: the tiles of the randomly placed 1 Mb blocks of one genome,
@@ -155,6 +154,8 @@ What the baselines say:
 
 ## 4. Detectors on held-out species
 
+![Average precision of the detectors for accessible chromatin and enhancer candidates away from gene starts, per species](figures/accuracy-distal.svg)
+
 Each detector here was trained with the scored species left out, on the
 tables of [reference-detectors.md](reference-detectors.md#training-data).
 The two probes are linear models on frozen encoders: the language model
@@ -248,6 +249,8 @@ Differences of the detector from the alternatives, as means over species:
 
 ## 5. Combining evidence
 
+![Average precision for transcription start sites per species: the detector alone and joined with gene models](figures/accuracy-start-sites.svg)
+
 Gene models are the second kind of evidence
 ([methodology.md §7](methodology.md#7-gene-models-and-the-combiner-bridge-combine)).
 **Predicted gene start** scores a tile by its closeness to the nearest 5′ end
@@ -256,8 +259,7 @@ predicted genes** is the combiner `tss-genes`, and **detectors and
 annotation** the combiner `tss-annotation`; each was trained on the tiles of
 the other seven species. The detector scores of those training tiles come
 from detectors that were trained without the tile's own species but, for
-most, with the scored species. The independent test species (§7) are free of
-this path.
+most, with the scored species. The species of §7 are free of this path.
 
 | Species | Random | Detector | Predicted gene start | Detectors and predicted genes | Annotated start | Detectors and annotation |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -285,8 +287,7 @@ this path.
   yeast is 0.01 lower. Over the predicted gene start it is +0.171, and over
   trees on the gene models alone +0.056, in all eight species.
 - **Why gene models alone fall short.** A predicted 5′ end lies in the tile
-  of the reference start for 41–83% of the reference starts, depending on the
-  species.
+  of the reference start for 41–83% of the reference starts, by species.
 - **With an annotation the combination improves on the annotation itself**,
   by +0.144 over the annotated start in the mean, in all eight species.
 - **Frozen probes and the track model add little to it.** Trees that also
@@ -469,7 +470,8 @@ Not established:
 
 ## 10. How the numbers were produced
 
-The scripts are in [`scripts/lattice/`](../scripts/lattice). They read and
+The scripts are in [`scripts/lattice/`](../scripts/lattice), and those that
+draw the figures in [`scripts/figures/`](../scripts/figures). They read and
 write under the directory named by `BRIDGE_BENCH`. Steps that run models on
 a GPU were run as jobs; everything after them runs on a CPU.
 

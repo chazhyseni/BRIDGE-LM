@@ -38,10 +38,11 @@ set of weight updates to it, a linear model on its output, and thresholds. A
 **scan** applies the fourth. A **combiner** joins the scores of detectors with
 gene models.
 
+![A detector is learned from labelled tiles of species with experiments, then applied to the windows of a new genome, where the threshold is taken from the genome itself](figures/detector.svg)
+
 **Not in scope.** BRIDGE-LM does not discover element classes without labels,
 does not predict in which cell type an element is active (the same sequence gets
-the same score everywhere), and does not model variants, expression or 3D
-contacts.
+the same score everywhere), and does not model variants or expression.
 
 ## 2. The representation: encoders
 
@@ -364,6 +365,8 @@ detectors** apply the rules per class; **regression detectors** return a track.
 
 ## 7. Gene models and the combiner (`bridge combine`)
 
+![For each tile the combiner receives three detector scores, three sequence descriptors and nine gene-model columns, each as value and as rank within the genome, and returns a start-site score](figures/combiner.svg)
+
 **What.** `bridge combine` scores every tile of a genome for transcription
 start sites from three kinds of columns: the probabilities of the three
 fine-tuned detectors, sequence descriptors (G+C, CpG observed/expected, share
@@ -445,17 +448,14 @@ precision of calling at random.
 Annotations are attached to calls and never influence them: motif matches
 (JASPAR/MEME matrices, log-odds against a uniform background, per-position
 p-value threshold, both strands, uncorrected for multiple testing) and the
-nearest annotated start site with its distance, which is no evidence of
-regulation.
+distance to the nearest annotated start site.
 
 ## 11. What is verified
 
-`pytest` runs complete window, dense, fine-tuning, adaptation and combiner
-workflows on synthetic genomes with planted elements, with exact expectations.
-`bridge validate ENCODER` checks on the current machine that an encoder behaves
-as the pipeline assumes: shape, finite values, determinism, independence from
-batch composition, strand invariance, tolerance of `N`. Both show that the
-software works, not that it is accurate.
+`pytest` runs every workflow on synthetic genomes with planted elements.
+`bridge validate ENCODER` checks that an encoder behaves as the pipeline
+assumes: shape, finite values, determinism, strand invariance, tolerance of
+`N`. Both show that the software works, not that it is accurate.
 
 ## 12. Limitations
 

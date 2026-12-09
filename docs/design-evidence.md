@@ -256,7 +256,7 @@ led the best single detector by 0.05 (−0.07 to 0.12), an unresolved difference
 Outside mammals, averaging lowered open-chromatin precision from fine-tuning
 alone by 0.08 (0.06 to 0.11). Held-out-grass AP was 0.34–0.53 for PlantCaduceus,
 0.27–0.53 joined with GENERator, and 0.27–0.49 averaged with a GENERator probe;
-these grass comparisons were not resampled. No averaged detector ships.
+these grass comparisons were not resampled. No averaged detector is bundled.
 
 Choosing weights with each target species' own labels gives an upper bound
 for the tested two-detector weighted averages. Mean AP rose 0.53 → 0.56 for

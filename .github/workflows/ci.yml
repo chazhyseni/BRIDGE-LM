@@ -23,3 +23,24 @@ jobs:
       - run: pip install -e ".[dev,signal]"
       - run: ruff check .
       - run: pytest -q
+
+  wheel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install build && python -m build --wheel
+      - run: pip install dist/*.whl
+      - name: The installed package holds its detectors and combiners
+        working-directory: ${{ runner.temp }}
+        run: |
+          test "$(bridge detectors | tail -n +2 | wc -l)" -eq 25
+          test "$(bridge combiners | tail -n +2 | wc -l)" -eq 2
+          python -c "
+          from bridge import combine
+          for name in ('tss-genes', 'tss-annotation'):
+              c = combine.Combiner.load(name)
+              assert c.columns and c.ensembles, name
+          "

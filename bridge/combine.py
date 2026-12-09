@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+import warnings
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterator, Sequence
@@ -206,8 +207,8 @@ def describe(fasta: str | Path) -> Tiles:
         gc.append(strong / np.maximum((codes != ord("N")).sum(1), 1))
         cpg.append(cpg_oe(sequences))
         masked.append(mask)
-    if not chrom:
-        raise ValueError(f"{fasta}: no sequence of at least {TILE} bp")
+    if not sum(len(s) for s in start):
+        raise ValueError(f"{fasta}: no {TILE} bp tile with at most {MAX_N:.0%} N; nothing to score")
     table = {
         "G+C": np.round(np.concatenate(gc), 3).astype(np.float32),
         "CpG o/e": np.concatenate(cpg),
@@ -236,12 +237,25 @@ def detector_scores(detector: Any, fasta: str | Path, feature: str, batch_size: 
     return np.concatenate(parts)
 
 
+def _check_names(path: str | Path, named: set[str], tiles: Tiles, what: str) -> None:
+    """Compare sequence names of gene models and genome: an error if none match, a warning if some do not."""
+    known = set(np.unique(tiles.chrom))
+    if not named & known:
+        raise ValueError(f"{path}: no {what} lies on a sequence of the FASTA file; do the sequence names match?")
+    absent = sorted(named - known)
+    if absent:
+        shown = ", ".join(absent[:5]) + (" ..." if len(absent) > 5 else "")
+        warnings.warn(
+            f"{path}: {len(absent)} sequence name(s) with {what}s have no scored tile in the FASTA file ({shown}); "
+            f"tiles of a sequence named differently in the two files get no {what}",
+            stacklevel=3,
+        )
+
+
 def add_gene_columns(tiles: Tiles, gff: str | Path) -> None:
     """Add the gene-model columns (``bridge.genes.GENE_FEATURES``) from a GFF3 file of gene models."""
     genes, parts = read_gene_models(gff)
-    known = set(np.unique(tiles.chrom))
-    if not any(g[0] in known for g in genes):
-        raise ValueError(f"{gff}: no gene lies on a sequence of the FASTA file; do the sequence names match?")
+    _check_names(gff, {g[0] for g in genes}, tiles, "gene")
     X = tile_features(genes, parts, tiles.chrom, tiles.start, tiles.end)
     for k, name in enumerate(GENE_FEATURES):
         tiles.table[f"gene {name}"] = X[:, k]
@@ -250,8 +264,7 @@ def add_gene_columns(tiles: Tiles, gff: str | Path) -> None:
 def add_annotation_column(tiles: Tiles, annotation: str | Path) -> None:
     """Add the distance of every tile to the nearest annotated transcript start (GFF3 or GTF)."""
     starts = read_transcript_starts(annotation)
-    if not set(starts) & set(np.unique(tiles.chrom)):
-        raise ValueError(f"{annotation}: no transcript lies on a sequence of the FASTA file; do the names match?")
+    _check_names(annotation, set(starts), tiles, "transcript")
     tiles.table["annotated start distance"] = start_distance(starts, tiles.chrom, tiles.start, tiles.end)
 
 
@@ -283,23 +296,32 @@ def run(
     """Score every tile of a genome with each combiner and write the scores and the highest-scoring tiles.
 
     Writes ``tiles.tsv.gz`` (every tile with its columns and combined scores), and per combiner target
-    ``TARGET.bedgraph`` (score track) and ``TARGET.bed`` (the top ``call_fraction`` of tiles, neighbours merged).
+    ``TARGET.bedgraph`` (score track) and ``TARGET.bed`` (the top ``call_fraction`` of tiles, neighbours merged;
+    the fifth column is the highest score of the interval on the BED scale of 0 to 1000).
     """
     import gzip
 
     from .scan import Detector
 
+    if not 0 < call_fraction < 1:
+        raise ValueError("the fraction of tiles to call must lie between 0 and 1")
     loaded = [Combiner.load(c) for c in combiners]
+    targets = [c.meta["target"] for c in loaded]
+    if len(set(targets)) < len(targets):
+        raise ValueError(f"two combiners score the same target ({', '.join(targets)}); run them separately")
+    needed: dict[str, tuple[str, str]] = {}
+    for c in loaded:
+        for column, (name, feature) in c.meta.get("detectors", {}).items():
+            if column in c.columns:
+                if needed.setdefault(column, (name, feature)) != (name, feature):
+                    raise ValueError(
+                        f"the combiners take the column {column!r} from different detectors; run them separately"
+                    )
     tiles = describe(fasta)
     if genes is not None:
         add_gene_columns(tiles, genes)
     if annotation is not None:
         add_annotation_column(tiles, annotation)
-    needed: dict[str, tuple[str, str]] = {}
-    for c in loaded:
-        for column, (name, feature) in c.meta.get("detectors", {}).items():
-            if column in c.columns:
-                needed[column] = (name, feature)
     for column, (name, feature) in needed.items():
         detector = Detector.load(name, device=device)
         tiles.table[column] = detector_scores(detector, fasta, feature, batch_size)
@@ -313,7 +335,7 @@ def run(
         calls, threshold = top_tiles(tiles, score, call_fraction)
         with open(out / f"{target}.bed", "w") as handle:
             for chrom, start, end, value in calls:
-                handle.write(f"{chrom}\t{start}\t{end}\t{target}\t{value:.4f}\n")
+                handle.write(f"{chrom}\t{start}\t{end}\t{target}\t{round(1000 * value)}\n")
         with open(out / f"{target}.bedgraph", "w") as handle:
             for chrom, start, value in zip(tiles.chrom, tiles.start, score):
                 handle.write(f"{chrom}\t{start}\t{start + TILE}\t{value:.4f}\n")

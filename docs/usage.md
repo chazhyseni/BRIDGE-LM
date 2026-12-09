@@ -116,7 +116,8 @@ bridge combine --fasta genome.fa --annotation annotation.gff3 --out calls/tss
 | `--annotation GFF3_OR_GTF` | `tss-annotation` | the 5′ ends of `mRNA`, `transcript` and `lnc_RNA` rows |
 
 The output directory holds `tss.bedgraph` (the score of every scored tile),
-`tss.bed` (the highest-scoring tiles, neighbours merged), `tiles.tsv.gz`
+`tss.bed` (the highest-scoring tiles, neighbours merged; the fifth column is
+the highest score of the interval, from 0 to 1000), `tiles.tsv.gz`
 (every scored tile with its inputs) and `combine.json`. A tile is scored if
 it is a complete 500 bp and at most 10% N; a tile absent from the output was
 not scored, which is not a negative prediction. `--call-fraction Q` (default
@@ -132,6 +133,8 @@ Three things to know:
 - **Give the whole assembly.** Half of the combiner's inputs are ranks within
   the genome, so a single chromosome or a region is scored differently.
 - **Sequence names must match** between the FASTA file and the gene models.
+  If none match the run stops; if some do not, a warning names them. Rows
+  without a strand are ignored.
 - **Measured gain, and where it failed.** With predicted gene models, average
   precision rose in seven of the eight species tested by leaving each out of
   training, and fell by 0.01 in budding yeast. Of three further species

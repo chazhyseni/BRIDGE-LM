@@ -183,5 +183,60 @@ def test_combine_scores_a_synthetic_genome(tmp_path, capsys):
     assert score[held][y[held]].min() > score[held][~y[held]].max()  # every planted tile of the unseen chromosome first
     called = [line.split("\t") for line in open(out / "element.bed")]
     assert all(len(c) == 5 and c[3] == "element" for c in called)
+    assert all(c[4].strip().isdigit() and 0 <= int(c[4]) <= 1000 for c in called)  # BED scores are integers
     assert sum(1 for line in open(out / "element.bedgraph")) == len(tiles.start)
     assert json.loads((out / "combine.json").read_text())["element"]["calls"] == len(called)
+
+    # Arguments are checked before any detector runs, and the two ways of naming one target twice are refused.
+    for bad, message in ((0.0, "between 0 and 1"), (1.5, "between 0 and 1")):
+        with pytest.raises(ValueError, match=message):
+            combine.run(fasta, tmp_path / "bad", [tmp_path / "demo"], genes=gff, call_fraction=bad, device="cpu")
+    assert not (tmp_path / "bad").exists()
+    with pytest.raises(ValueError, match="same target"):
+        combine.run(fasta, tmp_path / "bad", [tmp_path / "demo", tmp_path / "demo"], genes=gff, device="cpu")
+    other = dict(meta, target="other", detectors={"element score": ["kmer-elsewhere", "element"]})
+    combine.Combiner(columns, [combine.Trees.from_sklearn(boosted(full[train], y[train]))], other).save(
+        tmp_path / "other"
+    )
+    with pytest.raises(ValueError, match="different detectors"):
+        combine.run(fasta, tmp_path / "bad", [tmp_path / "demo", tmp_path / "other"], genes=gff, device="cpu")
+
+    # Sequence names: a warning when some gene models lie on a sequence the genome does not have, an error when all do.
+    renamed = tmp_path / "renamed.gff3"
+    renamed.write_text(gff.read_text().replace("c2\t", "chr2\t"))
+    with pytest.warns(UserWarning, match="chr2"):
+        combine.add_gene_columns(combine.describe(fasta), renamed)
+    renamed.write_text(gff.read_text().replace("c2\t", "chr2\t").replace("c1\t", "chr1\t"))
+    with pytest.raises(ValueError, match="names match"):
+        combine.add_gene_columns(combine.describe(fasta), renamed)
+
+
+def test_gene_models_from_untidy_files(tmp_path):
+    path = tmp_path / "genes.gff3"
+    path.write_text(
+        "##gff-version 3\r\n"
+        "c1\tx\tgene\t1\t500\t.\t+\t.\tID=a\r\n"
+        "c1\tx\tCDS\t1\t500\t.\t+\t0\tParent=a\r\n"
+        "c1\tx\tgene\t2001\t3000\t.\t.\t.\tID=unstranded\r\n"
+        "c1\tx\tgene\t4001\t5000\t.\t-\t.\tID=b\r\n"
+        "c1\tx\texon\t4001\t4250\t.\t-\t.\tParent=b\r\n"
+        "##FASTA\r\n>c1\r\nACGT\r\n"
+    )
+    found, parts = genes.read_gene_models(path)
+    assert found == [
+        ("c1", 0, 500, "+"),
+        ("c1", 4000, 5000, "-"),
+    ]  # the unstranded gene and the FASTA part are left out
+    start = np.arange(0, 5000, 500)
+    X = genes.tile_features(found, parts, np.full(len(start), "c1"), start, start + 500)
+    col = {name: X[:, k] for k, name in enumerate(genes.GENE_FEATURES)}
+    assert col["cds"][0] == 1 and col["intron"][0] == 0  # a gene given without exons has no known intron
+    assert col["intron"][8] == 0.5 and col["intron"][9] == 1  # one with exons has: 4250-5000
+    assert col["genic"][4] == 0  # nothing is assumed about the unstranded gene
+
+
+def test_a_genome_without_a_scorable_tile_is_refused(tmp_path):
+    fasta = tmp_path / "n.fa"
+    fasta.write_text(f">c1\n{'N' * 1500}\n")
+    with pytest.raises(ValueError, match="nothing to score"):
+        combine.describe(fasta)
