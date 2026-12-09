@@ -147,7 +147,9 @@ the share of windows that hold an element (column "Random").
 | *Candida* † | 0.242 | 0.82 | 0.78 | 0.88 | 0.81 | 0.88 |
 
 "Predicted gene start" and "Annotated start" rank windows only by their
-distance to the nearest gene start.
+distance to the nearest gene start. The predicted genes come from Helixer,
+which was trained on annotations of all eleven species, so the two columns
+that use them may be better here than on a genome Helixer has not seen.
 
 - The detector finds start sites from sequence alone in every species.
 - Adding predicted gene models helps in most species: by 0.10 on average in
