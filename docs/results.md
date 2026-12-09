@@ -430,13 +430,13 @@ What each model had already learned about the species it is scored on.
 | bundled detectors | tile tables of all training species | the three independent test species |
 | Borzoi, frozen | human and mouse assay tracks | all but human and mouse |
 | probes on frozen models | reference tables or lattice tiles of the other species | as the model under them |
-| Helixer | published gene annotations, among them those of all eleven test species | none |
+| Helixer | annotations of its training species, among them fly, worm, *Arabidopsis* and budding yeast; the other seven test species served to select the released model | none |
 | combiners, tested on a leave-one-out species | lattice tiles of the other seven | as their inputs |
 | bundled combiners | lattice tiles of the eight leave-one-out species | as their inputs |
 
-Two consequences. Helixer predicted genes here in species whose published
-annotations it had learned from, so the gain from predicted genes may be
-smaller in a newly sequenced species. And the detectors were trained on
+Two consequences. No test species was absent from Helixer's training and
+validation lists (`docs/model_overview.md` in its repository), so the gain
+from predicted genes in such a species was not measured. And the detectors were trained on
 relatives of test species: pig for cattle, *Eutrema* for *Arabidopsis*, and
 budding yeast with four yeasts of its subphylum for *Candida*.
 *Nematostella* has no relative closer than another animal phylum.
@@ -464,7 +464,7 @@ Not established:
    in *Nematostella* and below G+C content in *Candida*.
 3. Enhancer activity. The enhancer detector ranks assay-derived candidates
    above random and predicts reporter activity weakly (§6).
-4. What predicted genes add in a species whose annotation Helixer never saw (§8).
+4. What predicted genes add in a species absent from Helixer's species lists (§8).
 5. The effect of the training seed on the detectors. Each bundled detector
    is one run.
 

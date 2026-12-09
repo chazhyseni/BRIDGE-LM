@@ -144,9 +144,9 @@ step in [docs/protocol.md](docs/protocol.md).
   **in cattle it was worse than the detector alone** (0.47 against 0.57).
 - If you already have an annotation, combining it with the detector is more
   accurate than the annotated start sites alone in all eleven species.
-- The predicted genes in these tests were made with Helixer. The gain from
-  them may be smaller in a newly sequenced species; the reason is given
-  under [What it cannot do](#what-it-cannot-do).
+- The predicted genes in these tests were made with Helixer. None of the
+  eleven species was new to Helixer; see
+  [What it cannot do](#what-it-cannot-do).
 
 ![Average precision for accessible chromatin and enhancer candidates more than 1 kb from a gene start: random ranking, G+C content, the sequence detector, and a detector that adds the Borzoi track model](docs/figures/accuracy-distal.svg)
 
@@ -183,14 +183,15 @@ Every number, with confidence intervals: [docs/results.md](docs/results.md).
 - **The accuracy figures are agreement with assays**, which are themselves
   incomplete: a start site that is real but silent in the tissues assayed
   counts as an error.
-- **The gain from predicted genes may be smaller in a newly sequenced
-  species.** Helixer annotates genes from DNA sequence, and its models
-  learned to do so from the published annotations of well-studied species.
-  All eleven test species are among those its developers used for training
-  or validation, so Helixer has in effect seen their genes before and
-  probably predicts them better than the genes of a species new to it. How
-  much predicted genes add to the detector in such a species has not been
-  measured.
+- **The gain from predicted genes was not measured in a species new to the
+  gene predictor.** Helixer annotates genes from DNA sequence, and its
+  models were built from the published annotations of other species. Its
+  [species lists](https://github.com/usadellab/Helixer/blob/main/docs/model_overview.md)
+  include all eleven test species. Four (fruit fly, nematode worm,
+  *Arabidopsis*, budding yeast) were among the species its models were
+  trained on. The other seven were validation species: not trained on, but
+  used to choose which trained model to release. How much predicted genes
+  add to the detector in a species on neither list is unknown.
 
 ## Documentation
 

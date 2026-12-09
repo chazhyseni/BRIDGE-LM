@@ -149,11 +149,12 @@ training species.
 
 Two models used here were trained by others, on data that include test
 species. Borzoi learned from human and mouse assay tracks. Helixer, the
-genome annotation tool that predicted the gene models, learned from
-published annotations, and those of all eleven test species were used to
-train or validate it. A result that depends on either is therefore not
-evidence of how the model performs in a species new to it, and is marked
-where it appears ([results.md §8](results.md#8-what-the-models-had-seen-of-the-test-species)).
+genome annotation tool that predicted the gene models, was built from
+published annotations: four test species were among those it was trained
+on, and the other seven were used to choose which trained model to release.
+A result that depends on either model does not show how it performs in a
+species new to it, and is marked where it appears
+([results.md §8](results.md#8-what-the-models-had-seen-of-the-test-species)).
 
 ## 7. Measures and uncertainty
 
