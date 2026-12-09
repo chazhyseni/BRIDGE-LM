@@ -477,7 +477,7 @@ assumes: shape, finite values, determinism, strand invariance, tolerance of
    genomes they are probed on, without labels. Track models were trained on
    human and mouse functional data, and the gene predictor on the annotations
    of many species: for those species their output is not a prediction on
-   novel sequence ([results.md §8](results.md#8-exposure)).
+   novel sequence ([results.md §8](results.md#8-what-the-models-had-seen-of-the-test-species)).
 7. **Homology.** Splits by chromosome do not separate paralogues or repeat
    families; exact duplicates are removed, near-duplicates are not. Related
    species share orthologous elements, which is the transfer being measured.

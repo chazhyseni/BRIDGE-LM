@@ -41,10 +41,10 @@ bedGraph. `--call-fraction` is the share of the genome to call; set it near
 the share you expect the element to cover
 ([how to choose it](docs/usage.md#1-scan-a-genome-with-a-reference-detector)).
 
-**Add gene models for better start sites.** Gene models can be predicted from
-the same assembly, for example with
-[Helixer](https://github.com/weberlab-hhu/Helixer), or taken from an
-annotation you already have:
+**Add gene models for better start sites.** If the genome has no annotation,
+predict its genes first with a genome annotation tool that needs only the
+DNA sequence, such as [Helixer](https://github.com/weberlab-hhu/Helixer). If
+it has one, use that:
 
 ```bash
 bridge combine --fasta genome.fa --genes helixer.gff3      --out calls/tss
@@ -144,9 +144,9 @@ step in [docs/protocol.md](docs/protocol.md).
   **in cattle it was worse than the detector alone** (0.47 against 0.57).
 - If you already have an annotation, combining it with the detector is more
   accurate than the annotated start sites alone in all eleven species.
-- The predicted genes come from Helixer, which was itself trained on
-  annotations of all eleven species. On a genome Helixer has not seen, the
-  gene-model results may be lower.
+- The predicted genes in these tests were made with Helixer. The gain from
+  them may be smaller in a newly sequenced species; the reason is given
+  under [What it cannot do](#what-it-cannot-do).
 
 ![Average precision for accessible chromatin and enhancer candidates more than 1 kb from a gene start: random ranking, G+C content, the sequence detector, and a detector that adds the Borzoi track model](docs/figures/accuracy-distal.svg)
 
@@ -183,10 +183,14 @@ Every number, with confidence intervals: [docs/results.md](docs/results.md).
 - **The accuracy figures are agreement with assays**, which are themselves
   incomplete: a start site that is real but silent in the tissues assayed
   counts as an error.
-- **Gene models were not tested on an unfamiliar genome.** Helixer, the gene
-  predictor used in the tests, was itself trained on annotations of all
-  eleven test species, so the benefit of predicted genes in a group Helixer
-  has not seen is unknown.
+- **The gain from predicted genes may be smaller in a newly sequenced
+  species.** Helixer annotates genes from DNA sequence, and its models
+  learned to do so from the published annotations of well-studied species.
+  All eleven test species are among those its developers used for training
+  or validation, so Helixer has in effect seen their genes before and
+  probably predicts them better than the genes of a species new to it. How
+  much predicted genes add to the detector in such a species has not been
+  measured.
 
 ## Documentation
 

@@ -419,26 +419,26 @@ the probe on reference tables with the track model 0.32 (difference +0.161,
 0.28, a difference of +0.126 (+0.059 to +0.184). Adding predicted genes to
 the detectors does not help (−0.030, −0.062 to +0.009).
 
-## 8. Exposure
+## 8. What the models had seen of the test species
 
-What each model saw of the species it is scored on.
+What each model had already learned about the species it is scored on.
 
-| Model | Labels or annotations it was trained on | Species for which its result is transfer |
+| Model | Labels or annotations it was trained on | Test species that were new to it |
 | --- | --- | --- |
 | GENERator-v2, pre-trained | none; eukaryotic genomes, and which of the eleven they include was not checked | all eleven |
 | detectors, tested on a leave-one-out species | tile tables of the other species | all eight |
 | bundled detectors | tile tables of all training species | the three independent test species |
 | Borzoi, frozen | human and mouse assay tracks | all but human and mouse |
 | probes on frozen models | reference tables or lattice tiles of the other species | as the model under them |
-| Helixer | gene annotations of all eleven test species | none |
+| Helixer | published gene annotations, among them those of all eleven test species | none |
 | combiners, tested on a leave-one-out species | lattice tiles of the other seven | as their inputs |
 | bundled combiners | lattice tiles of the eight leave-one-out species | as their inputs |
 
-Two consequences. Predicted genes are not a test of Helixer on an unseen
-genome in any of the eleven species. And the training species of the
-detectors include relatives of scored species: pig for cattle, *Eutrema* for
-*Arabidopsis*, and budding yeast with four yeasts of its subphylum for
-*Candida*.
+Two consequences. Helixer predicted genes here in species whose published
+annotations it had learned from, so the gain from predicted genes may be
+smaller in a newly sequenced species. And the detectors were trained on
+relatives of test species: pig for cattle, *Eutrema* for *Arabidopsis*, and
+budding yeast with four yeasts of its subphylum for *Candida*.
 *Nematostella* has no relative closer than another animal phylum.
 
 ## 9. What is established and what is not
@@ -464,7 +464,7 @@ Not established:
    in *Nematostella* and below G+C content in *Candida*.
 3. Enhancer activity. The enhancer detector ranks assay-derived candidates
    above random and predicts reporter activity weakly (§6).
-4. What predicted genes contribute in a genome Helixer has not seen (§8).
+4. What predicted genes add in a species whose annotation Helixer never saw (§8).
 5. The effect of the training seed on the detectors. Each bundled detector
    is one run.
 

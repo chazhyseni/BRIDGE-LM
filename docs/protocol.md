@@ -147,11 +147,13 @@ trained on all training species, and combiners trained on the tiles of the
 eight leave-one-out species. Pig, a relative of cattle, is among the
 training species.
 
-Where a model was trained by others on data of a scored species, the result
-is marked as **exposed** and kept out of statements about transfer. That
-concerns Borzoi, trained on human and mouse tracks, and the gene predictor
-Helixer, trained or validated on the annotation of all eleven test
-species ([results.md §8](results.md#8-exposure)).
+Two models used here were trained by others, on data that include test
+species. Borzoi learned from human and mouse assay tracks. Helixer, the
+genome annotation tool that predicted the gene models, learned from
+published annotations, and those of all eleven test species were used to
+train or validate it. A result that depends on either is therefore not
+evidence of how the model performs in a species new to it, and is marked
+where it appears ([results.md §8](results.md#8-what-the-models-had-seen-of-the-test-species)).
 
 ## 7. Measures and uncertainty
 
