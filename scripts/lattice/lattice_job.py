@@ -1,7 +1,9 @@
 """Sequence-model layer on the test lattice: frozen GENERator vectors, scores of the held-out
 fine-tuned folds, Borzoi vectors; with PARTS=evo2 or PARTS=alphagenome, the vectors of those encoders.
 usage: lattice_job.py DATA SPECIES[:BLOCKS][,SPECIES...]   (reads DATA/lattice/SPECIES, uploads lattice_out/SPECIES)
-SPECIES:BLOCKS keeps the tiles of the first BLOCKS blocks (blocks were placed at random, so a random subset)."""
+SPECIES:BLOCKS keeps the tiles of BLOCKS blocks drawn at random with a fixed seed. With FIRST=1 it keeps the first
+BLOCKS blocks instead, which are the first in chromosome-name order, not a random draw: the Evo 2 run of
+docs/design-evidence.md §11 was made that way."""
 
 import csv
 import gzip
@@ -9,6 +11,7 @@ import json
 import os
 import sys
 import time
+import zlib
 from pathlib import Path
 
 import numpy as np
@@ -80,7 +83,13 @@ for item in sys.argv[2].split(","):
     tiles = list(csv.DictReader(open(src / "tiles.tsv"), delimiter="\t"))
     rows = np.arange(len(tiles))
     if keep:
-        rows = np.array([i for i, t in enumerate(tiles) if int(t["block"]) < int(keep)])
+        ids = sorted(blocks, key=int)
+        if os.environ.get("FIRST") == "1":
+            chosen = set(ids[: int(keep)])
+        else:
+            rng = np.random.default_rng([20261208, zlib.crc32(species.encode())])
+            chosen = set(rng.choice(ids, size=min(int(keep), len(ids)), replace=False).tolist())
+        rows = np.array([i for i, t in enumerate(tiles) if t["block"] in chosen])
         tiles = [tiles[i] for i in rows]
     limit = int(os.environ.get("LIMIT", 0))
     if limit:

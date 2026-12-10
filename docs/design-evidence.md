@@ -420,9 +420,14 @@ GENERator's adds nothing. For accessible chromatin it is ahead in zebrafish
 against 0.38) and behind in the other eight. Two limits: Evo 2 was read at
 the layer its authors use for embeddings, with mean pooling, whereas
 GENERator's layer and pooling were chosen in this project (section 2); and
-Evo 2 was run on a random subset of each lattice (12 of 45 blocks, 10 of 20,
-the two yeasts whole). The figure and the values quoted here are computed on
-that subset; the differences without Evo 2 in the table use every tile.
+Evo 2 was run on part of each lattice (12 of 45 blocks, 10 of 20, the two
+yeasts whole). The part is not a random draw: it is the first blocks in
+chromosome-name order, so in human it covers chromosomes 1 and 10 to 15 of
+the 20 chromosomes with blocks, and in fly and worm it leaves out the X
+chromosome. Every comparison with Evo 2 is between methods on the same
+tiles, but whether it holds on the chromosomes left out was not measured.
+The figure and the values quoted here are computed on that part; the
+differences without Evo 2 in the table use every tile.
 
 **AlphaGenome** (frozen trunk of the `all_folds` release, 262,144 bp of
 input) is ahead of Borzoi in the mean for every target, and behaves like it.
