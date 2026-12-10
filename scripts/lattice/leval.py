@@ -12,7 +12,8 @@ BENCH = Path(os.environ.get("BRIDGE_BENCH", "bench"))  # working directory: refe
 ROOT = BENCH / "lattice"
 SPECIES = ["human", "mouse", "rat", "zebrafish", "fly", "worm", "arabidopsis", "budding_yeast"]
 SEALED = ["cattle", "nematostella", "candida"]  # the independent test species (protocol §5)
-UNSEEN = ["dimorphilus", "oikopleura"]  # test species absent from the pre-training data of every model used
+UNSEEN = ["dimorphilus", "oikopleura", "klebsormidium"]  # nuclear genome absent from all pre-training data
+EXTRA = {"mouse_heldout": "mouse"}  # a further lattice of a species: blocks inside the regions Borzoi held out
 TARGETS = ("tss", "open", "open_distal")
 
 
@@ -143,7 +144,7 @@ class Scored:
 
 
 def resamples(lat, n=1000, seed=0):
-    rng = np.random.default_rng([seed, (SPECIES + SEALED + UNSEEN).index(lat.species)])
+    rng = np.random.default_rng([seed, (SPECIES + SEALED + UNSEEN + list(EXTRA)).index(lat.species)])
     k = len(lat.blocks)
     draws = rng.integers(0, k, (n, k))
     return np.stack([np.bincount(d, minlength=k) for d in draws])

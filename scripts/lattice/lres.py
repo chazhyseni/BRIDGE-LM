@@ -33,6 +33,8 @@ def methods(lat, target):
     g = L.ROOT / sp / "geo.npz"
     if g.exists():
         out["predicted gene start"] = -np.load(g)["X"][:, 0].astype(float)
+    for g in sorted((L.ROOT / sp).glob("geo.*.npz")):  # gene models of another tool (genegeo.py with TOOL)
+        out[f"predicted gene start, {g.name.split('.')[1]}"] = -np.load(g)["X"][:, 0].astype(float)
     p = HUB / sp / f"ft_{f}.npy"
     if p.exists():
         out["fine-tuned GENERator"] = np.load(p)

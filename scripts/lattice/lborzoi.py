@@ -50,6 +50,24 @@ def folds(path):
     return {c: merged(v) for c, v in test.items()}, {c: merged(v) for c, v in train.items()}
 
 
+def free_intervals(species, directory):
+    """Per chromosome: the parts of the fold-3 centres that no input of a training fold reaches."""
+    test, train = folds(Path(directory) / f"sequences_{species}.bed.gz")
+    out = {}
+    for chrom, spans in test.items():
+        for a, b in spans:
+            cur = a
+            for x, y in train.get(chrom, ()):
+                if y <= cur or x >= b:
+                    continue
+                if x > cur:
+                    out.setdefault(chrom, []).append((int(cur), int(x)))
+                cur = max(cur, y)
+            if cur < b:
+                out.setdefault(chrom, []).append((int(cur), int(b)))
+    return out
+
+
 def inside(spans, start, end):
     """Tiles [start, end) that lie wholly inside one span."""
     if not len(spans):
@@ -67,7 +85,7 @@ def touching(spans, start, end):
 
 
 def held_out(species, directory):
-    test, train = folds(Path(directory) / f"sequences_{species}.bed.gz")
+    test, train = folds(Path(directory) / f"sequences_{L.EXTRA.get(species, species)}.bed.gz")
     rows = list(csv.DictReader(open(L.ROOT / species / "tiles.tsv"), delimiter="\t"))
     chrom = np.array([r["chrom"] for r in rows])
     start = np.array([int(r["start"]) for r in rows])
@@ -82,7 +100,9 @@ def held_out(species, directory):
 
 if __name__ == "__main__":
     out = {}
-    for sp in ("human", "mouse"):
+    for sp in ("human", "mouse", *L.EXTRA):  # the further mouse lattice lies wholly in held-out regions
+        if not (L.ROOT / sp).exists():
+            continue
         lat = L.Lattice(sp)
         keep = held_out(sp, sys.argv[1])
         R = L.resamples(lat, 1000)

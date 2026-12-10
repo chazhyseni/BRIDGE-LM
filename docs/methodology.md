@@ -3,8 +3,8 @@
 This document follows a genome through the pipeline. For every step it says what
 is computed, why it is done that way, what was measured to justify it, and what
 the step hands to the next one. The measurements behind the design choices are
-in [design-evidence.md](design-evidence.md); the accuracy of the bundled detectors is in
-[results.md](results.md).
+in [design-evidence.md](design-evidence.md), the accuracy of the bundled detectors
+in [results.md](results.md), and the terms in the [glossary](glossary.md).
 
 ## 1. The problem and the plan
 
@@ -473,10 +473,10 @@ assumes: shape, finite values, determinism, strand invariance, tolerance of
    it separates active from inactive ones weakly
    ([results.md §6](results.md#6-reporter-tested-sequences)).
 6. **Models trained by others.** GENERator-v2 was pre-trained on gene
-   regions of eleven of the thirteen test genomes, Helixer was trained or
+   regions of eleven of the fourteen test genomes, Helixer was trained or
    validated on annotations of the same eleven, and Borzoi was trained on
-   human and mouse assays. The two species new to all of them were tested for
-   start sites ([results.md §8](results.md#8-what-the-models-had-seen-of-the-test-species)).
+   human and mouse assays. Three species new to them were tested for start
+   sites ([results.md §8](results.md#8-what-the-models-had-seen-of-the-test-species)).
 7. **Homology.** Splits by chromosome do not separate paralogues or repeat
    families; exact duplicates are removed, near-duplicates are not. Related
    species share orthologous elements, which is the transfer being measured.

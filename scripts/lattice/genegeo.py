@@ -1,19 +1,36 @@
 """Gene geometry from predicted gene models (Helixer GFF3 on the padded blocks): per-tile features and the
 accuracy of predicted 5' ends against mapped start sites.
-usage: genegeo.py [SPECIES...] -> lattice/SPECIES/geo.npz, genegeo.json"""
+usage: genegeo.py [SPECIES...] -> lattice/SPECIES/geo.npz, genegeo.json
+env: TOOL=augustus reads hub/lattice/genepred/augustus/SPECIES.gtf (AUGUSTUS on the same padded blocks) through
+     the reader of `bridge combine` and writes geo.augustus.npz and genegeo.augustus.json"""
 
 import csv
 import gzip
 import json
+import os
 import sys
 
 import leval as L
 import numpy as np
 
 from bridge.genes import GENE_FEATURES as NAMES
-from bridge.genes import tile_features
+from bridge.genes import read_gene_models, tile_features
 
-HUB = L.BENCH / "hub/lattice/genepred/helixer"
+TOOL = os.environ.get("TOOL", "helixer")
+HUB = L.BENCH / "hub/lattice/genepred" / TOOL
+SUFFIX = "" if TOOL == "helixer" else f".{TOOL}"
+
+
+def read_other(species):
+    """Gene models of another tool, read as `bridge combine` reads them, moved from block to genome coordinates."""
+    blocks = {r["block"]: r for r in csv.DictReader(open(L.ROOT / species / "blocks.tsv"), delimiter="\t")}
+
+    def place(row):
+        b = blocks[row[0].rsplit(".b", 1)[1]]
+        return (b["chrom"], row[1] + int(b["pad_start"]), row[2] + int(b["pad_start"]), row[3])
+
+    genes, parts = read_gene_models(HUB / f"{species}.gtf")
+    return [(*place(g), False) for g in genes], {k: [place(r) for r in v] for k, v in parts.items()}
 
 
 def read_gff(species):
@@ -46,7 +63,7 @@ def by_chrom(items, key):
 
 def features(species):
     """Per-tile gene features of bridge.genes, the code a scan with `bridge combine` runs."""
-    genes, parts = read_gff(species)
+    genes, parts = read_gff(species) if TOOL == "helixer" else read_other(species)
     rows = list(csv.DictReader(open(L.ROOT / species / "tiles.tsv"), delimiter="\t"))
     chrom = np.array([r["chrom"] for r in rows])
     s = np.array([int(r["start"]) for r in rows])
@@ -73,11 +90,11 @@ def start_accuracy(species, five, lat_rows):
 if __name__ == "__main__":
     out = {}
     for sp in sys.argv[1:] or L.SPECIES:
-        if not ((HUB / f"{sp}.gff3").exists() or (HUB / f"{sp}.gff3.gz").exists()):
+        if not any((HUB / f"{sp}{ext}").exists() for ext in (".gff3", ".gff3.gz", ".gtf")):
             print("no GFF", sp)
             continue
         X, genes, five = features(sp)
-        np.savez_compressed(L.ROOT / sp / "geo.npz", X=X, names=np.array(NAMES))
+        np.savez_compressed(L.ROOT / sp / f"geo{SUFFIX}.npz", X=X, names=np.array(NAMES))
         lat = L.Lattice(sp)
         n_part = sum(g[4] for g in genes)
         # tile-level view of start accuracy: reference-start tiles whose nearest predicted 5' end lies within d
@@ -96,7 +113,7 @@ if __name__ == "__main__":
         row["annot_tiles_with_tss_within_250"] = float((lat.dist_epd[atile] <= 250).mean())
         out[sp] = row
         print(sp, json.dumps(row), flush=True)
-    path = L.ROOT / "genegeo.json"
+    path = L.ROOT / f"genegeo{SUFFIX}.json"
     prev = json.load(open(path)) if path.exists() else {}
     prev.update(out)
     json.dump(prev, open(path, "w"), indent=1)

@@ -35,6 +35,7 @@ SPECIES = {
     "candida": "Candida yeast",
     "dimorphilus": "marine annelid",
     "oikopleura": "tunicate",
+    "klebsormidium": "freshwater alga",
 }
 ITALIC = {"arabidopsis", "candida"}
 

@@ -97,15 +97,16 @@ class Tiles:
         return out
 
 
-def build(species):
-    t = Tiles(species)
+def build(name):
+    species = L.EXTRA.get(name, name)  # a further lattice of a species is labelled from that species' files
+    t = Tiles(name)
     files = sorted((EA / CODE[species]).glob("*.bed"))
     n_ctx = np.zeros(t.n, dtype=np.int16)
     n_all = np.zeros(t.n, dtype=np.int16)
     best = np.zeros(t.n, dtype=np.int32)
     long = np.zeros(t.n, dtype=bool)
     rep = {"contexts": len(files), "per_context": {}}
-    lat = L.Lattice(species)
+    lat = L.Lattice(name)
     op, use = lat.y["open"], lat.use["open"]
     base = float(op[use].mean())
     for f in files:
@@ -143,7 +144,7 @@ def build(species):
         out["dels_bp"] = t.cover(dels)
         out["ccre_other_bp"] = t.cover(other)
         rep["dels_tiles_ge250"] = int((out["dels_bp"] >= MIN_BP).sum())
-    np.savez_compressed(L.ROOT / species / "enh.npz", **out)
+    np.savez_compressed(L.ROOT / name / "enh.npz", **out)
     rep.update(
         tiles=t.n,
         pos_2ctx=int((n_ctx >= 2).sum()),

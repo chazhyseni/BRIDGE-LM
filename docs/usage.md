@@ -6,7 +6,7 @@ print tables); `-v` logs progress to standard error; `bridge COMMAND --help`
 lists every option. Why each step is built the way it is:
 [methodology.md](methodology.md). The terms used here (encoder, probe,
 fine-tuning, adapter, detector, combiner) are defined in the
-[README](../README.md#how-it-works).
+[glossary](glossary.md).
 
 ## Which path
 
@@ -86,8 +86,11 @@ Every scan with a classifying detector reports `called_fraction`, the share of
 the sequence it called, and warns above 25% if no calibration was requested.
 
 Further options: `--regions regions.bed` (scan intervals of an indexed genome
-instead of whole records), `--stride` (at most the window length; smaller is
-slower and sharper), `--min-support`, `--min-length`, `--merge-gap`, `--screen
+instead of whole records), `--stride` (step between windows in bp, at most the
+window length; smaller is slower and sharper), `--min-support` (share of the
+windows covering a position that must pass the threshold, default 0.5),
+`--min-length` (shortest call kept, bp), `--merge-gap` (calls of one class at
+most this many bp apart are joined), `--screen
 DETECTOR` (a cheap window detector as a first pass), `--motifs motifs.meme` and
 `--genes annotation.gtf` (annotate calls), `--bedgraph` (per-bin probability
 tracks).
@@ -196,6 +199,8 @@ bridge train --start-from promoter-generator-ft --data known.csv.gz --out models
 bridge scan --model models/promoter-adapted --fasta genome.fa --out calls/promoters --call-fraction 0.01
 ```
 
+`--ratio 3` draws three background windows for each window with an element.
+
 Adapting changes only the probe, the classifier on the encoder's output; the
 encoder and its adapter are left as they are. Three kinds of candidate are
 fitted: the detector's probe with only its scores re-scaled, probes shifted
@@ -268,7 +273,8 @@ Encoder options are passed as `--encoder-option KEY=VALUE`
 
 A combined encoder (`WINDOW+DENSE`, such as `generator-v2-1.2b+borzoi`) embeds
 every window where it lies, so it needs the genome and a table whose `name`
-column holds `CHROM:START-END` (as `make-dataset` writes):
+column holds `CHROM:START-END` (as `make-dataset` writes; chromosome name as
+in the FASTA file, start counted from 0, end not included):
 
 ```bash
 bridge train --encoder generator-v2-1.2b+borzoi --data windows.csv.gz --genome genome.fa --out models/combined
@@ -366,7 +372,9 @@ bridge evaluate-calls --pred calls/chr1.bed --truth reference.chr1.bed --label p
 ```
 
 It reports element precision and recall, base-pair precision, recall and Jaccard
-index, and boundary errors. With `--also`, calls that match no reference element
+index (bases in both call and reference, divided by bases in either), and
+boundary errors (median bp between the ends of a reference element and of
+the call that overlaps it most). With `--also`, calls that match no reference element
 are counted under the first other annotation they match
 (`calls_outside_reference`): a call at an annotated start site the reference
 lacks is not the same kind of error as a call in a repeat. Which number answers
@@ -383,7 +391,12 @@ which question: [methodology.md
   the peak probability and the summit as an offset from the start. For the
   UCSC browser, put `track type=narrowPeak` on a first line;
 - `PREFIX.tsv`: `chrom, start, end, label, score, mean_score, summit, length,
-  nearest_gene, tss_distance, motifs`;
+  nearest_gene, tss_distance, motifs`. `score` is the highest and
+  `mean_score` the mean score within the call; `summit` is the position of
+  the highest score (0-based); `tss_distance`, with `--genes`, is the bp
+  from the call to the nearest annotated gene start: 0 if the start is
+  inside the call, negative if the call lies upstream of it, positive if
+  downstream; `motifs`, with `--motifs`, lists the motifs found in the call;
 - `PREFIX.json`: the calls, the thresholds used and how they were set (with
   `called_fraction` per class), scan statistics (bases, windows or chunks
   scored, elements, the soft-masked share of the sequence) and the encoder

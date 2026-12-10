@@ -126,5 +126,5 @@ if __name__ == "__main__":
             p = L.ROOT / sp / f"probe_{feature}.{enc}.npy"
             if p.exists():
                 continue
-            np.save(p, train(enc, feature, sp)(X).astype(np.float32))
+            np.save(p, train(enc, feature, L.EXTRA.get(sp, sp))(X).astype(np.float32))
             print(sp, feature, enc, "done", flush=True)

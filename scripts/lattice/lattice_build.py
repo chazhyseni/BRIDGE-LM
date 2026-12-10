@@ -1,5 +1,7 @@
 """Test lattice of docs/protocol.md: random 1 Mb blocks cut into 500 bp tiles, labelled by the reference annotations.
-usage: lattice_build.py SPECIES   (writes lattice/SPECIES/{tiles.tsv,blocks.tsv,blocks.fa.gz,report.json})"""
+usage: lattice_build.py SPECIES   (writes lattice/SPECIES/{tiles.tsv,blocks.tsv,blocks.fa.gz,report.json})
+       HELD_OUT=FOLDS_DIR BLOCKS=30 lattice_build.py mouse   (writes lattice/mouse_heldout: further blocks, each
+       wholly inside a region Borzoi held out of training (lborzoi.py) and apart from the blocks of lattice/mouse)"""
 
 import gzip
 import json
@@ -22,7 +24,8 @@ SRC = ROOT / "src"
 TILE, BLOCK, FLANK, SEED = 500, 1_000_000, 200_000, 20261208
 CHAIN = {"zebrafish": "danRer7ToDanRer11.over.chain.gz", "worm": "ce6ToCe11.over.chain.gz"}
 species = sys.argv[1]
-OUT = ROOT / species
+HELD_OUT = os.environ.get("HELD_OUT")
+OUT = ROOT / (f"{species}_heldout" if HELD_OUT else species)
 OUT.mkdir(parents=True, exist_ok=True)
 
 
@@ -64,12 +67,24 @@ def gap(idx, chrom, s, e):
     return np.maximum(np.minimum(left, right), 0)
 
 
-rng = np.random.default_rng([SEED, sorted(sources.CLADES).index(species)])
+rng = np.random.default_rng([SEED, sorted(sources.CLADES).index(species)] + ([1] if HELD_OUT else []))
+allowed, taken = None, []
+if HELD_OUT:
+    import csv
+
+    import lborzoi
+
+    allowed = lborzoi.free_intervals(species, HELD_OUT)
+    taken = [
+        (r["chrom"], int(r["start"]), int(r["end"]))
+        for r in csv.DictReader(open(ROOT / species / "blocks.tsv"), delimiter="\t")
+    ]
 if species == "budding_yeast":
     blocks = [(c, 0, g.lengths[c] // TILE * TILE) for c in chroms]
     flank = 0
 else:
     n_blocks, flank, blocks, tries = (45 if size > 500e6 else 20), FLANK, [], 0
+    n_blocks = int(os.environ.get("BLOCKS", n_blocks))
     usable = [c for c in chroms if g.lengths[c] >= BLOCK]
     w = np.array([g.lengths[c] - BLOCK + 1 for c in usable], dtype=float)
     while len(blocks) < n_blocks:
@@ -77,8 +92,10 @@ else:
         assert tries < 100000
         c = usable[rng.choice(len(usable), p=w / w.sum())]
         s = int(rng.integers(0, g.lengths[c] - BLOCK + 1)) // TILE * TILE
-        if any(c == c2 and s < e2 + 2 * FLANK and s + BLOCK > s2 - 2 * FLANK for c2, s2, e2 in blocks):
+        if any(c == c2 and s < e2 + 2 * FLANK and s + BLOCK > s2 - 2 * FLANK for c2, s2, e2 in blocks + taken):
             continue  # padded blocks stay disjoint
+        if allowed is not None and not any(a <= s and s + BLOCK <= b for a, b in allowed.get(c, ())):
+            continue
         if g.fetch(c, s, s + BLOCK).upper().count("N") > BLOCK // 2:
             continue
         blocks.append((c, s, s + BLOCK))

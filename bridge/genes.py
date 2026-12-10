@@ -35,13 +35,29 @@ class _Transcript:
         self.gene: str | None = None
         self.span: tuple | None = None  # (chromosome, start, end, strand) of the transcript's own row
         self.parts: dict[str, list[tuple]] = {"exon": [], "CDS": [], "utr5": [], "utr": []}
+        self.stops: list[tuple] = []  # stop_codon rows, joined to the coding segments by ``close``
         self.strand: str | None = None
         self.direct = False  # its parts are attached to the gene row itself
         self.named = False  # its own row has a transcript type
 
     def add(self, kind: str, chrom: str, start: int, end: int, strand: str) -> None:
-        self.parts[kind].append((chrom, start, end))
+        (self.stops if kind == "stop" else self.parts[kind]).append((chrom, start, end))
         self.strand = self.strand or (strand if strand in ("+", "-") else None)
+
+    def close(self) -> None:
+        """Make the stop codon part of the coding sequence, once. Files differ: the coding segments of Ensembl
+        GTF end before the stop codon, those of AUGUSTUS and BRAKER contain it."""
+        for chrom, start, end in self.stops:
+            coding = self.parts["CDS"]
+            if any(c == chrom and a <= start and end <= b for c, a, b in coding):
+                continue
+            touching = [i for i, (c, a, b) in enumerate(coding) if c == chrom and (b == start or a == end)]
+            if touching:
+                c, a, b = coding[touching[0]]
+                coding[touching[0]] = (c, min(a, start), max(b, end))
+            else:  # a stop codon on its own exon
+                coding.append((chrom, start, end))
+        self.stops = []
 
     def extent(self) -> tuple | None:
         rows = [r for rows in self.parts.values() for r in rows]
@@ -119,7 +135,7 @@ def _parse(path: str | Path) -> tuple[dict[str, tuple], dict[str, _Transcript], 
                 elif ident:
                     other[ident] = []
                 continue
-            part = "exon" if kind == "exon" else "CDS" if kind in ("CDS", "stop_codon") else (
+            part = "exon" if kind == "exon" else "CDS" if kind == "CDS" else "stop" if kind == "stop_codon" else (
                 "utr5" if kind in UTR5 else "utr" if kind in UTR_OTHER else None)
             if part is None:  # a transcript row, or a feature this module does not use
                 if not ident:
@@ -139,6 +155,7 @@ def _parse(path: str | Path) -> tuple[dict[str, tuple], dict[str, _Transcript], 
                 t.add(part, chrom, start, end, strand)
                 t.gene = t.gene or gene_of
     for ident, t in transcripts.items():  # GFF3: the gene of a transcript is the gene row it points to
+        t.close()
         t.direct = ident in genes  # parts attached to the gene row itself, not to a transcript
         if t.gene is None:
             parents = other.get(ident)

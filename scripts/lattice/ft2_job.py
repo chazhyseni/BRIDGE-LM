@@ -5,8 +5,8 @@ A fold holds out one or two species (`human+fly`); `all` holds out none and give
 For each feature: `bridge finetune` on DATA/train2/tables/FEATURE.tsv without the held-out species, then the
 detector scores every lattice tile of each held-out species (and of every species named in SCORE).
 usage: ft2_job.py DATA FOLD   env: FEATURES (comma list), SCORE (extra species to score), TAG (default ft2),
-       EPOCHS (default 3), BRIDGE_BENCH_REPO (Hub dataset that holds the tables and receives the results),
-       TRAINED=1 (score with the detector of this fold already on the Hub instead of training it)
+       EPOCHS (default 3), SEED (default 0), BRIDGE_BENCH_REPO (Hub dataset that holds the tables and receives the
+       results), TRAINED=1 (score with the detector of this fold already on the Hub instead of training it)
 """
 
 import csv
@@ -75,6 +75,7 @@ for feature in features:
         cmd = ["bridge", "-v", "finetune", "--encoder", "generator-v2-1.2b", "--encoder-option", "layer=13"]
         cmd += ["--encoder-option", "pooling=last", "--prevalence", "0.01"]
         cmd += ["--no-baseline", "--bootstrap", "0", "--epochs", os.environ.get("EPOCHS", "3"), "--out", str(out)]
+        cmd += ["--seed", os.environ.get("SEED", "0")]
         if test:
             cmd += ["--data", str(table), "--val-species", val, "--test-species", ",".join(test)]
         else:  # nothing held out: the validation species sets the thresholds, and the test split, which the
@@ -120,8 +121,9 @@ for feature in features:
             repo_id=REPO, repo_type="dataset", folder_path=str(out), path_in_repo=f"{TAG}/{feature}.{fold}"
         )
     det = Detector.load(str(out), device="cuda")
-    for species in held + [s for s in os.environ.get("SCORE", "").split(",") if s]:
-        if feature == "enhancer" and species not in present and fold != "all":
+    extra = [s for s in os.environ.get("SCORE", "").split(",") if s]
+    for species in extra if trained and extra else held + extra:  # a trained fold scores the named species alone
+        if feature == "enhancer" and not trained and species not in present and fold != "all":
             continue  # no enhancer labels for this species: nothing to compare the scores with
         t1 = time.time()
         seqs = tiles_of(species)

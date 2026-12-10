@@ -1,7 +1,9 @@
 """Sequence-model layer on the test lattice: frozen GENERator vectors, scores of the held-out
 fine-tuned folds, Borzoi vectors; with PARTS=evo2 or PARTS=alphagenome, the vectors of those encoders.
 usage: lattice_job.py DATA SPECIES[:BLOCKS][,SPECIES...]   (reads DATA/lattice/SPECIES, uploads lattice_out/SPECIES)
-SPECIES:BLOCKS keeps the tiles of BLOCKS blocks drawn at random with a fixed seed."""
+SPECIES:BLOCKS keeps the tiles of BLOCKS blocks drawn at random with a fixed seed.
+env: EVO2_LAYERS (block numbers, e.g. 20,24,28: one file per layer from a single pass),
+     ORGANISM (AlphaGenome output heads and organism embedding: human or mouse)."""
 
 import csv
 import gzip
@@ -29,7 +31,12 @@ L13 = {
 }
 BORZOI = {"encoder": "borzoi", "rc_average": False, "revision": "521db103372769581b8d1d616e6a3b496da490c5"}
 EVO2 = {"encoder": "evo2-7b", "rc_average": True}
-ALPHAGENOME = {"encoder": "alphagenome", "rc_average": False, "input_length": 262_144}
+ALPHAGENOME = {
+    "encoder": "alphagenome",
+    "rc_average": False,
+    "input_length": 262_144,
+    "organism": os.environ.get("ORGANISM", "human"),
+}
 FOLD_TAG = {"promoter.mouse": "ft_check"}
 data = Path(sys.argv[1])
 api = HfApi()
@@ -38,6 +45,29 @@ parts = set(os.environ.get("PARTS", "l13,folds,borzoi").split(","))
 
 def embed(encoder, seqs, step=2048):
     return np.concatenate([encoder.embed(seqs[i : i + step]) for i in range(0, len(seqs), step)])
+
+
+def evo2_layers(enc, seqs, layers, step=64):
+    """Mean vector of several layers from one pass per strand; the two strands are averaged, as the encoder does."""
+    import torch
+
+    from bridge.sequence import reverse_complement
+
+    names = [f"blocks.{k}.mlp.l3" for k in layers]
+    out = {k: np.zeros((len(seqs), enc.dim), dtype=np.float16) for k in layers}
+    t0 = time.time()
+    for i in range(0, len(seqs), step):
+        total = None
+        for strand in (seqs[i : i + step], [reverse_complement(s) for s in seqs[i : i + step]]):
+            ids = torch.tensor([enc._evo.tokenizer.tokenize(s) for s in strand], dtype=torch.int, device="cuda:0")
+            _, found = enc._evo(ids, return_embeddings=True, layer_names=names)
+            vectors = [found[n].float().mean(dim=1).cpu().numpy() for n in names]
+            total = vectors if total is None else [a + b for a, b in zip(total, vectors)]
+        for k, v in zip(layers, total):
+            out[k][i : i + step] = v / 2
+        if i // step % 128 == 0:
+            print("EVO2", i, "of", len(seqs), round(time.time() - t0), "s", flush=True)
+    return out
 
 
 def borzoi_tiles(dense, padded, starts):
@@ -140,16 +170,21 @@ for item in sys.argv[2].split(","):
     if "evo2" in parts:
         t0 = time.time()
         enc = build_encoder(EVO2, device="cuda")
-        x = np.zeros((len(seqs), enc.dim), dtype=np.float16)
-        for i in range(0, len(seqs), 2048):
-            x[i : i + 2048] = enc.embed(seqs[i : i + 2048])
-            if i // 2048 % 4 == 0:
-                print("EVO2", i, "of", len(seqs), round(time.time() - t0), "s", flush=True)
-        np.save(out / "emb_evo2.npy", x)
+        layers = [int(k) for k in os.environ.get("EVO2_LAYERS", "").split(",") if k]
+        if layers:
+            for k, x in evo2_layers(enc, seqs, layers).items():
+                np.save(out / f"emb_evo2.L{k}.npy", x)
+        else:
+            x = np.zeros((len(seqs), enc.dim), dtype=np.float16)
+            for i in range(0, len(seqs), 2048):
+                x[i : i + 2048] = enc.embed(seqs[i : i + 2048])
+                if i // 2048 % 4 == 0:
+                    print("EVO2", i, "of", len(seqs), round(time.time() - t0), "s", flush=True)
+            np.save(out / "emb_evo2.npy", x)
         timing["evo2"] = round(time.time() - t0)
         meta["evo2"] = enc.spec()
         del enc
-        print("EVO2", x.shape, timing["evo2"], "s", flush=True)
+        print("EVO2", len(seqs), layers or "", timing["evo2"], "s", flush=True)
     if "alphagenome" in parts:
         t0 = time.time()
         dense = build_encoder(ALPHAGENOME, device="cuda")

@@ -361,6 +361,71 @@ def test_gene_models_of_other_tools(tmp_path):
     assert sorted(parts["exon"]) == [("c1", 100, 300, "-"), ("c1", 500, 900, "-")]
 
 
+# Two genes of BRAKER's own example output (github.com/Gaius-Augustus/BRAKER, example/results, commit f2de755):
+# g164 of test1 without its intron rows (an AUGUSTUS transcript cut by the contig end, and a GeneMark isoform
+# with no gene row of its own) and g14 of test3 (GeneMark: an mRNA row beside the transcript row, no exon rows).
+BRAKER_EXAMPLE = """\
+X6	AUGUSTUS	gene	1	824	.	+	.	g164
+X6	AUGUSTUS	transcript	1	824	0.98	+	.	g164.t1
+X6	AUGUSTUS	CDS	46	108	0.98	+	0	transcript_id "g164.t1"; gene_id "g164";
+X6	AUGUSTUS	exon	46	108	.	+	.	transcript_id "g164.t1"; gene_id "g164";
+X6	AUGUSTUS	CDS	198	375	1	+	0	transcript_id "g164.t1"; gene_id "g164";
+X6	AUGUSTUS	exon	198	375	.	+	.	transcript_id "g164.t1"; gene_id "g164";
+X6	AUGUSTUS	CDS	457	824	1	+	2	transcript_id "g164.t1"; gene_id "g164";
+X6	AUGUSTUS	exon	457	824	.	+	.	transcript_id "g164.t1"; gene_id "g164";
+X6	AUGUSTUS	stop_codon	822	824	.	+	0	transcript_id "g164.t1"; gene_id "g164";
+X6	GeneMark.hmm3	transcript	216	824	.	+	.	g164.t2
+X6	GeneMark.hmm3	start_codon	216	218	.	+	0	transcript_id "g164.t2"; gene_id "g164";
+X6	GeneMark.hmm3	CDS	216	375	.	+	0	transcript_id "g164.t2"; gene_id "g164";
+X6	GeneMark.hmm3	exon	216	375	0	+	.	transcript_id "g164.t2"; gene_id "g164";
+X6	GeneMark.hmm3	CDS	457	824	.	+	2	transcript_id "g164.t2"; gene_id "g164";
+X6	GeneMark.hmm3	exon	457	824	0	+	.	transcript_id "g164.t2"; gene_id "g164";
+X6	GeneMark.hmm3	stop_codon	822	824	.	+	0	transcript_id "g164.t2"; gene_id "g164";
+X1	GeneMark.hmm3	gene	59014	59486	.	-	.	g14
+X1	GeneMark.hmm3	transcript	59014	59486	.	-	.	g14.t1
+X1	GeneMark.hmm3	stop_codon	59014	59016	.	-	0	transcript_id "g14.t1"; gene_id "g14";
+X1	GeneMark.hmm3	CDS	59014	59200	.	-	1	transcript_id "g14.t1"; gene_id "g14";
+X1	GeneMark.hmm3	mRNA	59014	59486	.	-	.	transcript_id "g14.t1"; gene_id "g14";
+X1	GeneMark.hmm3	intron	59201	59280	.	-	2	transcript_id "g14.t1"; gene_id "g14";
+X1	GeneMark.hmm3	CDS	59281	59486	.	-	0	transcript_id "g14.t1"; gene_id "g14";
+X1	GeneMark.hmm3	start_codon	59484	59486	.	-	0	transcript_id "g14.t1"; gene_id "g14";
+"""
+
+
+def test_braker_output_is_read_as_one_gene_per_locus(tmp_path):
+    path = tmp_path / "braker.gtf"
+    path.write_text(BRAKER_EXAMPLE)
+    found, parts = genes.read_gene_models(path)
+    # The transcript with the longer coding sequence stands for g164; its row, not its first exon, is the span.
+    assert found == [("X6", 0, 824, "+"), ("X1", 59013, 59486, "-")]
+    # The stop codon rows lie inside the coding segments and add none; without exon rows these are the exons.
+    assert sorted(parts["CDS"]) == [
+        ("X1", 59013, 59200, "-"),
+        ("X1", 59280, 59486, "-"),
+        ("X6", 45, 108, "+"),
+        ("X6", 197, 375, "+"),
+        ("X6", 456, 824, "+"),
+    ]
+    assert sorted(parts["exon"]) == sorted(parts["CDS"]) and parts["five_prime_UTR"] == []
+    assert genes.read_stranded_starts(path) == [("X1", 59485, "-"), ("X6", 0, "+"), ("X6", 215, "+")]
+
+
+def test_a_stop_codon_outside_the_coding_rows_extends_them(tmp_path):
+    """Ensembl GTF ends the coding segment before the stop codon; the coding sequence includes it."""
+    rows = [
+        ("c1", "x", "transcript", 101, 900, ".", "+", ".", 'gene_id "g"; transcript_id "t";'),
+        ("c1", "x", "exon", 101, 400, ".", "+", ".", 'gene_id "g"; transcript_id "t";'),
+        ("c1", "x", "exon", 601, 900, ".", "+", ".", 'gene_id "g"; transcript_id "t";'),
+        ("c1", "x", "CDS", 201, 400, ".", "+", "0", 'gene_id "g"; transcript_id "t";'),
+        ("c1", "x", "CDS", 601, 697, ".", "+", "1", 'gene_id "g"; transcript_id "t";'),
+        ("c1", "x", "stop_codon", 698, 700, ".", "+", "0", 'gene_id "g"; transcript_id "t";'),
+    ]
+    path = tmp_path / "ensembl.gtf"
+    path.write_text("".join("\t".join(str(v) for v in row) + "\n" for row in rows))
+    _, parts = genes.read_gene_models(path)
+    assert sorted(parts["CDS"]) == [("c1", 200, 400, "+"), ("c1", 600, 700, "+")]
+
+
 def test_calls_take_the_strand_of_the_start_inside_them():
     calls = [("c1", 0, 500, 0.9), ("c1", 1000, 2000, 0.8), ("c1", 3000, 3500, 0.7), ("c2", 0, 500, 0.6)]
     starts = [("c1", 499, "-"), ("c1", 1200, "+"), ("c1", 1900, "-"), ("c1", 3500, "+"), ("c2", 10, "+")]

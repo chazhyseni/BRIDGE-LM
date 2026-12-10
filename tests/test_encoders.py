@@ -226,3 +226,52 @@ def test_a_detector_reloads_the_local_checkpoint_it_was_trained_on(tmp_path, mon
     with pytest.raises(ValueError, match="path is missing"):
         build_encoder({"encoder": "evo2-7b", "checkpoint_id": spec["checkpoint_id"]})
 
+
+
+def test_alphagenome_reloads_the_local_checkpoint_it_was_trained_on(tmp_path, monkeypatch):
+    """AlphaGenome with stand-ins for JAX and its package: a checkpoint directory is named, reloaded and checked."""
+    import sys
+    import types
+
+    from bridge.encoders.base import checkpoint_identity
+
+    class FakeModel:
+        _params = _state = None
+
+        def __init__(self, source):
+            self.source = source
+
+        def _trunk_apply_fn(self, params, state, one_hot, organism):
+            bins = np.full((1, one_hot.shape[1] // 128, 3072), float(organism[0]), np.float32)
+            return types.SimpleNamespace(embeddings_128bp=bins)
+
+    dna_model = types.SimpleNamespace(create=FakeModel, create_from_huggingface=lambda name: FakeModel("hub:" + name))
+    monkeypatch.setitem(sys.modules, "jax", types.SimpleNamespace(jit=lambda f: f))
+    monkeypatch.setitem(sys.modules, "alphagenome_research", types.SimpleNamespace())
+    monkeypatch.setitem(sys.modules, "alphagenome_research.model", types.SimpleNamespace(dna_model=dna_model))
+    first, second = tmp_path / "a", tmp_path / "b"
+    for directory, content in ((first, b"weights of the first"), (second, b"weights of another!!")):  # equal sizes
+        directory.mkdir()
+        (directory / "params.npz").write_bytes(content)
+    assert checkpoint_identity(first) != checkpoint_identity(second)
+
+    options = {"encoder": "alphagenome", "input_length": 16_384, "organism": "mouse"}
+    encoder = build_encoder({**options, "checkpoint_path": str(first)})
+    spec = encoder.spec()
+    assert spec["checkpoint_path"] == str(first) and spec["checkpoint_id"] == checkpoint_identity(first)
+    assert build_encoder(spec)._model.source == str(first)
+    hub = build_encoder(options)
+    assert hub._model.source == "hub:all_folds" and "checkpoint_path" not in hub.spec()
+    bins = encoder.embed_chunks(["ACGT" * 4096])
+    assert bins.shape == (1, 64, 3072) and float(bins.min()) == 1.0  # the central half; organism index of mouse
+
+    with pytest.raises(ValueError, match="not the checkpoint"):
+        build_encoder({**spec, "checkpoint_path": str(second)})
+    moved = tmp_path / "elsewhere"
+    first.rename(moved)
+    with pytest.raises(FileNotFoundError, match="BRIDGE_ALPHAGENOME_CHECKPOINT"):
+        build_encoder(spec)
+    monkeypatch.setenv("BRIDGE_ALPHAGENOME_CHECKPOINT", str(moved))
+    assert build_encoder(spec)._model.source == str(moved)
+    with pytest.raises(ValueError, match="path is missing"):
+        build_encoder({**options, "checkpoint_id": spec["checkpoint_id"]})

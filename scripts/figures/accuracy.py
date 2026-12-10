@@ -16,7 +16,7 @@ from matplotlib.lines import Line2D
 ROOT = Path(os.environ.get("BRIDGE_BENCH", "bench")) / "lattice"
 LEAVE_ONE_OUT = ["human", "mouse", "rat", "zebrafish", "fly", "worm", "arabidopsis", "budding_yeast"]
 INDEPENDENT = ["cattle", "nematostella", "candida"]
-UNSEEN = ["dimorphilus", "oikopleura"]  # absent from the pre-training data of the encoder and the gene predictor
+UNSEEN = ["dimorphilus", "oikopleura", "klebsormidium"]  # nuclear genome absent from all pre-training data
 DETECTOR = "fine-tuned, tile tables"
 EXPOSED = {"human", "mouse"}  # Borzoi was trained on assays of these two
 
@@ -132,7 +132,12 @@ def start_sites(res):
 def distal(res):
     fig, axes = plt.subplots(1, 2, figsize=(9.6, 5.8), sharey=True, gridspec_kw={"wspace": 0.06})
     panels = [
-        ("Accessible chromatin", "open_distal", "probe l13+borzoi", LEAVE_ONE_OUT + INDEPENDENT + ["dimorphilus"]),
+        (
+            "Accessible chromatin",
+            "open_distal",
+            "probe l13+borzoi",
+            LEAVE_ONE_OUT + INDEPENDENT + ["dimorphilus", "oikopleura"],
+        ),
         (
             "Enhancer candidates",
             "enh_distal",

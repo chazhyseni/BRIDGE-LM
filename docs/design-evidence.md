@@ -2,6 +2,8 @@
 
 This appendix records the measurements supporting BRIDGE-LM's design choices.
 It separates ranking tests on sampled windows from calls in scanned sequence.
+Terms and measures (AUROC, average precision, probe, adapter) are explained
+in the [glossary](glossary.md); a dash in a table means not measured.
 
 ## 1. How these numbers were measured
 
@@ -427,7 +429,8 @@ Evo 2 in the table use every tile.
 
 **AlphaGenome** (frozen trunk of the `all_folds` release, 262,144 bp of
 input) is ahead of Borzoi in the mean for every target, and behaves like it.
-It was trained on human and mouse assays, so its human and mouse values
+It was trained on human and mouse assays, and `all_folds` on every interval
+of both genomes with none held out, so its human and mouse values
 (hollow in the figure; 0.72 and 0.63 for accessible chromatin) are not a
 test. In rat it exceeds the fine-tuned detector for accessible chromatin
 (0.38 against 0.23) and enhancer candidates (0.35 against 0.20), and in

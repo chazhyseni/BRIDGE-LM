@@ -132,7 +132,8 @@ Notes:
 
 * **Enformer** and **Borzoi** embeddings are the trunk output before the
   species-specific track heads. Both were trained to predict human and mouse
-  functional-genomics tracks.
+  functional-genomics tracks. Borzoi is loaded from the PyTorch port of the
+  authors' replicate-0 weights (`johahi/borzoi-replicate-0`).
 * **AlphaGenome** runs in JAX through the `alphagenome_research` package and
   uses the 128 bp trunk embeddings. The checkpoint is gated: accept its terms on
   the Hugging Face Hub and provide `HF_TOKEN`. `--encoder-option
@@ -354,8 +355,8 @@ mouse and rat (Pearson 0.76, 0.71 and 0.71, against 0.69, 0.65 and 0.70 for
 
 ### Further encoders
 
-GENEB ranks Omni-DNA 1B, LucaOne and GENA-LM large among the best frozen models
-for promoters, mouse enhancers and accessibility. They were integrated, and the
+In GENEB, Omni-DNA 1B is among the first three models for promoters, mouse
+enhancers and accessibility; LucaOne and GENA-LM large are within 0.08 of it. They were integrated, and the
 first and the last were put through the same comparison (LucaOne was too slow,
 see below; average precision with 1% of windows positive, mean over held-out
 species, fitted with the fixed recipe of [design-evidence.md

@@ -3,7 +3,9 @@ tiles of the other species, applied to the held-out species. Every sequence scor
 that saw no label of the tile's species (held-out fine-tuned fold, leave-one-species-out probe).
 usage: lstack.py TARGET [VARIANT...] -> lattice/SPECIES/stack_{TARGET}.{VARIANT}.npy
 env: SPECIES (comma list; default the development species). A species outside them, such as a sealed one,
-     gets a combiner trained on all eight development species."""
+     gets a combiner trained on all eight development species.
+     GENES=augustus: the scored species takes its gene columns from geo.augustus.npz (genegeo.py with TOOL), the
+     combiner is trained as before on the gene models of Helixer; output stack_{TARGET}.{VARIANT}@augustus.npy"""
 
 import os
 import sys
@@ -36,7 +38,10 @@ VARIANTS = {  # which kinds of evidence a variant may see
 }
 
 
-def columns(sp, kinds):
+GENES = os.environ.get("GENES")
+
+
+def columns(sp, kinds, genes=None):
     lat = L.Lattice(sp)
     cols, names = [], []
 
@@ -60,7 +65,7 @@ def columns(sp, kinds):
         add("CpG o/e", np.load(L.ROOT / sp / "cpg.npy"))
         add("masked", lat.masked)
     if "geo" in kinds:
-        z = np.load(L.ROOT / sp / "geo.npz")
+        z = np.load(L.ROOT / sp / (f"geo.{genes}.npz" if genes else "geo.npz"))
         for k, n in enumerate(z["names"]):
             add(f"gene {n}", z["X"][:, k])
     if "annot" in kinds:
@@ -77,10 +82,10 @@ def columns(sp, kinds):
 _cols = {}
 
 
-def table(sp, variant):
-    if (sp, variant) not in _cols:
-        _cols[(sp, variant)] = columns(sp, VARIANTS[variant])
-    return _cols[(sp, variant)]
+def table(sp, variant, genes=None):
+    if (sp, variant, genes) not in _cols:
+        _cols[(sp, variant, genes)] = columns(sp, VARIANTS[variant], genes)
+    return _cols[(sp, variant, genes)]
 
 
 def fit(target, variant, held=None, seed=0, species=None):
@@ -108,7 +113,7 @@ def fit(target, variant, held=None, seed=0, species=None):
 
 def fit_apply(target, variant, held, seed=0, species=None):
     model = fit(target, variant, held, seed, species)
-    X, _, _ = table(held, variant)
+    X, _, _ = table(held, variant, GENES if "geo" in VARIANTS[variant] else None)
     return model.predict_proba(X)[:, 1].astype(np.float32), model
 
 
@@ -124,5 +129,5 @@ if __name__ == "__main__":
             except FileNotFoundError as exc:
                 print("skip", sp, variant, exc)
                 continue
-            np.save(L.ROOT / sp / f"stack_{target}.{variant}.npy", s)
+            np.save(L.ROOT / sp / f"stack_{target}.{variant}{'@' + GENES if GENES else ''}.npy", s)
             print(sp, target, variant, "done", flush=True)

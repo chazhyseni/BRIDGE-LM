@@ -2,7 +2,8 @@
 
 How the accuracy of BRIDGE-LM is measured: which inputs a method may use,
 what counts as a true element, which genomes are tested, and how methods are
-compared. The results are in [results.md](results.md).
+compared. The results are in [results.md](results.md), and the terms in the
+[glossary](glossary.md).
 
 ## 1. The question
 
@@ -97,13 +98,37 @@ differences. Budding yeast is kept out of the mean: four fifths of its tiles
 lie within 1 kb of a gene start. Candidate labels share assays with the
 accessible-chromatin label, so the two targets are not independent.
 
+### Why the enhancer rules are what they are
+
+Four findings on the atlas files, measured on the lattices
+([results.md §2](results.md#2-labels) has the counts per species):
+
+1. **Contexts differ in what they hold.** In some, nine tiles in ten are
+   accessible chromatin (zebrafish brain 87%, zebrafish shield-stage embryo
+   92%). In others the intervals are accessible no more often than the genome,
+   or less: 17 of the 23 *Arabidopsis* contexts fail the check, and tiles of the
+   rosette-leaf context are accessible in 3% of cases against 21% for all tiles.
+   Such a context is dropped as an unreliable source of labels; this does not
+   show that its intervals have no enhancer activity.
+2. **With hundreds of contexts the union is half the genome.** Tiles named by
+   two or more kept contexts are 52% of the human lattice and 37% of the mouse
+   one. For these two species the candidate label is the distal enhancer-like
+   element of the ENCODE registry instead: 13,449 human and 3,534 mouse tiles.
+3. **Some intervals are too long to be elements.** 247,827 human intervals
+   exceed 5 kb and touch 57% of the human tiles; the longest fly interval
+   spans 445 kb. Intervals over 5 kb are not used as positives.
+4. **Assemblies are as stated, but must be matched.** The rat files are on
+   rn7 and the lattice on rn6. Taken as given, rat enhancer tiles were
+   accessible at the genome's rate (1.8–2.7%); lifted to rn6, at 8–26%. The
+   lift loses 10.8% of rat intervals. The fly files agree with dm6 as given.
+
 *Reporter-tested sequences, off the lattice.* Two sets in which inactive
 sequences were tested too, scored by detectors that saw no label of the
 species the sequence comes from:
 
 | Set | Sequences | Measure |
 | --- | --- | --- |
-| [VISTA](https://enhancer.lbl.gov/) | human and mouse elements tested in mouse embryos at day 11.5: 1,205 active and 1,078 inactive human, 674 and 660 mouse | area under the ROC curve and average precision for active against inactive; an element's score is the highest of its 500 bp windows, stepped by 250 bp |
+| [VISTA](https://enhancer.lbl.gov/) | human and mouse reference elements tested in mouse embryos at day 11.5, one entry per element, the four with contradictory experiments left out: 1,205 active and 1,078 inactive human, 674 and 660 mouse | area under the ROC curve and average precision for active against inactive; an element's score is the highest of its 500 bp windows, stepped by 250 bp |
 | [DeepSTARR](https://doi.org/10.1038/s41588-022-01048-5) | 20,593 fly sequences of 249 bp from the held-out chromosome arm, activity measured in S2 cells with two core promoters | rank correlation of the score with measured activity |
 
 A gain on candidates without a gain on reporter-tested sequences shows
@@ -112,7 +137,7 @@ enhancer activity, and is reported so.
 
 ## 5. Species
 
-Thirteen species are tested, in three groups.
+Fourteen species are tested, in three groups.
 
 **Leave-one-out species** are the eight with reference start sites and
 accessible chromatin on one assembly: human, mouse, rat, zebrafish, fly, the
@@ -131,22 +156,26 @@ expect on a new genome.
 | the sea anemone *Nematostella vectensis* | two replicates, GEO series GSE307384 | two replicates, same series | none |
 | the yeast *Candida albicans* | [YeasTSS](http://www.yeastss.org/) clusters | three parental controls of GEO series GSE284528 | none |
 
-No plant is among them: for barley and rice the start sites and the
-accessible regions are on different assemblies. Chicken and pig are in
+No plant is among them: for barley the start sites (EPDnew, assembly
+MorexV3) and the accessible regions (GEO series GSE128434, assembly IBSC_v2)
+are on different assemblies. Chicken and pig are in
 training and so cannot serve.
 
 **Species absent from pre-training.** The eleven species above are in the
 pre-training corpus of the language model and in the species lists of the
 gene predictor ([results.md §8](results.md#8-what-the-models-had-seen-of-the-test-species)).
-Two species are in neither, by genus, and in no training set of BRIDGE-LM.
-They are tested with the bundled models, like the independent test species.
-Their assemblies are scaffolds, so every scaffold of at least 100 kb is
-tiled whole and the scaffolds are the units of resampling.
+Three species are in no training set of BRIDGE-LM and not in those lists;
+two are absent from the corpus by genus, and for the third the corpus holds
+plastid genomes and no nuclear sequence. They are tested with the bundled
+models, like the independent test species. Their assemblies are scaffolds,
+so every sequence of at least 100 kb is tiled whole and the sequences are
+the units of resampling.
 
 | Species absent from pre-training | Start sites | Accessible chromatin |
 | --- | --- | --- |
 | the annelid *Dimorphilus gyrociliatus* | CAGE clusters found in both of two replicates ([Martín-Durán et al. 2021](https://doi.org/10.1038/s41559-020-01327-6)) | the authors' peaks reproducible between two replicates; one file, so one suffices for a positive tile |
-| the tunicate *Oikopleura dioica* | CAGE of six developmental stages, GEO series GSE78794 ([Danks et al. 2018](https://doi.org/10.1186/s12864-018-4504-5)); clusters with at least 1 tag per million in two stages | none (no called peaks are published) |
+| the tunicate *Oikopleura dioica* | CAGE of six developmental stages, GEO series GSE78794 ([Danks et al. 2018](https://doi.org/10.1186/s12864-018-4504-5)); clusters with at least 1 tag per million in two stages | peaks called here from the reads of the two tailbud replicates of GEO series GSE155772 (18 million read pairs each, MACS3, q < 0.01); the series publishes signal tracks only |
+| the alga *Klebsormidium nitens* | CAGE in four growth conditions ([Tounosu et al. 2023](https://doi.org/10.1038/s41598-023-36500-x)), reads mapped here; clusters with at least 1 tag per million in two conditions | none found |
 
 ## 6. Splits
 
@@ -190,8 +219,9 @@ share one threshold, so no measure depends on the order of tied tiles.
 
 Intervals are 95% percentile intervals from 1,000 resamples of blocks. A
 difference between two methods is resampled on the same blocks for both.
-Combiners are trained with several seeds and the spread is reported; each
-fine-tuned detector exists as one run.
+Combiners are trained with several seeds and the spread is reported. Each
+bundled detector is one run; four further seeds of each were scored on the
+species outside training ([checks.md §1](checks.md#1-training-seed)).
 
 ## 8. Baselines
 
@@ -222,20 +252,23 @@ a GPU were run as jobs; everything after them runs on a CPU.
 | training tables | `tilelab.py`, `train_tiles.py` | labels the tiles of the training species and samples the tables |
 | detectors | `ft2_job.py` | fine-tunes one detector per feature with a species left out, or on all, and scores lattice tiles |
 | frozen models | `lattice_job.py`, `kmer_embed.py` | representations per tile |
-| gene models | `genegeo.py` | gene columns per tile, through `bridge.genes` |
+| gene models | `genegeo.py` | gene columns per tile, through `bridge.genes`; `TOOL=augustus` reads the gene models of another predictor, and `lstack.py` with `GENES=augustus` gives them to the combiner |
 | probes | `lprobe.py`, `ltrain.py` | probes on the reference tables and on lattice tiles of the other species |
 | combiners | `lstack.py`, `export_combiners.py` | gradient-boosted trees with one species left out; the bundled combiners |
 | scoring | `leval.py`, `base0.py`, `lres.py`, `lcompare.py`, `lpairs.py`, `lseeds.py`, `lreport.py` | AP, block resampling, paired differences, seed spread, the tables of [results.md](results.md) |
-| independent test species | `lsealed.py` | the methods and comparisons of results.md §7; with `unseen`, those of the two species absent from pre-training |
-| Borzoi's held-out fold | `lborzoi.py` | human and mouse tiles outside Borzoi's training regions (results.md §8) |
+| independent test species | `lsealed.py` | the methods and comparisons of results.md §7; with `unseen`, those of the three species absent from pre-training |
+| Borzoi's held-out fold | `lborzoi.py`; `lattice_build.py` with `HELD_OUT` | human and mouse tiles outside Borzoi's training regions; mouse blocks placed inside them ([checks.md §4](checks.md#4-borzoi-on-mouse-sequence-it-was-not-trained-on)) |
 | other encoders | `lattice_job.py` with `PARTS=evo2` or `PARTS=alphagenome`, `lprobe.py`, `lenc.py` | probes on frozen Evo 2 and AlphaGenome ([design-evidence.md §11](design-evidence.md#11-evo-2-and-alphagenome-on-the-test-tiles)) |
 | reporter sets | `func_windows.py`, `func_job.py`, `func2_job.py`, `lfunc.py`, `lvista.py` | windows, model runs and scores for VISTA and DeepSTARR |
+| activity probe | `activity_job.py`, `lactivity.py` | ridge regression on frozen vectors, trained on measured fly enhancer activity ([checks.md §6](checks.md#6-predicting-enhancer-activity)) |
+| reusable tables | `export_dataset.py` | training tables, labelled tiles of the training genomes and test tiles as Parquet |
 
 Gene prediction used Helixer 0.3.8 with HelixerPost 0.4.0 and the released
 models `vertebrate_v0.3_m_0080`, `invertebrate_v0.3_m_0100`,
 `land_plant_v0.3_a_0080` and `fungi_v0.3_a_0100`, on each block with 200 kb
-of flanking sequence (whole scaffolds for the two species absent from
-pre-training). The other encoders were Evo 2 `evo2_7b`, read at
+of flanking sequence (whole scaffolds for the three species absent from
+pre-training). AUGUSTUS 3.5.0 was run with `--UTR=off` and the parameter
+sets named in [checks.md §3](checks.md#3-gene-models-from-another-predictor). The other encoders were Evo 2 `evo2_7b`, read at
 `blocks.28.mlp.l3`, and AlphaGenome `all_folds` through `alphagenome_research`
 at commit `3eecf48`. Atlas files were taken from
 `http://singlecelldb.com/EnhancerAtlas3/DataProcess/download/enhancer/` and

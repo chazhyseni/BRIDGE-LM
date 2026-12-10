@@ -2,7 +2,8 @@
 
 What is bundled with the package, which of it to use for which genome, what
 exactly each detector predicts, and what it was trained on. Accuracy on
-species left out of training is in [results.md](results.md).
+species left out of training is in [results.md](results.md); terms are
+explained in the [glossary](glossary.md).
 
 `bridge detectors` lists the 25 detectors and `bridge combiners` the two
 combiners. A bundled detector or combiner is used by name wherever a
@@ -171,8 +172,9 @@ The bundled files were trained on all other species of their table. Their
 accuracy is estimated in two ways ([results.md](results.md)): by detectors
 trained the same way with one or two species removed, tested on those
 species; and by the bundled files themselves on three species absent from
-all training. Each detector was trained once, so the effect of the training
-seed is not measured.
+all training. Four more runs of each detector with other seeds differ from
+the bundled one by about 0.01 in average precision
+([checks.md §1](checks.md#1-training-seed)).
 
 **The combiners** were trained on the tiles of the eight leave-one-out
 species
