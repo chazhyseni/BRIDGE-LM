@@ -7,7 +7,7 @@ interface, pinned where its loader allows it, and has passed `bridge validate`
 on the hardware given in [Verification](#verification).
 
 This document says which encoder to choose and why, what each one is, which
-options it takes, and what was measured.
+options it takes, and what was measured. Terms: [glossary](glossary.md).
 
 ## Choosing an encoder
 
@@ -48,8 +48,7 @@ The choice follows from what was measured on species held out of training
    `nt-v2-250m`; `generator-v2-3b` gained no more than 0.03 AUROC over
    `generator-v2-1.2b`; the 7B-parameter `evo2-7b` was level with both; Omni-DNA
    1B and GENA-LM large, ranked high in GENEB, were below GENERator here, and
-   joining a second language model to GENERator did not help
-   ([below](#further-encoders)).
+   joining a second language model to GENERator did not help ([below](#further-encoders)).
 
 These are results for three feature classes. Make the choice for your own
 feature by measurement on your own held-out data (`bridge crossval`).
@@ -105,9 +104,9 @@ Notes:
 * **Caduceus** was pre-trained on the human reference genome. The PS variant is
   reverse-complement equivariant; BRIDGE-LM folds its two strand channels into a
   strand-invariant embedding. Both need `mamba-ssm` and a CUDA GPU.
-* **Evo 2** embeddings are taken from the intermediate layer `blocks.28.mlp.l3`,
-  the layer used in its authors' embedding example. It needs the `evo2` package
-  and runs on the first visible CUDA GPU.
+* **Evo 2** embeddings are taken from `blocks.28.mlp.l3`, the layer of its authors'
+  embedding example; `layer=blocks.26.mlp.l3` did much better on the test tiles
+  ([design-evidence.md §11](design-evidence.md#11-evo-2-and-alphagenome-on-the-test-tiles)). Needs `evo2` and a CUDA GPU.
 * **Omni-DNA** is a causal decoder with a 250-token limit; a longer window is an
   error, not a truncation. Its loader needs `ai2-olmo` and `datasets`; `ai2-olmo`
   needs NumPy below 2, unlike the `models` extra: install it in an environment of its own
@@ -189,7 +188,7 @@ the default way**: language models at the final layer with mean pooling
 (Evo 2 at the intermediate layer its authors recommend), dense trunks as the
 mean of their bins over the window. They rank encoders under that protocol. What
 fine-tuning and a different read-out change is in [design-evidence.md](design-evidence.md);
-its [§11](design-evidence.md#11-evo-2-and-alphagenome-on-the-test-tiles) scores Evo 2 and AlphaGenome on the test tiles.
+its [§11](design-evidence.md#11-evo-2-and-alphagenome-on-the-test-tiles) scores Evo 2, at several layers, and AlphaGenome on the test tiles.
 
 **Data.** The region benchmark
 ([`scripts/reference/regions.py`](../scripts/reference/regions.py)) applies the

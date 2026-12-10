@@ -324,6 +324,7 @@ with more than half their sequence soft-masked gave these results:
 **Gene-annotation baseline.** Windows extending 250 bp either side of annotated
 transcript starts were scored as calls: RefSeq in mouse and fly, and RefSeq on
 the TAIR10.1 assembly in *Arabidopsis*. Entries give element precision / recall.
+"10% called" marks a scan run with `--call-fraction 0.1`.
 
 | Region, feature | Annotated starts | Detector | Detector calls away from annotated starts |
 | --- | --- | --- | --- |
@@ -415,9 +416,9 @@ the other species.
 | GENERator-v2 with AlphaGenome minus detector, leave-one-out without human and mouse | −0.065 (−0.081 to −0.048) | −0.079 (−0.100 to −0.052) | +0.003 (−0.016 to +0.019) |
 | GENERator-v2 with AlphaGenome minus detector, independent species | −0.003 (−0.046 to +0.052) | +0.014 (−0.012 to +0.039) | +0.223 (+0.143 to +0.280), cattle |
 
-**Evo 2** (7 billion parameters, frozen) ranks start sites below the frozen
-GENERator-v2 (1.2 billion) in all eleven species, and joining its vectors to
-GENERator's adds nothing. For accessible chromatin it is ahead in zebrafish
+**Evo 2** (7 billion parameters, frozen, read at layer 28) ranks start sites
+below the frozen GENERator-v2 (1.2 billion) in all eleven species, and
+joining its vectors to GENERator's adds nothing. For accessible chromatin it is ahead in zebrafish
 (0.33 against 0.21), *Nematostella* (0.04 against 0.02) and *Candida* (0.47
 against 0.38) and behind in the other eight. Two limits: Evo 2 was read at
 the layer its authors use for embeddings, with mean pooling, whereas
@@ -426,6 +427,37 @@ Evo 2 was run on a subset of each lattice, drawn at random with a fixed
 seed (12 of 45 blocks, 10 of 20, the two yeasts whole). The figure and the
 values quoted here are computed on that subset; the differences without
 Evo 2 in the table use every tile.
+
+**Most of Evo 2's deficit is the layer.** Layer 28 (`blocks.28.mlp.l3`) is
+the one its authors use in their embedding example. Seven layers were
+compared on blocks of four leave-one-out species (five of fly and of
+*Arabidopsis*, six of human and of zebrafish), with probes trained on tiles
+of the other species. Mean average precision:
+
+| Evo 2 layer | 8 | 14 | 20 | 24 | 26 | 28 | 30 | GENERator-v2, layer 13 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| start sites | 0.29 | 0.23 | 0.19 | 0.13 | 0.33 | 0.15 | 0.04 | 0.35 |
+| accessible chromatin, distal | 0.13 | 0.11 | 0.13 | 0.13 | 0.16 | 0.10 | 0.06 | 0.15 |
+| enhancer candidates, distal | 0.33 | 0.29 | 0.30 | 0.34 | 0.32 | 0.31 | 0.23 | 0.29 |
+
+Layer 26 was then run on every tile of human, mouse, rat and zebrafish and
+compared on those and on the blocks of fly and *Arabidopsis*. Mouse and rat
+took no part in choosing the layer and are also given alone:
+
+| Mean difference in AP | Start sites | Accessible chromatin, distal | Enhancer candidates, distal |
+| --- | ---: | ---: | ---: |
+| layer 26 minus layer 28, six species | +0.247 (+0.222 to +0.265) | +0.054 (+0.042 to +0.066) | +0.003 (−0.013 to +0.020) |
+| layer 26 minus GENERator-v2, six species | +0.005 (−0.012 to +0.021) | −0.004 (−0.012 to +0.006) | −0.031 (−0.045 to −0.017) |
+| layer 26 minus GENERator-v2, mouse and rat | −0.014 (−0.034 to +0.002) | −0.010 (−0.020 to +0.000) | −0.014 (−0.022 to −0.007) |
+| GENERator-v2 with layer 26 minus GENERator-v2, six species | +0.011 (−0.000 to +0.023) | +0.002 (−0.004 to +0.009) | −0.014 (−0.025 to −0.006) |
+| layer 26 minus fine-tuned detector, six species | −0.084 (−0.105 to −0.063) | −0.152 (−0.166 to −0.127) | −0.086 (−0.107 to −0.063) |
+
+Read at layer 26, Evo 2 is level with GENERator-v2 for start sites and
+accessible chromatin and slightly behind for enhancer candidates. It stays
+below the fine-tuned detector, and joining it to GENERator-v2 adds nothing.
+To use it, pass `--encoder-option layer=blocks.26.mlp.l3`. The run at layer
+26 covers these six species only; the three independent test species were
+not scored at that layer.
 
 **AlphaGenome** (frozen trunk of the `all_folds` release, 262,144 bp of
 input) is ahead of Borzoi in the mean for every target, and behaves like it.

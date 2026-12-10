@@ -187,8 +187,10 @@ step in [docs/protocol.md](docs/protocol.md).
 - Enhancer candidates are ranked far above random in every species tested.
 - Two other models were tried in place of the encoders, on the same
   windows ([figure and numbers](docs/design-evidence.md#11-evo-2-and-alphagenome-on-the-test-tiles)).
-  Evo 2, a language model of 7 billion parameters against 1.2 billion,
-  ranked start sites worse in all eleven species it was tried on.
+  Evo 2, a language model of 7 billion parameters against 1.2 billion, did
+  no better: read at the layer its authors recommend it ranked start sites
+  worse in all eleven species, and at its best layer it was level with the
+  smaller model in the six species tried.
   AlphaGenome, a newer track model, was ahead of Borzoi on average and, like
   it, ahead of the bundled detectors only in mammals; its terms are
   non-commercial, so no detector is bundled with it.

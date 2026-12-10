@@ -120,6 +120,11 @@ On them the probe with Borzoi exceeds the detector for accessible distal
 tiles by +0.342 (+0.214 to +0.422), against +0.334 on all tiles. For
 enhancer candidates it stays below the detector (−0.080, −0.139 to −0.011).
 
+Far from mammals the track model brings no consistent gain. In *Dimorphilus*
+and *Oikopleura* the same probe differs from the detector by −0.018 and
++0.008 for start sites, and for accessible distal tiles by +0.052 (+0.020 to
++0.092) and −0.042 (−0.051 to −0.033).
+
 ## 5. AlphaGenome with its mouse setting
 
 AlphaGenome takes the organism as an input, human or mouse, and every other

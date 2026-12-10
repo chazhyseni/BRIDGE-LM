@@ -269,7 +269,7 @@ models `vertebrate_v0.3_m_0080`, `invertebrate_v0.3_m_0100`,
 of flanking sequence (whole scaffolds for the three species absent from
 pre-training). AUGUSTUS 3.5.0 was run with `--UTR=off` and the parameter
 sets named in [checks.md §3](checks.md#3-gene-models-from-another-predictor). The other encoders were Evo 2 `evo2_7b`, read at
-`blocks.28.mlp.l3`, and AlphaGenome `all_folds` through `alphagenome_research`
+`blocks.28.mlp.l3` (other layers with `EVO2_LAYERS`), and AlphaGenome `all_folds` through `alphagenome_research`
 at commit `3eecf48`. Atlas files were taken from
 `http://singlecelldb.com/EnhancerAtlas3/DataProcess/download/enhancer/` and
 registry files from `https://downloads.wenglab.org/Registry-V4/` on
