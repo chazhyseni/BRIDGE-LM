@@ -405,9 +405,9 @@ the other species.
 
 | Mean difference in AP (95% interval) | Start sites | Accessible chromatin, distal | Enhancer candidates, distal |
 | --- | ---: | ---: | ---: |
-| Evo 2 minus GENERator-v2, leave-one-out species | −0.185 (−0.202 to −0.162) | −0.032 (−0.051 to −0.011) | −0.048 (−0.061 to −0.035) |
-| Evo 2 minus GENERator-v2, independent species | −0.226 (−0.275 to −0.170) | +0.025 (+0.010 to +0.047) | −0.062 (−0.198 to −0.007), cattle |
-| GENERator-v2 with Evo 2 minus GENERator-v2, leave-one-out | −0.011 (−0.016 to −0.005) | −0.017 (−0.030 to +0.005) | −0.024 (−0.036 to −0.013) |
+| Evo 2 minus GENERator-v2, leave-one-out species | −0.186 (−0.208 to −0.161) | −0.024 (−0.049 to −0.007) | −0.045 (−0.059 to −0.032) |
+| Evo 2 minus GENERator-v2, independent species | −0.245 (−0.273 to −0.219) | +0.025 (+0.013 to +0.037) | +0.003 (−0.103 to +0.059), cattle |
+| GENERator-v2 with Evo 2 minus GENERator-v2, leave-one-out | −0.009 (−0.019 to −0.002) | −0.018 (−0.035 to +0.006) | −0.018 (−0.031 to −0.009) |
 | AlphaGenome minus Borzoi, leave-one-out without human and mouse | +0.034 (+0.022 to +0.046) | +0.037 (+0.023 to +0.053) | +0.028 (+0.016 to +0.040) |
 | AlphaGenome minus Borzoi, independent species | +0.073 (+0.053 to +0.098) | +0.021 (+0.000 to +0.041) | +0.068 (+0.026 to +0.111), cattle |
 | GENERator-v2 with AlphaGenome minus detector, leave-one-out without human and mouse | −0.065 (−0.081 to −0.048) | −0.079 (−0.100 to −0.052) | +0.003 (−0.016 to +0.019) |
@@ -416,29 +416,25 @@ the other species.
 **Evo 2** (7 billion parameters, frozen) ranks start sites below the frozen
 GENERator-v2 (1.2 billion) in all eleven species, and joining its vectors to
 GENERator's adds nothing. For accessible chromatin it is ahead in zebrafish
-(0.42 against 0.30), *Nematostella* (0.06 against 0.03) and *Candida* (0.47
+(0.33 against 0.21), *Nematostella* (0.04 against 0.02) and *Candida* (0.47
 against 0.38) and behind in the other eight. Two limits: Evo 2 was read at
 the layer its authors use for embeddings, with mean pooling, whereas
 GENERator's layer and pooling were chosen in this project (section 2); and
-Evo 2 was run on part of each lattice (12 of 45 blocks, 10 of 20, the two
-yeasts whole). The part is not a random draw: it is the first blocks in
-chromosome-name order, so in human it covers chromosomes 1 and 10 to 15 of
-the 20 chromosomes with blocks, and in fly and worm it leaves out the X
-chromosome. Every comparison with Evo 2 is between methods on the same
-tiles, but whether it holds on the chromosomes left out was not measured.
-The figure and the values quoted here are computed on that part; the
-differences without Evo 2 in the table use every tile.
+Evo 2 was run on a subset of each lattice, drawn at random with a fixed
+seed (12 of 45 blocks, 10 of 20, the two yeasts whole). The figure and the
+values quoted here are computed on that subset; the differences without
+Evo 2 in the table use every tile.
 
 **AlphaGenome** (frozen trunk of the `all_folds` release, 262,144 bp of
 input) is ahead of Borzoi in the mean for every target, and behaves like it.
 It was trained on human and mouse assays, so its human and mouse values
-(hollow in the figure; 0.71 and 0.64 for accessible chromatin) are not a
+(hollow in the figure; 0.72 and 0.63 for accessible chromatin) are not a
 test. In rat it exceeds the fine-tuned detector for accessible chromatin
-(0.43 against 0.25) and enhancer candidates (0.44 against 0.23), and in
-cattle for enhancer candidates (0.32 against 0.14); for accessible chromatin
+(0.38 against 0.23) and enhancer candidates (0.35 against 0.20), and in
+cattle for enhancer candidates (0.49 against 0.21); for accessible chromatin
 in cattle the two do not differ. Outside mammals it is below the detector
-for accessible chromatin: zebrafish 0.27 against 0.42, fly 0.11 against
-0.33, worm 0.06 against 0.35, *Arabidopsis* 0.30 against 0.72. Its terms are
+for accessible chromatin: zebrafish 0.22 against 0.30, fly 0.12 against
+0.30, worm 0.06 against 0.28, *Arabidopsis* 0.25 against 0.70. Its terms are
 non-commercial and restrict training models on its outputs, so no detector
 is bundled with it.
 

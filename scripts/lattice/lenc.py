@@ -1,7 +1,6 @@
 """Frozen probes on Evo 2 and AlphaGenome against the other inputs, on the tiles both were run on.
 
-Evo 2 was run on the tiles of the first blocks in chromosome-name order (lattice_job.py SPECIES:BLOCKS with
-FIRST=1), which is a subset but not a random one; every method in a
+Evo 2 was run on the tiles of a random subset of blocks (lattice_job.py SPECIES:BLOCKS); every method in a
 comparison is restricted to the tiles that all of its members have a score for, so differences are paired.
 usage: lenc.py -> lattice/enc_compare.json   (after lprobe.py evo2, alphagenome, l13+evo2, l13+alphagenome)"""
 
