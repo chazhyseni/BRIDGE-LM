@@ -187,8 +187,8 @@ The tables of this section are for **linear probes on frozen encoders read in
 the default way**: language models at the final layer with mean pooling
 (Evo 2 at the intermediate layer its authors recommend), dense trunks as the
 mean of their bins over the window. They rank encoders under that protocol. What
-fine-tuning and a different read-out change is in
-[design-evidence.md](design-evidence.md).
+fine-tuning and a different read-out change is in [design-evidence.md](design-evidence.md);
+its [§11](design-evidence.md#11-evo-2-and-alphagenome-on-the-test-tiles) scores Evo 2 and AlphaGenome on the test tiles.
 
 **Data.** The region benchmark
 ([`scripts/reference/regions.py`](../scripts/reference/regions.py)) applies the

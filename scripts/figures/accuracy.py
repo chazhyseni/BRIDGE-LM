@@ -207,7 +207,7 @@ def encoders():
         for sp in species:
             r = res[sp].get(target)
             if r is None or DETECTOR not in r:
-                note = "no reference data" if r is None else "no detector"
+                note = "no reference data" if r is None else "not scored"
                 ax.text(0.5, y[sp], note, ha="center", va="center", fontsize=8, color=S.MUTED, style="italic")
                 continue
             chance(ax, {"prevalence": r[DETECTOR]["npos"] / r[DETECTOR]["n"]}, y[sp])
@@ -243,7 +243,7 @@ def encoders():
     fig.suptitle(
         "Other sequence models as the encoder: a linear probe on each, on the same test tiles",
         x=0.125,
-        y=0.99,
+        y=1.02,
         ha="left",
         fontsize=11.5,
         fontweight="bold",

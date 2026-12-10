@@ -228,12 +228,16 @@ a GPU were run as jobs; everything after them runs on a CPU.
 | scoring | `leval.py`, `base0.py`, `lres.py`, `lcompare.py`, `lpairs.py`, `lseeds.py`, `lreport.py` | AP, block resampling, paired differences, seed spread, the tables of [results.md](results.md) |
 | independent test species | `lsealed.py` | the methods and comparisons of results.md §7; with `unseen`, those of the two species absent from pre-training |
 | Borzoi's held-out fold | `lborzoi.py` | human and mouse tiles outside Borzoi's training regions (results.md §8) |
+| other encoders | `lattice_job.py` with `PARTS=evo2` or `PARTS=alphagenome`, `lprobe.py`, `lenc.py` | probes on frozen Evo 2 and AlphaGenome ([design-evidence.md §11](design-evidence.md#11-evo-2-and-alphagenome-on-the-test-tiles)) |
 | reporter sets | `func_windows.py`, `func_job.py`, `func2_job.py`, `lfunc.py`, `lvista.py` | windows, model runs and scores for VISTA and DeepSTARR |
 
 Gene prediction used Helixer 0.3.8 with HelixerPost 0.4.0 and the released
 models `vertebrate_v0.3_m_0080`, `invertebrate_v0.3_m_0100`,
 `land_plant_v0.3_a_0080` and `fungi_v0.3_a_0100`, on each block with 200 kb
-of flanking sequence. Atlas files were taken from
+of flanking sequence (whole scaffolds for the two species absent from
+pre-training). The other encoders were Evo 2 `evo2_7b`, read at
+`blocks.28.mlp.l3`, and AlphaGenome `all_folds` through `alphagenome_research`
+at commit `3eecf48`. Atlas files were taken from
 `http://singlecelldb.com/EnhancerAtlas3/DataProcess/download/enhancer/` and
 registry files from `https://downloads.wenglab.org/Registry-V4/` on
 2026-12-08. AP gives tied tiles one shared threshold, and
