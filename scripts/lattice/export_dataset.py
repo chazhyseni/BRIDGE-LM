@@ -39,6 +39,7 @@ LAYOUT = {
     "schizosaccharomyces_japonicus": "SJ5",
 }
 ATLAS = {"pig": "ss", "chicken": "gg"}  # EnhancerAtlas species codes
+WHOLE = {"budding_yeast"}  # test lattice is the whole genome, so no training tile lies outside it
 TESTED = {  # assemblies of the test species laid out from a source directory (docs/results.md §1, §8)
     "cattle": "ARS-UCD1.2",
     "nematostella": "jaNemVect1.1",
@@ -73,7 +74,7 @@ def parts():
             src = {"reference": T.reference, "epd": T.epd_only, "grass": T.grass}[kind](species)
             assembly = d["note"]["assembly"]
         if species == "budding_yeast":
-            src.exclude = {}
+            src.exclude = {}  # tested on its whole genome, and trained on it for the other species (WHOLE below)
         yield species, assembly, src, d["features"]
 
 
@@ -125,7 +126,9 @@ def genome(out):
                 c["test_block"].append(~lab["free"][rows])
         for feature, c in cols.items():
             c = {k: np.concatenate(v) for k, v in c.items()}
-            free = ~c["test_block"]
+            free = ~c["test_block"]  # the tiles the training table could be drawn from
+            if species in WHOLE:
+                c["test_block"] = np.ones(len(free), dtype=bool)  # every tile is a test tile
             found = (int((c["label"][free] == 1).sum()), int((c["label"][free] == 0).sum()))
             expected = (features[feature]["positive_tiles"], features[feature]["negative_tiles"])
             report[f"{feature}.{species}"] = {
