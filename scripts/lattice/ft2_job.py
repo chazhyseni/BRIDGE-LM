@@ -28,6 +28,7 @@ from bridge import Detector
 
 csv.field_size_limit(10**9)
 REPO, TAG, TILE = os.environ["BRIDGE_BENCH_REPO"], os.environ.get("TAG", "ft2"), 500
+FLANK = int(os.environ.get("FLANK", 0))  # bases on each side of a tile that the detector also reads
 data, fold = Path(sys.argv[1]), sys.argv[2]
 held = [] if fold == "all" else fold.split("+")
 features = os.environ.get("FEATURES", "promoter,open_chromatin,enhancer").split(",")
@@ -44,8 +45,8 @@ def tiles_of(species):
     out = []
     for t in csv.DictReader(open(src / "tiles.tsv"), delimiter="\t"):
         r = int(t["start"]) - int(blocks[t["block"]]["pad_start"])
-        out.append(padded[t["block"]][r : r + TILE])
-    assert all(len(s) == TILE for s in out)
+        out.append(padded[t["block"]][max(0, r - FLANK) : r + TILE + FLANK])
+    assert all(len(s) >= TILE for s in out)
     return out
 
 
@@ -68,7 +69,7 @@ for feature in features:
         snapshot_download(REPO, repo_type="dataset", local_dir=str(data), allow_patterns=[f"{TAG}/{feature}.{fold}/*"])
         out = data / TAG / f"{feature}.{fold}"
     else:
-        table = data / "train2" / "tables" / f"{feature}.tsv"
+        table = data / os.environ.get("TABLES", "train2/tables") / f"{feature}.tsv"
         present = {r["species"] for r in csv.DictReader(open(table), delimiter="\t")}
         test = [s for s in held if s in present]
         val = "mouse" if "rat" in held else "rat"
