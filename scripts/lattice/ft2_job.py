@@ -5,8 +5,9 @@ A fold holds out one or two species (`human+fly`); `all` holds out none and give
 For each feature: `bridge finetune` on DATA/train2/tables/FEATURE.tsv without the held-out species, then the
 detector scores every lattice tile of each held-out species (and of every species named in SCORE).
 usage: ft2_job.py DATA FOLD   env: FEATURES (comma list), SCORE (extra species to score), TAG (default ft2),
-       EPOCHS (default 3), SEED (default 0), BRIDGE_BENCH_REPO (Hub dataset that holds the tables and receives the
-       results), TRAINED=1 (score with the detector of this fold already on the Hub instead of training it)
+       EPOCHS (default 3), SEED (default 0), TABLES (directory of the tables under DATA, default train2/tables),
+       FLANK (bp read on each side of a tile, default 0), BRIDGE_BENCH_REPO (Hub dataset that holds the tables
+       and receives the results), TRAINED=1 (score with the detector of this fold already on the Hub)
 """
 
 import csv
