@@ -64,9 +64,9 @@ class ToyEncoder(TokenLMEncoder):
         return self._model(ids, mask)
 
 
-def toy(device=None, rc_average=False, model="toy", pooling="mean", adapter=None, adapter_sha256=None):
+def toy(device=None, rc_average=False, model="toy", pooling="mean", adapter=None, adapter_sha256=None, flank=0):
     return ToyEncoder(model, None, rc_average=rc_average, device="cpu", pooling=pooling, adapter=adapter,
-                      adapter_sha256=adapter_sha256)
+                      adapter_sha256=adapter_sha256, flank=flank)
 
 
 @pytest.fixture
@@ -237,3 +237,44 @@ def test_an_interrupted_finetune_resumes_at_the_evaluation(registered, rng, tmp_
     monkeypatch.setattr(ft, "train_window_probe", evaluate)
     with pytest.raises(KeyboardInterrupt):
         main(command[:-6] + ["--learning-rate", "0.02", "--bootstrap", "0", "--device", "cpu"])
+
+
+def test_a_detector_reads_the_flanks_of_each_window_it_scans(registered, rng, tmp_path, capsys):
+    # the label of a 20 bp window depends on the 10 bp before it: readable only with the flank
+    def windows(n):
+        sequences, labels = [], []
+        for index in range(n):
+            bases = list(rng.choice(list("AT"), 40))
+            if index % 2:
+                bases[3:7] = "GGCC"
+            sequences.append("".join(bases))
+            labels.append("marked" if index % 2 else "background")
+        return sequences, labels
+
+    rows = [windows(n) for n in (300, 100, 100)]
+    table = datasets.Table([s for seqs, _ in rows for s in seqs], [y for _, labels in rows for y in labels], None,
+                           [split for split, (seqs, _) in zip(("train", "val", "test"), rows) for _ in seqs])
+    datasets.write_table(tmp_path / "t.csv", table)
+    out = tmp_path / "detector"
+    assert main(["finetune", "--encoder", "toy-lm", "--encoder-option", "flank=10", "--data", str(tmp_path / "t.csv"),
+                 "--out", str(out), "--epochs", "10", "--rank", "8", "--learning-rate", "0.01", "--bootstrap", "0",
+                 "--device", "cpu"]) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["metrics"]["test"]["classes"]["marked"]["auroc"] > 0.95
+    detector = Detector.load(out, device="cpu")
+    assert detector.window == 20 and detector.encoder.flank == 10 and detector.encoder.spec()["flank"] == 10
+    # in a scan, a window is embedded with the bases on both sides of it, fewer where the sequence ends
+    chromosome = "".join(rows[2][0][:6])
+    encoder = detector.encoder
+    np.testing.assert_allclose(encoder.embed_at(chromosome, [50, 0, 220], 20),
+                               encoder.embed([chromosome[40:80], chromosome[:30], chromosome[210:]]), atol=1e-6)
+    # the windows that begin 10 bp into each 40 bp piece see what their label was drawn from
+    scores = detector.probe.predict_proba(encoder.embed_at(chromosome, [10 + 40 * i for i in range(6)], 20))[:, 1]
+    assert ((scores > 0.5) == np.array([y == "marked" for y in rows[2][1][:6]])).all()
+    result = scan_sequence(detector, chromosome, "c")
+    assert result.stats["windows"] > 0
+    assert main(["train", "--encoder", "toy-lm", "--encoder-option", "flank=20", "--data", str(tmp_path / "t.csv"),
+                 "--out", str(tmp_path / "none"), "--bootstrap", "0", "--no-baseline", "--device", "cpu"]) != 0
+    assert "leave nothing between two flanks" in capsys.readouterr().err
+    with pytest.raises(ValueError, match="flank must be"):
+        toy(flank=-1)

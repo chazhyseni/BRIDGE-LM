@@ -301,6 +301,13 @@ windows with the options above. What it does and what it gained: [methodology.md
 Training is saved in the output directory before the evaluation starts. If
 the run is interrupted after that, the same command resumes at the evaluation.
 
+`--encoder-option flank=N` makes the detector read `N` bp of the genome on
+each side of every window it scans. The training table must then hold windows
+of the scanned length plus both flanks: for 500 bp windows with `flank=500`,
+build it with `bridge make-dataset --window 1500`. Each window costs three
+times the sequence to read. Measured effect:
+[design-evidence.md §7](design-evidence.md#7-options-measured-and-not-adopted).
+
 A fine-tuned detector is used like any other; keep its directory together.
 
 ### Dense detectors

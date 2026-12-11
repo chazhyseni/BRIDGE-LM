@@ -39,6 +39,7 @@ VARIANTS = {  # which kinds of evidence a variant may see
 
 
 GENES = os.environ.get("GENES")
+DETECTORS = os.environ.get("DETECTORS", "ft2")  # file prefix of the fine-tuned detectors' scores (TAG of ft2_job.py)
 
 
 def columns(sp, kinds, genes=None):
@@ -53,7 +54,7 @@ def columns(sp, kinds, genes=None):
     for tag in ("ft", "ft2"):
         if tag in kinds:
             for f in FEATURES:
-                p = HUB / sp / f"{tag}_{f}.npy"
+                p = HUB / sp / f"{DETECTORS if tag == 'ft2' else tag}_{f}.npy"
                 add(f"ft {f}", np.load(p) if p.exists() else nan)
     if "probe" in kinds or "probe13" in kinds:
         for f in FEATURES:

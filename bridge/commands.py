@@ -252,7 +252,7 @@ def cmd_scan(args: argparse.Namespace) -> int:
         if unknown:
             raise SystemExit(f"error: regions on sequences absent from {args.fasta}: {unknown}")
 
-    in_context = detector.encoder.mode == "window" and detector.encoder.needs_context
+    in_context = detector.encoder.mode == "window" and (detector.encoder.needs_context or detector.encoder.flank > 0)
     use_mask = args.max_masked_fraction is not None
 
     def targets() -> Iterator[tuple[str, int, str, str | None, Any]]:

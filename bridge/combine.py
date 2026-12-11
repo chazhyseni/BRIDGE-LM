@@ -184,8 +184,11 @@ class Tiles:
         return self.start + TILE
 
 
-def _chromosome_tiles(fasta: str | Path) -> Iterator[tuple[str, np.ndarray, list[str], np.ndarray]]:
-    """Per chromosome: name, tile starts, tile sequences and soft-masked share, for tiles with at most 10% N."""
+def _chromosome_tiles(
+    fasta: str | Path, whole: bool = False
+) -> Iterator[tuple[str, np.ndarray, list[str] | str, np.ndarray]]:
+    """Per chromosome: name, tile starts, tile sequences and soft-masked share, for tiles with at most 10% N.
+    With `whole`, the chromosome's sequence in place of the tile sequences."""
     for name, sequence, mask in read_fasta(fasta, masks=True):
         n = len(sequence) // TILE
         if not n:
@@ -194,7 +197,7 @@ def _chromosome_tiles(fasta: str | Path) -> Iterator[tuple[str, np.ndarray, list
         keep = np.flatnonzero((codes == ord("N")).mean(1) <= MAX_N)
         starts = keep * TILE
         masked = mask[: n * TILE].reshape(n, TILE).mean(1)[keep]
-        yield name, starts, [sequence[s : s + TILE] for s in starts], masked
+        yield name, starts, sequence if whole else [sequence[s : s + TILE] for s in starts], masked
 
 
 def describe(fasta: str | Path) -> Tiles:
@@ -231,9 +234,9 @@ def detector_scores(detector: Any, fasta: str | Path, feature: str, batch_size: 
         half = torch.autocast("cuda", dtype=torch.bfloat16)
     parts = []
     with half:
-        for _, _, sequences, _ in _chromosome_tiles(fasta):
-            for i in range(0, len(sequences), batch_size):
-                embedded = detector.encoder.embed(sequences[i : i + batch_size])
+        for _, starts, sequence, _ in _chromosome_tiles(fasta, whole=True):
+            for i in range(0, len(starts), batch_size):  # a detector that reads flanks takes them from the chromosome
+                embedded = detector.encoder.embed_at(sequence, starts[i : i + batch_size], TILE)
                 parts.append(detector.probe.predict_proba(embedded)[:, column].astype(np.float32))
     return np.concatenate(parts)
 

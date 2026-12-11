@@ -47,7 +47,8 @@ class TokenLMEncoder(WindowEncoder):
     sequences of identical token length, so no padding ever reaches them.
     ``pooling="last"`` takes the state of the last token instead of the mean
     over tokens; a subclass that can stop at an earlier layer accepts
-    ``layer``. ``adapter`` names a file of low-rank weight updates from
+    ``layer``. ``flank`` bases on each side of a window are read with it
+    (:attr:`WindowEncoder.flank`). ``adapter`` names a file of low-rank weight updates from
     fine-tuning (:mod:`bridge.encoders.adapter`), merged into the model when
     it is loaded.
     """
@@ -59,7 +60,10 @@ class TokenLMEncoder(WindowEncoder):
 
     def __init__(self, model: str, revision: str | None, rc_average: bool = True, device: str | None = None,
                  max_batch_tokens: int = 16384, layer: int | None = None, pooling: str = "mean",
-                 adapter: str | None = None, adapter_sha256: str | None = None) -> None:
+                 adapter: str | None = None, adapter_sha256: str | None = None, flank: int = 0) -> None:
+        if isinstance(flank, bool) or not isinstance(flank, int) or flank < 0:
+            raise ValueError("flank must be a number of bases, zero or more")
+        self.flank = flank
         if pooling not in ("mean", "last"):
             raise ValueError("pooling must be 'mean' or 'last'")
         if layer is not None and (isinstance(layer, bool) or not isinstance(layer, int) or layer < 1):
@@ -92,6 +96,8 @@ class TokenLMEncoder(WindowEncoder):
             options["layer"] = self.layer
         if self.pooling != "mean":
             options["pooling"] = self.pooling
+        if self.flank:
+            options["flank"] = self.flank
         return {**options, **self.adapter}
 
     def _load(self) -> None:

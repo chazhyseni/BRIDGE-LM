@@ -201,7 +201,9 @@ another measure is specified. AP means AP at 1% positives.
 | Option | Measurement | Design conclusion |
 | --- | --- | --- |
 | one-hidden-layer network replacing a GENERator+Borzoi linear probe | mean top-1% precision: promoter 0.38 → 0.42, open chromatin 0.24 → 0.29, enhancer 0.23 → 0.22; honeybee AUROC 0.79 → 0.64 | within ranking uncertainty; not adopted |
-| half the training windows, same detector and metric | promoter 0.38 → 0.36, open chromatin 0.24 → 0.25 | little change; larger training sets were not tested |
+| half the training windows, same detector and metric | promoter 0.38 → 0.36, open chromatin 0.24 → 0.25 | little change |
+| up to 30,000 positives per species in place of 3,000 (3× the promoter examples, 8× the enhancer examples) | fine-tuned detector on six species outside training, start-site AP: +0.001 (−0.006 to +0.008); cattle enhancer candidates −0.014 (−0.040 to +0.008) | no gain; not adopted |
+| 500 bp of genome read on each side of every 500 bp window (`flank=500`), same examples | fine-tuned detector alone on six species outside training: start sites 0.43 → 0.58 (+0.156, +0.141 to +0.169); open chromatin, five species, 0.31 → 0.35 (+0.042, +0.034 to +0.053), distal 0.20 → 0.21; cattle enhancer candidates 0.16 → 0.22 (+0.060, +0.032 to +0.086) | gain for the detector alone; not measured on the leave-one-out species or combined with gene models, so the bundled detectors still read 500 bp |
 | Borzoi predicted tracks or penultimate layer as features | promoter AP, mean of 15 species: 0.33 vs trunk 0.34; joined with GENERator 0.38 vs 0.40 | no gain over trunk embeddings |
 | convolutional network without pre-training | promoter AP: mouse 0.58, *Arabidopsis* 0.03, fly 0.02 | supports pre-training for transfer in this comparison |
 | GENERator-v2 3B | promoter AP, mean of 15 species: 0.33 vs 1.2B 0.32; plants 0.31 vs 0.24, no gain elsewhere | available encoder; no bundled detector |

@@ -9,6 +9,7 @@ import leval as L
 import numpy as np
 
 HUB = L.BENCH / "hub/lattice_out"
+DETECTORS = os.environ.get("DETECTORS", "ft2")  # as in lstack.py
 FEATURE = {
     "tss": "promoter",
     "tss_all": "promoter",
@@ -38,7 +39,7 @@ def methods(lat, target):
     p = HUB / sp / f"ft_{f}.npy"
     if p.exists():
         out["fine-tuned GENERator"] = np.load(p)
-    p = HUB / sp / f"ft2_{f}.npy"  # fine-tuned on the tile tables of train_tiles.py (ft2_job.py)
+    p = HUB / sp / f"{DETECTORS}_{f}.npy"  # fine-tuned on the tile tables of train_tiles.py (ft2_job.py)
     if p.exists():
         out["fine-tuned, tile tables"] = np.load(p)
     return out

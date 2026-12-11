@@ -182,7 +182,10 @@ def train_window_probe(encoder: WindowEncoder, table: Table, classes: Sequence[s
     if shared:
         logger.warning("%d group(s) occur in more than one split; the test split is not group-held-out", shared)
     lengths = np.array([len(s) for s in parts["train"].sequences])
-    window = int(np.median(lengths))
+    window = int(np.median(lengths)) - 2 * encoder.flank  # the table's sequences include the flanks
+    if window < 1:
+        raise ValueError(f"training windows of {int(np.median(lengths))} bp leave nothing between two flanks of "
+                         f"{encoder.flank} bp; the table needs windows of the scanned length plus both flanks")
     if lengths.min() != lengths.max():
         logger.warning("training windows vary in length (%d-%d bp); scanning will use %d bp windows",
                        lengths.min(), lengths.max(), window)

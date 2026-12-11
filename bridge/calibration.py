@@ -124,7 +124,7 @@ def calibrate_thresholds(detector: Detector, sequences: Iterable[Any], fraction:
     if detector.encoder.needs_context:
         return _calibrate_in_context(detector, sequences, fraction, max_n_fraction, n_chunks, rng,
                                      max_masked_fraction)
-    window = detector.window
+    window, flank = detector.window, detector.encoder.flank
     keys, sample = np.zeros(0), []
     for sequence, _, _, masked in map(_stretch, sequences):
         starts = np.arange(0, len(sequence) - window + 1, window)
@@ -135,7 +135,7 @@ def calibrate_thresholds(detector: Detector, sequences: Iterable[Any], fraction:
         if len(keys) == n_windows:  # only windows that would enter the sample are cut out
             starts, drawn = starts[drawn < keys.max()], drawn[drawn < keys.max()]
         merged = np.concatenate([keys, drawn])
-        pool = sample + [sequence[s : s + window] for s in starts]
+        pool = sample + [sequence[max(0, s - flank) : s + window + flank] for s in starts]
         keep = np.argsort(merged, kind="stable")[:n_windows]
         keys, sample = merged[keep], [pool[i] for i in keep]
     if not sample:

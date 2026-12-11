@@ -64,6 +64,9 @@ class WindowEncoder(Encoder):
     needs_context: bool = False
     #: The embedding depends on the sequence alone, so it may be cached on disk by sequence.
     cacheable: bool = True
+    #: Bases on each side of a window that the encoder reads with it. :meth:`embed` takes sequences that already
+    #: include them; :meth:`embed_at` adds them from the sequence the window lies in.
+    flank: int = 0
 
     @abstractmethod
     def _embed(self, sequences: list[str]) -> np.ndarray:
@@ -86,8 +89,9 @@ class WindowEncoder(Encoder):
         return np.ascontiguousarray(out, dtype=np.float32)
 
     def embed_at(self, sequence: str, starts: Sequence[int], window: int) -> np.ndarray:
-        """Embed the ``window`` bp windows of ``sequence`` that begin at ``starts``."""
-        return self.embed([sequence[start : start + window] for start in starts])
+        """Embed the ``window`` bp windows of ``sequence`` that begin at ``starts``, each with its flanks."""
+        flank = self.flank  # a flank is cut short where the sequence ends
+        return self.embed([sequence[max(0, start - flank) : start + window + flank] for start in starts])
 
 
 class DenseEncoder(Encoder):
