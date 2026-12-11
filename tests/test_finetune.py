@@ -197,3 +197,43 @@ def test_finetune_command_writes_a_detector_with_its_adapter(registered, rng, tm
         Detector.load(tmp_path / "moved", device="cpu")
     with pytest.raises(SystemExit, match="not a language-model encoder"):
         main(["finetune", "--encoder", "kmer", "--data", str(tmp_path / "t.csv"), "--out", str(out)])
+
+
+def test_an_interrupted_finetune_resumes_at_the_evaluation(registered, rng, tmp_path, capsys, monkeypatch):
+    import bridge.finetune as ft
+
+    rows = [spaced_pairs(n, rng) for n in (200, 100, 100)]
+    table = datasets.Table([s for seqs, _ in rows for s in seqs],
+                           [("pair" if y else "background") for _, labels in rows for y in labels], None,
+                           [split for split, (seqs, _) in zip(("train", "val", "test"), rows) for _ in seqs])
+    datasets.write_table(tmp_path / "t.csv", table)
+    out = tmp_path / "detector"
+    command = ["finetune", "--encoder", "toy-lm", "--data", str(tmp_path / "t.csv"), "--out", str(out), "--epochs",
+               "3", "--rank", "4", "--learning-rate", "0.01", "--bootstrap", "0", "--device", "cpu"]
+
+    def stop(*args, **kwargs):
+        raise KeyboardInterrupt
+
+    evaluate = ft.train_window_probe
+    monkeypatch.setattr(ft, "train_window_probe", stop)  # the run is cut off after training, during evaluation
+    with pytest.raises(KeyboardInterrupt):
+        main(command)
+    assert (out / ft.STATE_FILE).is_file() and (out / "adapter.npz").is_file() and not (out / "probe.json").exists()
+    adapter = (out / "adapter.npz").read_bytes()
+    monkeypatch.setattr(ft, "train_window_probe", evaluate)
+    train = ft.finetune
+    monkeypatch.setattr(ft, "finetune", stop)  # the same command again must not train
+    capsys.readouterr()
+    assert main(command) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["finetune"]["steps"] and (out / "adapter.npz").read_bytes() == adapter
+    assert not (out / ft.STATE_FILE).exists() and Probe.load(out).meta["finetune"] == report["finetune"]
+    # a different request does not reuse what an earlier run left
+    monkeypatch.setattr(ft, "train_window_probe", stop)
+    monkeypatch.setattr(ft, "finetune", train)
+    with pytest.raises(KeyboardInterrupt):
+        main(command)
+    monkeypatch.setattr(ft, "finetune", stop)
+    monkeypatch.setattr(ft, "train_window_probe", evaluate)
+    with pytest.raises(KeyboardInterrupt):
+        main(command[:-6] + ["--learning-rate", "0.02", "--bootstrap", "0", "--device", "cpu"])

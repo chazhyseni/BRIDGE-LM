@@ -298,6 +298,9 @@ these with `--epochs 2`. It needs a GPU that holds the model: 11 minutes on an A
 windows with the options above. What it does and what it gained: [methodology.md
 §3.2](methodology.md#32-fine-tuning-the-encoder-bridge-finetune).
 
+Training is saved in the output directory before the evaluation starts. If
+the run is interrupted after that, the same command resumes at the evaluation.
+
 A fine-tuned detector is used like any other; keep its directory together.
 
 ### Dense detectors

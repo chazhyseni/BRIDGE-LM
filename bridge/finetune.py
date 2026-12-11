@@ -13,6 +13,8 @@ report the metrics, exactly as in ``bridge train``.
 from __future__ import annotations
 
 import argparse
+import hashlib
+import json
 import logging
 import time
 from pathlib import Path
@@ -29,6 +31,7 @@ from .train import table_targets, train_window_probe
 
 logger = logging.getLogger(__name__)
 ADAPTER_FILE = "adapter.npz"
+STATE_FILE = "finetune_state.npz"  # output layer of a finished training run, until the detector is written
 
 
 def finetune(encoder: TokenLMEncoder, sequences: Sequence[str], targets: np.ndarray, epochs: int = 3,
@@ -108,6 +111,29 @@ def finetune(encoder: TokenLMEncoder, sequences: Sequence[str], targets: np.ndar
             head.bias.detach().float().cpu().numpy().astype(np.float64), record)
 
 
+def _request(args: argparse.Namespace, spec: dict[str, Any], sequences: Sequence[str], targets: np.ndarray,
+             classes: Sequence[str], task: str) -> str:
+    """What a training run was asked to do, as text: two runs with the same text train the same thing."""
+    digest = hashlib.sha256()
+    for sequence in sequences:
+        digest.update(sequence.encode())
+        digest.update(b"\n")
+    digest.update(np.ascontiguousarray(targets, dtype=np.float32).tobytes())
+    return json.dumps({"encoder": spec, "epochs": args.epochs, "batch_size": args.batch_size, "rank": args.rank,
+                       "lr": args.learning_rate, "seed": args.seed, "classes": list(classes), "task": task,
+                       "training": digest.hexdigest()}, sort_keys=True, default=str)
+
+
+def _trained(out: Path, request: str) -> tuple[np.ndarray, np.ndarray, dict[str, Any]] | None:
+    """The output layer and record a finished training run left in `out`, if it was this same run."""
+    if not ((out / STATE_FILE).is_file() and (out / ADAPTER_FILE).is_file()):
+        return None
+    with np.load(out / STATE_FILE) as saved:
+        if str(saved["request"]) != request:
+            return None
+        return saved["coef"], saved["intercept"], json.loads(str(saved["record"]))
+
+
 def run(args: argparse.Namespace) -> int:
     """``bridge finetune``: adapt the encoder on the training split, then build and evaluate the detector."""
     from .commands_data import load_training_table
@@ -122,18 +148,30 @@ def run(args: argparse.Namespace) -> int:
         raise SystemExit("error: fine-tuning takes one positive class, or --multilabel for several labels")
     train = table.split("train")
     targets = table_targets(train, classes, task)
-    arrays, coef, intercept, record = finetune(
-        encoder, train.sequences, targets.reshape(len(targets), -1), epochs=args.epochs, batch_size=args.batch_size,
-        rank=args.rank, lr=args.learning_rate, seed=args.seed)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    np.savez(out / ADAPTER_FILE, **arrays)
+    request = _request(args, encoder.spec(), train.sequences, targets, classes, task)
+    state = _trained(out, request)
+    if state is None:
+        arrays, coef, intercept, record = finetune(
+            encoder, train.sequences, targets.reshape(len(targets), -1), epochs=args.epochs,
+            batch_size=args.batch_size, rank=args.rank, lr=args.learning_rate, seed=args.seed)
+        np.savez(out / ADAPTER_FILE, **arrays)
+        # Training is the expensive part and evaluation follows it: what was trained is on disk before evaluation
+        # starts, so an interrupted run resumes at the evaluation.
+        np.savez(out / (STATE_FILE + ".tmp.npz"), coef=coef, intercept=intercept, record=json.dumps(record),
+                 request=request)
+        (out / (STATE_FILE + ".tmp.npz")).replace(out / STATE_FILE)
+    else:
+        coef, intercept, record = state
+        logger.info("found the adapter and output layer of this training run in %s; not training again", out)
     attach(encoder, out / ADAPTER_FILE)
     probe = train_window_probe(encoder, table, classes, n_boot=args.bootstrap, seed=args.seed,
                                baseline=not args.no_baseline, task=task, prevalence=args.prevalence,
                                head=(coef, intercept))
     probe.meta["finetune"] = record
     probe.save(out)
+    (out / STATE_FILE).unlink()
     commands.emit({"model": str(out), "task": probe.task, "classes": probe.classes, "thresholds": probe.thresholds,
                    "examples": probe.meta["examples"], "metrics": probe.meta["metrics"], "finetune": record})
     return 0

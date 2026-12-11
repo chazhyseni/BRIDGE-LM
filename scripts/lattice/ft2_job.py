@@ -14,6 +14,7 @@ import csv
 import gzip
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -98,8 +99,33 @@ for feature in features:
             print("TEST SPLIT", spare, sum(r["split"] == "test" for r in rows), flush=True)
             cmd += ["--data", str(table)]
         out.parent.mkdir(parents=True, exist_ok=True)
+        # What training leaves (adapter and output layer) goes to the Hub as soon as it exists, before the
+        # evaluation that follows; a rerun of an interrupted job finds it there and evaluates without training.
+        kept, remote = ("adapter.npz", "finetune_state.npz"), f"{TAG}/{feature}.{fold}.trained"
+        try:
+            snapshot_download(REPO, repo_type="dataset", local_dir=str(data), allow_patterns=[f"{remote}/*"])
+            if all((data / remote / name).is_file() for name in kept):
+                out.mkdir(parents=True, exist_ok=True)
+                for name in kept:
+                    shutil.copy(data / remote / name, out / name)
+                print("RESUMING", feature, fold, flush=True)
+        except Exception as error:  # nothing kept from an earlier run
+            print("no kept training state:", type(error).__name__, flush=True)
         with open(data / "out" / f"{feature}.{fold}.json", "w") as h:
-            code = subprocess.run(cmd, stdout=h).returncode
+            process, sent = subprocess.Popen(cmd, stdout=h), (out / "finetune_state.npz").is_file()
+            while process.poll() is None:
+                time.sleep(20)
+                if not sent and (out / "finetune_state.npz").is_file():
+                    for name in kept:
+                        api.upload_file(
+                            repo_id=REPO,
+                            repo_type="dataset",
+                            path_or_fileobj=str(out / name),
+                            path_in_repo=f"{remote}/{name}",
+                        )
+                    sent = True
+                    print("KEPT", feature, fold, round(time.time() - t0), "s", flush=True)
+            code = process.returncode
         if code:
             print("FAILED", feature, fold, flush=True)
             continue
