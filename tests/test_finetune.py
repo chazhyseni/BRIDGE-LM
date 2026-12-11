@@ -273,6 +273,14 @@ def test_a_detector_reads_the_flanks_of_each_window_it_scans(registered, rng, tm
     assert ((scores > 0.5) == np.array([y == "marked" for y in rows[2][1][:6]])).all()
     result = scan_sequence(detector, chromosome, "c")
     assert result.stats["windows"] > 0
+    # thresholds for a region are calibrated on windows with the flanks a scan of the region gives them
+    from bridge.calibration import calibrate_thresholds
+
+    region = (chromosome[50:70], chromosome, 50, None)  # one window, the core of a marked piece
+    cut = calibrate_thresholds(detector, [region], 0.5)[0]["marked"]
+    in_place = detector.probe.predict_proba(encoder.embed_at(chromosome, [50], 20))[0, 1]
+    alone = detector.probe.predict_proba(encoder.embed([chromosome[50:70]]))[0, 1]
+    assert cut == pytest.approx(in_place, abs=1e-6) and abs(in_place - alone) > 0.1
     assert main(["train", "--encoder", "toy-lm", "--encoder-option", "flank=20", "--data", str(tmp_path / "t.csv"),
                  "--out", str(tmp_path / "none"), "--bootstrap", "0", "--no-baseline", "--device", "cpu"]) != 0
     assert "leave nothing between two flanks" in capsys.readouterr().err
