@@ -154,8 +154,8 @@ for feature in features:
     det = Detector.load(str(out), device="cuda")
     extra = [s for s in os.environ.get("SCORE", "").split(",") if s]
     for species in extra if trained and extra else held + extra:  # a trained fold scores the named species alone
-        if feature == "enhancer" and not trained and species not in present and fold != "all":
-            continue  # no enhancer labels for this species: nothing to compare the scores with
+        if feature == "enhancer" and not trained and species in held and species not in present:
+            continue  # a held-out species without enhancer labels; a species named in SCORE is always scored
         t1 = time.time()
         seqs = tiles_of(species)
         p = score(det, feature, seqs)
