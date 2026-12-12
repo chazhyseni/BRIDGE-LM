@@ -444,6 +444,19 @@ def test_bundled_detectors_resolve_by_name(tmp_path, capsys, monkeypatch):
         detectors.resolve("missing")
 
 
+def test_bundled_fine_tuned_detectors_scan_500_bp_windows_with_their_flanks():
+    import bridge.detectors as detectors
+
+    tuned = {name: path for name, path in detectors.bundled().items() if name.endswith("-generator-ft")}
+    assert len(tuned) == 3
+    for path in tuned.values():
+        meta = json.loads((path / "probe.json").read_text())
+        assert meta["window"] == 500 and meta["encoder"]["flank"] == 500  # what a combiner and a scan rely on
+    # the script that reproduces them asks `bridge finetune` for the same
+    job = (Path(__file__).parent.parent / "scripts" / "lattice" / "ft2_job.py").read_text()
+    assert 'cmd += ["--encoder-option", f"flank={FLANK}"]' in job and '"FLANK", 500' in job
+
+
 def _write(path, table):
     datasets.write_table(path, table)
     return path

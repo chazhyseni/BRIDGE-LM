@@ -80,6 +80,8 @@ for feature in features:
         cmd += ["--encoder-option", "pooling=last", "--prevalence", "0.01"]
         cmd += ["--no-baseline", "--bootstrap", "0", "--epochs", os.environ.get("EPOCHS", "3"), "--out", str(out)]
         cmd += ["--seed", os.environ.get("SEED", "0")]
+        if FLANK:  # the tables hold each tile with its flanks; the detector then scans 500 bp windows the same way
+            cmd += ["--encoder-option", f"flank={FLANK}"]
         if test:
             cmd += ["--data", str(table), "--val-species", val, "--test-species", ",".join(test)]
         else:  # nothing held out: the validation species sets the thresholds, and the test split, which the
