@@ -218,8 +218,10 @@ of tiles above a threshold that are positive, so AP is close to the share of
 positive tiles for a random ranking and 1 for a perfect one.
 
 Secondary: AP on all tiles for accessible chromatin; recall at a precision of
-0.5; precision of the 1,000 highest-scoring tiles. Tiles with equal scores
-share one threshold, so no measure depends on the order of tied tiles.
+0.5; precision of the 1,000 highest-scoring tiles; for distal elements, the
+area under the ROC curve and the labelled share of the highest-scoring tiles
+([checks.md §8](checks.md#8-reading-the-scores-for-distal-elements)). Tiles
+with equal scores share one threshold, so no measure depends on their order.
 
 Intervals are 95% percentile intervals from 1,000 resamples of blocks. A
 difference between two methods is resampled on the same blocks for both.
@@ -260,7 +262,7 @@ a GPU were run as jobs; everything after them runs on a CPU.
 | gene models | `genegeo.py` | gene columns per tile, through `bridge.genes`; `TOOL=augustus` reads the gene models of another predictor, and `lstack.py` with `GENES=augustus` gives them to the combiner |
 | probes | `lprobe.py`, `ltrain.py` | probes on the reference tables and on lattice tiles of the other species |
 | combiners | `lstack.py`, `export_combiners.py` | gradient-boosted trees with one species left out; the bundled combiners |
-| scoring | `leval.py`, `base0.py`, `lres.py`, `lcompare.py`, `lpairs.py`, `lseeds.py`, `lreport.py` | AP, block resampling, paired differences, seed spread, the tables of [results.md](results.md) |
+| scoring | `leval.py`, `base0.py`, `lres.py`, `lcompare.py`, `lpairs.py`, `lseeds.py`, `lreport.py`, `ldistal.py` | AP, block resampling, paired differences, seed spread, the tables of [results.md](results.md), the reading of distal scores in [checks.md §8](checks.md#8-reading-the-scores-for-distal-elements) |
 | independent test species | `lsealed.py` | the methods and comparisons of results.md §7; with `unseen`, those of the three species absent from pre-training |
 | Borzoi's held-out fold | `lborzoi.py`; `lattice_build.py` with `HELD_OUT` | human and mouse tiles outside Borzoi's training regions; mouse blocks placed inside them ([checks.md §4](checks.md#4-borzoi-on-mouse-sequence-it-was-not-trained-on)) |
 | other encoders | `lattice_job.py` with `PARTS=evo2` or `PARTS=alphagenome`, `lprobe.py`, `lenc.py` | probes on frozen Evo 2 and AlphaGenome ([design-evidence.md §11](design-evidence.md#11-evo-2-and-alphagenome-on-the-test-tiles)) |
@@ -276,7 +278,8 @@ pre-training). AUGUSTUS 3.5.0 was run with `--UTR=off` and the parameter
 sets named in [checks.md §3](checks.md#3-gene-models-from-another-predictor). The other encoders were Evo 2 `evo2_7b`, read at
 `blocks.28.mlp.l3` (other layers with `EVO2_LAYERS`), and AlphaGenome `all_folds` through `alphagenome_research`
 at commit `3eecf48`. Atlas files were taken from
-`http://singlecelldb.com/EnhancerAtlas3/DataProcess/download/enhancer/` and
+`http://singlecelldb.com/EnhancerAtlas3/DataProcess/download/enhancer/`
+(project: <https://github.com/EvansGao/EnhancerAtlas3>) and
 registry files from `https://downloads.wenglab.org/Registry-V4/` on
 2026-12-08. AP gives tied tiles one shared threshold, and
 `tests/test_lattice_eval.py` checks that no measure depends on their order.

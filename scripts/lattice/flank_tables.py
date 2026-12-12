@@ -1,6 +1,6 @@
 """The training tables of train_tiles.py with FLANK bp of genome on each side of every tile (fewer where a
 chromosome ends): what the bundled fine-tuned detectors are trained on (ft2_job.py with TABLES and FLANK).
-usage: flank_tables.py -> train2c/tables/FEATURE.tsv   env: FLANK (default 500)"""
+usage: flank_tables.py -> TABLES/FEATURE.tsv   env: FLANK (default 500), TABLES (default train2c/tables)"""
 
 import csv
 import os
@@ -10,7 +10,7 @@ import tilelab as T
 
 csv.field_size_limit(10**9)
 FLANK = int(os.environ.get("FLANK", 500))
-OUT = T.BENCH / "train2c/tables"
+OUT = T.BENCH / os.environ.get("TABLES", "train2c/tables")
 OUT.mkdir(parents=True, exist_ok=True)
 rows = {f: list(csv.DictReader(open(T.BENCH / f"train2/tables/{f}.tsv"), delimiter="\t")) for f in E.FEATURES}
 by = {}

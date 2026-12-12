@@ -1,6 +1,6 @@
 # Checks on the main results
 
-Seven questions a reader of [results.md](results.md) could fairly ask, each
+Eight questions a reader of [results.md](results.md) could fairly ask, each
 answered by a measurement. Scores are average precision on 500 bp tiles unless
 a line says otherwise; intervals are 95% intervals from resampling blocks of
 the genome ([protocol.md §7](protocol.md#7-measures-and-uncertainty)). Terms
@@ -13,6 +13,7 @@ are explained in the [glossary](glossary.md).
 5. [Does AlphaGenome do better outside human with its mouse setting?](#5-alphagenome-with-its-mouse-setting)
 6. [Can the language model predict how active an enhancer is, if trained for that?](#6-predicting-enhancer-activity)
 7. [What happens in a species far from every training species?](#7-a-species-far-from-every-training-species)
+8. [What does an average precision of 0.3 for a distal element mean?](#8-reading-the-scores-for-distal-elements)
 
 ## 1. Training seed
 
@@ -209,3 +210,82 @@ checked.
 For a genome this far from the training species, use gene models with the
 detector, and measure a small reference set if possible
 ([usage.md §2](usage.md#2-adapt-a-detector-to-a-few-known-elements)).
+
+## 8. Reading the scores for distal elements
+
+For accessible chromatin and enhancer candidates more than 1 kb from a gene
+start, average precision lies mostly between 0.2 and 0.5
+([results.md §4](results.md#4-detectors-on-held-out-species)). The detectors
+are those of the results, each trained without the species scored. **AUROC**
+is the chance that a labelled tile outscores an unlabelled one. **Top
+windows** are the highest-scoring distal tiles, as many as there are
+labelled ones; at that depth precision equals recall. The last column counts
+a tile that any reference of the species labels: a start site, accessible
+chromatin or an enhancer candidate. For enhancer candidates in human and
+mouse, tiles with another registry element are not scored, so it is not
+given.
+
+| Species | Element | Random | AP | AUROC | Top windows, labelled | Top windows, labelled by any reference |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| human | accessible | 0.02 | 0.28 | 0.88 | 0.32 | 0.57 |
+| human | enhancer candidate | 0.23 | 0.52 | 0.76 | 0.49 | – |
+| mouse | accessible | 0.009 | 0.37 | 0.95 | 0.40 | 0.54 |
+| mouse | enhancer candidate | 0.05 | 0.53 | 0.92 | 0.51 | – |
+| rat | accessible | 0.02 | 0.28 | 0.90 | 0.32 | 0.39 |
+| rat | enhancer candidate | 0.04 | 0.30 | 0.84 | 0.34 | 0.36 |
+| zebrafish | accessible | 0.09 | 0.47 | 0.90 | 0.52 | 0.54 |
+| zebrafish | enhancer candidate | 0.04 | 0.32 | 0.86 | 0.38 | 0.61 |
+| fruit fly | accessible | 0.04 | 0.39 | 0.84 | 0.41 | 0.55 |
+| fruit fly | enhancer candidate | 0.53 | 0.71 | 0.74 | 0.71 | 0.71 |
+| worm (*C. elegans*) | accessible | 0.02 | 0.37 | 0.86 | 0.41 | 0.63 |
+| worm (*C. elegans*) | enhancer candidate | 0.22 | 0.76 | 0.92 | 0.71 | 0.71 |
+| *Arabidopsis* | accessible | 0.11 | 0.78 | 0.95 | 0.70 | 0.70 |
+| *Arabidopsis* | enhancer candidate | 0.03 | 0.53 | 0.95 | 0.51 | 0.69 |
+| budding yeast | accessible | 0.01 | 0.28 | 0.92 | 0.28 | 0.39 |
+| cattle | accessible | 0.005 | 0.29 | 0.95 | 0.33 | 0.36 |
+| cattle | enhancer candidate | 0.006 | 0.22 | 0.95 | 0.28 | 0.34 |
+| sea anemone | accessible | 0.02 | 0.03 | 0.61 | 0.02 | 0.02 |
+| *Candida* | accessible | 0.17 | 0.46 | 0.79 | 0.43 | 0.43 |
+| marine annelid | accessible | 0.005 | 0.06 | 0.87 | 0.12 | 0.12 |
+| tunicate | accessible | 0.09 | 0.24 | 0.71 | 0.27 | 0.27 |
+
+- **Ranking.** AUROC is 0.84 to 0.95 in 16 of the 21 rows. The exceptions
+  are enhancer candidates in human and fruit fly, where a quarter and a half
+  of the tiles are candidates, and accessible chromatin in the sea anemone,
+  *Candida* and the tunicate.
+- **Rarity.** Where 0.5 to 4% of tiles hold an element, an AP of 0.3 is a
+  ranking in which a third of the top windows are labelled: 62 times the
+  random share for accessible chromatin in cattle, 21 times in rat.
+- **Other references.** Of the top windows for accessible chromatin in
+  human, 32% are accessible and a further 25% are enhancer candidates of the
+  ENCODE registry or start sites; in zebrafish, 23% of the top windows for
+  enhancer candidates are accessible without being candidates. An unlabelled
+  window is not thereby shown to be an element.
+
+Share of candidate enhancers among the top windows, by the number of
+contexts (tissues, cell types or stages) of EnhancerAtlas that record the
+candidate; the number of candidates is in brackets:
+
+| Species | 2 contexts | 3 or 4 | 5 or more |
+| --- | ---: | ---: | ---: |
+| rat | 0.23 (1,775) | 0.43 (852) | 0.70 (288) |
+| zebrafish | 0.31 (1,623) | 0.45 (923) | 0.56 (295) |
+| fruit fly | 0.70 (2,097) | 0.67 (2,262) | 0.75 (2,073) |
+| worm (*C. elegans*) | 0.60 (1,149) | 0.75 (986) | 0.90 (387) |
+| *Arabidopsis* | 0.42 (175) | 0.66 (90) | – |
+| cattle | 0.24 (295) | 0.31 (146) | 0.58 (26) |
+
+A candidate recorded in more contexts is found more often in five of the six
+species; in fruit fly, where half the tiles are candidates, it is not.
+**Interpretation:** a detector gives each window one score, so an element
+active in one tissue and silent elsewhere is a positive it has little way to
+tell from sequence. This was not tested by changing the labels.
+
+A track model trained on these assays sets a reference point. A probe on
+AlphaGenome reaches 0.69 (0.64–0.73) and 0.62 (0.58–0.66) for accessible
+chromatin in human and mouse, the species AlphaGenome was trained on. In rat
+it reaches 0.40 (0.35–0.44) and in cattle 0.28 (0.22–0.35), where the
+detector reaches 0.28 and 0.29; for enhancer candidates 0.39 and 0.37
+against 0.30 and 0.22
+([design-evidence.md §11](design-evidence.md#11-evo-2-and-alphagenome-on-the-test-tiles)).
+Reproduce the tables with `scripts/lattice/ldistal.py`.

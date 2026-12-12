@@ -173,36 +173,78 @@ step in [docs/protocol.md](docs/protocol.md).
 
 ![Average precision for accessible chromatin and enhancer candidates more than 1 kb from a gene start: random ranking, G+C content, the sequence detector, and a detector that adds the Borzoi track model](docs/figures/accuracy-distal.svg)
 
-- Accessible chromatin is predicted well in some groups and not in others.
-  *Arabidopsis* reaches 0.78. In the sea anemone, an animal phylum with no
-  species in training, the prediction is no better than random, and in
-  *Candida* plain G+C content ranks open regions better than the detector
-  (0.59 against 0.46); the same happened in the tunicate (0.28 against
-  0.24). In the marine annelid it is above random but low (0.06 against
-  0.005).
-- A detector that includes Borzoi does better in rat for both kinds of
-  element and in cattle for enhancer candidates; for accessible chromatin in
-  cattle the two are level. Outside mammals it brings no clear gain. Borzoi was
-  trained on human and mouse data, so its values for those two species (open
-  triangles) do not show what to expect in another mammal. In both species
-  the gain for accessible chromatin holds on regions Borzoi was not trained
-  on. The purple
-  triangles are detectors of the same design as the bundled
-  `*-generator-borzoi` detectors, trained without the species tested.
-- Enhancer candidates are ranked far above random in every species tested.
-  In human and fly, where candidates cover a large share of the genome, the
-  detector ranks them less well than one that reads the window alone (0.52
-  and 0.71 against 0.65 and 0.85).
-- Two other models were tried in place of the encoders, on the same
-  windows ([figure and numbers](docs/design-evidence.md#11-evo-2-and-alphagenome-on-the-test-tiles)).
-  Evo 2, a language model of 7 billion parameters against 1.2 billion, did
-  no better: read at the layer its authors recommend it ranked start sites
-  worse in all eleven species, and at its best layer it was level with the
-  smaller model in the six species tried.
-  AlphaGenome, a newer track model, was ahead of Borzoi on average and, like
-  it, ahead of the bundled detectors only in mammals; its terms are
-  non-commercial, so no detector is bundled with it.
+Away from genes the task is harder. The table covers windows more than 1 kb
+from a gene start. **Random** is the share of windows that hold an element,
+which is what a random ranking scores. **Detector** is the average precision
+of the bundled design, trained without the species tested. **Top windows**
+is the share that hold an element among the highest-scoring windows, taking
+as many as the reference has elements.
 
+| Species | Accessible chromatin: random | detector | top windows | Enhancer candidates: random | detector | top windows |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| human | 0.02 | 0.28 | 0.32 | 0.23 | 0.52 | 0.49 |
+| mouse | 0.009 | 0.37 | 0.40 | 0.05 | 0.53 | 0.51 |
+| rat | 0.02 | 0.28 | 0.32 | 0.04 | 0.30 | 0.34 |
+| zebrafish | 0.09 | 0.47 | 0.52 | 0.04 | 0.32 | 0.38 |
+| fruit fly | 0.04 | 0.39 | 0.41 | 0.53 | 0.71 | 0.71 |
+| worm (*C. elegans*) | 0.02 | 0.37 | 0.41 | 0.22 | 0.76 | 0.71 |
+| *Arabidopsis* | 0.11 | 0.78 | 0.70 | 0.03 | 0.53 | 0.51 |
+| budding yeast | 0.01 | 0.28 | 0.28 | – | – | – |
+| cattle | 0.005 | 0.29 | 0.33 | 0.006 | 0.22 | 0.28 |
+| sea anemone | 0.02 | 0.03 | 0.02 | – | – | – |
+| *Candida* | 0.17 | 0.46 | 0.43 | – | – | – |
+| marine annelid | 0.005 | 0.06 | 0.12 | – | – | – |
+| tunicate | 0.09 | 0.24 | 0.27 | – | – | – |
+
+- **What the detectors were trained on.** The language model was fine-tuned
+  for each kind of element. The training data cover accessible regions of 18
+  species and candidate enhancers of nine: the ENCODE registry for human and
+  mouse, and EnhancerAtlas 3.0 for rat, zebrafish, fruit fly, worm,
+  *Arabidopsis*, pig and chicken
+  ([sources](docs/reference-detectors.md#training-data)).
+- **Elements are rare, so a low average precision still means strong
+  enrichment.** In cattle 0.5% of windows are accessible. Of the detector's
+  439 highest-scoring windows 33% are, sixty times the random share, and an
+  accessible window outscores an inaccessible one 95 times in 100. In the
+  four mammals, 28 to 51% of the top windows hold a labelled element.
+- **In most species more than half of the top windows are not labelled.**
+  Some of those are labelled by another reference: of the top windows for
+  accessible chromatin in human, 32% are accessible and a further 25% are
+  enhancer candidates or start sites. The rest are not shown to be elements.
+- **What it misses are candidates seen in few tissues.** In rat the detector
+  finds 23% of the candidates recorded in two tissues or cell types and 70%
+  of those recorded in five or more (cattle 24% and 58%, worm 60% and 90%).
+  One score per window cannot say in which tissue an element is active.
+- **A model trained on the assays themselves reaches 0.6 to 0.7 only in its
+  own training species.** AlphaGenome, a track model trained on human and
+  mouse assays, reaches 0.69 and 0.62 for accessible chromatin in those two
+  species. In rat it reaches 0.40 and in cattle 0.28, where the detector
+  reaches 0.28 and 0.29. Outside mammals it is below the detector in every
+  species tested (zebrafish 0.22 against 0.47, *Arabidopsis* 0.24 against
+  0.78). Its terms are non-commercial, so no detector is bundled with it.
+- **In a mammal, use the detectors that add Borzoi**
+  (`*-generator-borzoi`, purple triangles). In rat they reach 0.38 and 0.41
+  against 0.28 and 0.30, and in cattle 0.32 against 0.22 for enhancer
+  candidates; for accessible chromatin in cattle the two are level. Outside
+  mammals they bring no clear gain. Borzoi was trained on human and mouse
+  data, so its values for those two species (open triangles) do not show
+  what to expect in another mammal.
+- **Where it fails.** In the sea anemone, an animal phylum with no species
+  in training, accessible chromatin is ranked close to random (0.03 against
+  0.02). In *Candida* and the tunicate plain G+C content ranks open regions
+  better than the detector (0.59 against 0.46, 0.28 against 0.24). In the
+  marine annelid the detector is above random but low.
+- **Reading the flanks lowered enhancer candidates in human and fruit fly**
+  (0.52 and 0.71, against 0.65 and 0.85 for a detector reading the window
+  alone) and raised them in the other six species.
+- **What did not raise these numbers:** more training examples per species
+  ([eight times as many for enhancer candidates](docs/design-evidence.md#7-options-measured-and-not-adopted)),
+  a larger language model
+  ([Evo 2, 7 billion parameters against 1.2 billion](docs/design-evidence.md#11-evo-2-and-alphagenome-on-the-test-tiles)),
+  and gene models ([results](docs/results.md#5-combining-evidence)).
+
+How these scores read, with every species:
+[docs/checks.md](docs/checks.md#8-reading-the-scores-for-distal-elements).
 Every number, with confidence intervals: [docs/results.md](docs/results.md).
 
 ## What it cannot do

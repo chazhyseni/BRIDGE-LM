@@ -111,6 +111,16 @@ def top_precision(y_sorted, ends, k=1000):
     return float((y_sorted[:first].sum() + (k - first) * inside.mean()) / k)
 
 
+def auroc(y_sorted, ends):
+    """Chance that a positive tile outscores a negative one, ties counting half."""
+    tp = np.cumsum(y_sorted)[ends]
+    pos, neg = np.diff(tp, prepend=0.0), np.diff(ends + 1 - tp, prepend=0.0)  # per run of equal scores
+    if not tp[-1] or tp[-1] == len(y_sorted):
+        return float("nan")
+    above = np.cumsum(pos) - pos  # positives ranked strictly above each run
+    return float(((above + 0.5 * pos) * neg).sum() / (tp[-1] * (len(y_sorted) - tp[-1])))
+
+
 class Scored:
     """One method's scores on one species and target, with resampling of blocks."""
 
@@ -132,6 +142,7 @@ class Scored:
             "ap": self.ap(),
             "recall_p50": recall_at_precision(self.ys, self.ends),
             "top1000": top_precision(self.ys, self.ends),
+            "auroc": auroc(self.ys, self.ends),
             "prevalence": self.prevalence,
             "npos": self.npos,
             "n": self.n,

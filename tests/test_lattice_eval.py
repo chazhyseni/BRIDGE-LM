@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
-from sklearn.metrics import average_precision_score
+from sklearn.metrics import average_precision_score, roc_auc_score
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "lattice"))
 import leval  # noqa: E402
@@ -36,12 +36,18 @@ def test_ap_matches_threshold_definition(seed):
 
 
 @pytest.mark.parametrize("seed", range(5))
+def test_auroc_counts_a_tie_across_labels_as_half(seed):
+    y, score, block = tied_case(seed)
+    assert leval.Scored(lattice(y, block), "t", score).point()["auroc"] == pytest.approx(roc_auc_score(y, score))
+
+
+@pytest.mark.parametrize("seed", range(5))
 def test_measures_are_invariant_to_the_order_of_tied_tiles(seed):
     y, score, block = tied_case(seed)
     first = leval.Scored(lattice(y, block), "t", score).point()
     order = np.random.default_rng(100 + seed).permutation(len(y))
     second = leval.Scored(lattice(y[order], block[order]), "t", score[order]).point()
-    for key in ("ap", "recall_p50", "top1000"):
+    for key in ("ap", "recall_p50", "top1000", "auroc"):
         assert first[key] == pytest.approx(second[key]), key
 
 
