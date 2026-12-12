@@ -8,7 +8,9 @@ usage: ft2_job.py DATA FOLD   env: FEATURES (comma list), SCORE (extra species t
        EPOCHS (default 3), SEED (default 0), TABLES (directory of the tables under DATA, default train2c/tables),
        FLANK (bp read on each side of a tile, default 500; 0 with TABLES=train2/tables reads the tile alone),
        BRIDGE_BENCH_REPO (Hub dataset that holds the tables and receives the results),
-       TRAINED=1 (score with the detector of this fold already on the Hub)
+       TRAINED=1 (score with the detector of this fold already on the Hub),
+       SCORE_TAG (prefix of the score files, default TAG; set it when a fold detector scores a species whose
+       scores under TAG come from another fold)
 """
 
 import csv
@@ -31,6 +33,7 @@ from bridge import Detector
 
 csv.field_size_limit(10**9)
 REPO, TAG, TILE = os.environ["BRIDGE_BENCH_REPO"], os.environ.get("TAG", "ft2c"), 500
+NAME = os.environ.get("SCORE_TAG") or TAG  # prefix of the score files
 FLANK = int(os.environ.get("FLANK", 500))  # bases on each side of a tile that the detector also reads
 data, fold = Path(sys.argv[1]), sys.argv[2]
 held = [] if fold == "all" else fold.split("+")
@@ -166,8 +169,8 @@ for feature in features:
         }
         dest = data / "scores" / species
         dest.mkdir(parents=True, exist_ok=True)
-        np.save(dest / f"{TAG}_{feature}.npy", p)
-        (dest / f"{TAG}_{feature}.json").write_text(
+        np.save(dest / f"{NAME}_{feature}.npy", p)
+        (dest / f"{NAME}_{feature}.json").write_text(
             json.dumps({"fold": fold, "tiles": len(seqs), "half_vs_full": check, "seconds": round(time.time() - t1)})
         )
         api.upload_folder(
@@ -175,7 +178,7 @@ for feature in features:
             repo_type="dataset",
             folder_path=str(dest),
             path_in_repo=f"lattice_out/{species}",
-            allow_patterns=[f"{TAG}_{feature}.*"],
+            allow_patterns=[f"{NAME}_{feature}.*"],
         )
         print("SCORED", feature, species, len(seqs), check, round(time.time() - t1), "s", flush=True)
     del det
