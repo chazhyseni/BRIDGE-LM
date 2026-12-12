@@ -2,12 +2,13 @@
 
 A fold holds out one or two species (`human+fly`); `all` holds out none and gives the detector that is shipped
 (the validation species, rat, still only sets its thresholds).
-For each feature: `bridge finetune` on DATA/train2/tables/FEATURE.tsv without the held-out species, then the
-detector scores every lattice tile of each held-out species (and of every species named in SCORE).
-usage: ft2_job.py DATA FOLD   env: FEATURES (comma list), SCORE (extra species to score), TAG (default ft2),
-       EPOCHS (default 3), SEED (default 0), TABLES (directory of the tables under DATA, default train2/tables),
-       FLANK (bp read on each side of a tile, default 0), BRIDGE_BENCH_REPO (Hub dataset that holds the tables
-       and receives the results), TRAINED=1 (score with the detector of this fold already on the Hub)
+For each feature: `bridge finetune` on DATA/train2c/tables/FEATURE.tsv (flank_tables.py) without the held-out
+species, then the detector scores every lattice tile of each held-out species (and of every species in SCORE).
+usage: ft2_job.py DATA FOLD   env: FEATURES (comma list), SCORE (extra species to score), TAG (default ft2c),
+       EPOCHS (default 3), SEED (default 0), TABLES (directory of the tables under DATA, default train2c/tables),
+       FLANK (bp read on each side of a tile, default 500; 0 with TABLES=train2/tables reads the tile alone),
+       BRIDGE_BENCH_REPO (Hub dataset that holds the tables and receives the results),
+       TRAINED=1 (score with the detector of this fold already on the Hub)
 """
 
 import csv
@@ -29,8 +30,8 @@ from scipy.stats import spearmanr
 from bridge import Detector
 
 csv.field_size_limit(10**9)
-REPO, TAG, TILE = os.environ["BRIDGE_BENCH_REPO"], os.environ.get("TAG", "ft2"), 500
-FLANK = int(os.environ.get("FLANK", 0))  # bases on each side of a tile that the detector also reads
+REPO, TAG, TILE = os.environ["BRIDGE_BENCH_REPO"], os.environ.get("TAG", "ft2c"), 500
+FLANK = int(os.environ.get("FLANK", 500))  # bases on each side of a tile that the detector also reads
 data, fold = Path(sys.argv[1]), sys.argv[2]
 held = [] if fold == "all" else fold.split("+")
 features = os.environ.get("FEATURES", "promoter,open_chromatin,enhancer").split(",")
@@ -71,7 +72,7 @@ for feature in features:
         snapshot_download(REPO, repo_type="dataset", local_dir=str(data), allow_patterns=[f"{TAG}/{feature}.{fold}/*"])
         out = data / TAG / f"{feature}.{fold}"
     else:
-        table = data / os.environ.get("TABLES", "train2/tables") / f"{feature}.tsv"
+        table = data / os.environ.get("TABLES", "train2c/tables") / f"{feature}.tsv"
         present = {r["species"] for r in csv.DictReader(open(table), delimiter="\t")}
         test = [s for s in held if s in present]
         val = "mouse" if "rat" in held else "rat"

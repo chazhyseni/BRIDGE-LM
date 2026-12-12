@@ -1,7 +1,7 @@
 """An 80 kb stretch of fly chromosome X as the detector, the gene predictor and the combiner see it.
 
 The window was chosen so that the average precision of the detector and of the combination inside it
-equal their values over all test megabases of the species (0.49 and 0.80), not for its looks.
+are close to their values over all test megabases of the species (0.76 and 0.83), not for its looks.
 
     BRIDGE_BENCH=<working directory> python scripts/figures/locus.py
 """
@@ -18,19 +18,19 @@ import style as S
 from matplotlib.patches import Rectangle
 
 BENCH = Path(os.environ.get("BRIDGE_BENCH", "bench"))
-SPECIES, BLOCK, FIRST, TILES = "fly", 19, 600, 160
+SPECIES, BLOCK, FIRST, TILES = "fly", 16, 920, 160
 NOTES = [  # tile in the window, number, side of the label
-    (78, "1"),
-    (93, "2"),
-    (108, "3"),
-    (125, "4"),
+    (33, "1"),
+    (71, "2"),
+    (81, "3"),
+    (97, "4"),
 ]
 
 
 def load():
     rows = [r for r in csv.DictReader(open(BENCH / "lattice" / SPECIES / "tiles.tsv"), delimiter="\t")]
     index = [k for k, r in enumerate(rows) if int(r["block"]) == BLOCK][FIRST : FIRST + TILES]
-    detector = np.load(BENCH / "hub" / "lattice_out" / SPECIES / "ft2_promoter.npy")[index]
+    detector = np.load(BENCH / "hub" / "lattice_out" / SPECIES / "ft2c_promoter.npy")[index]
     combined = np.load(BENCH / "lattice" / SPECIES / "stack_tss.ft2+geo.npy")[index]
     start = np.array([int(rows[k]["start"]) for k in index])
     truth = np.array([rows[k]["tss"] == "pos" for k in index])

@@ -24,7 +24,7 @@ bridge validate kmer kmer-bins      # checks the installation
 ```
 
 Python 3.9 or later. The recommended detectors need a GPU; on one NVIDIA
-L40S the three together take about 16 s per megabase. Without a GPU, install
+A100 the three together take about 40 s per megabase. Without a GPU, install
 without `[models]` and use the `-kmer` detectors.
 
 ## Quick start
@@ -80,9 +80,9 @@ All commands, options and file formats: [docs/usage.md](docs/usage.md).
 | Your genome | Start sites | Accessible chromatin | Enhancer candidates |
 | --- | --- | --- | --- |
 | mammal | `promoter-generator-ft` | `open_chromatin-generator-borzoi` | `enhancer-generator-borzoi` |
-| other vertebrate, invertebrate, plant, fungus | `bridge combine` with gene models; without them `promoter-generator-ft` | `open_chromatin-generator-ft` | `enhancer-generator-ft` |
+| other vertebrate, invertebrate, plant, fungus | `promoter-generator-ft`; with an annotation, `bridge combine` | `open_chromatin-generator-ft` | `enhancer-generator-ft` |
 | any, without a GPU | `promoter-kmer` | `open_chromatin-kmer` | `enhancer-kmer` |
-| animal phylum with no species in training | `bridge combine` with gene models | not reliable: random-level in the one such species tested | untested |
+| animal phylum with no species in training | `bridge combine` with gene models, predicted or annotated | not reliable: random-level in the one such species tested | untested |
 
 `bridge detectors` lists all 25 detectors. What each one is and the evidence
 behind this table:
@@ -95,14 +95,16 @@ behind this table:
 1. **Detectors read the sequence.** A detector is a DNA language model
    (GENERator-v2, pre-trained on eukaryotic genomes) that has been fine-tuned
    to recognise one kind of element, using genomes of many species in which
-   that element has been mapped. It gives every 500 bp window a score.
+   that element has been mapped. It gives every 500 bp window a score, reading
+   the window together with the 500 bp on either side of it.
 2. **Gene models say where genes are.** A promoter sits at the 5′ end of a
    gene, and genes can be predicted from sequence alone, so this information
    is available for any assembly.
-3. **A combiner joins the two for start sites.** Each is incomplete alone:
-   the detector does not know where genes are, and a predicted gene start
+3. **A combiner joins the two for start sites.** A predicted gene start
    lands in the same 500 bp window as the true start site for only 41–83% of
-   start sites, depending on the species.
+   start sites, depending on the species, so gene models alone are far less
+   accurate than the detector. Joined with it, an existing annotation
+   improves the result; predicted genes do so only in some species.
 
 The figure below shows the three on real data: 80 kb of the fruit fly genome,
 scored by models trained without fly. The grey bands mark the windows that
@@ -110,14 +112,14 @@ hold a start site mapped by experiment.
 
 ![Four tracks over 80 kb of fly chromosome X: mapped start sites, predicted genes, the score of the sequence detector, and the score of the detector joined with the gene models](docs/figures/example-locus.svg)
 
-1. The detector scores a window highly where no gene begins. The combination
-   lowers it.
-2. The detector scores a true start site low. A predicted gene begins there,
+1. The detector scores a true start site low. A predicted gene begins there,
    and the combination raises it.
-3. A gene is predicted to begin where no start site was mapped. The
-   combination scores it highly, which counts as an error in the tests.
-4. A mapped start site lies inside a predicted gene, far from any predicted
+2. The detector scores a window highly where no gene begins. The combination
+   lowers it.
+3. A mapped start site lies inside a predicted gene, far from any predicted
    gene start. Neither method finds it.
+4. A gene is predicted to begin where no start site was mapped. Both score
+   it highly, which counts as an error in the tests.
 
 This stretch was picked because both methods are as accurate on it as on the
 fly genome as a whole, not because it looks good.
@@ -147,37 +149,40 @@ step in [docs/protocol.md](docs/protocol.md).
 
 ![Average precision for transcription start sites in fourteen species: random ranking, distance to the nearest gene start, the sequence detector, and the detector joined with gene models](docs/figures/accuracy-start-sites.svg)
 
-- The detector finds start sites from sequence alone in thirteen species.
-  **In the alga it nearly fails** (0.07, where random is 0.02): its nearest
-  training species are flowering plants.
-- Adding predicted gene models helps in most species: by 0.10 on average in
-  the eight species removed in turn and by 0.05 in the three never in
-  training. It changed nothing in rat and budding yeast (within 0.01), and
-  **in cattle it was worse than the detector alone** (0.47 against 0.57).
-- The gain depends on the gene predictor. These results use Helixer. Gene
-  models from AUGUSTUS run without untranslated regions gave no gain on
-  average and a loss in mammals.
+- The detector finds start sites from sequence alone in all fourteen
+  species. It is weakest in the alga (0.23, where random is 0.02), whose
+  nearest training species are flowering plants.
+- **Predicted gene models add little to the detector**: 0.01 on average in
+  the eight species removed in turn, and nothing resolved in the three never
+  in training. They helped in the sea anemone (0.50 to 0.59) and the alga
+  (0.23 to 0.34), and **in cattle the combination was worse than the
+  detector alone** (0.66 against 0.70).
+- These results use Helixer. With gene models from AUGUSTUS run without
+  untranslated regions the combination was below the detector alone.
 - If you already have an annotation, combining it with the detector is more
-  accurate than the annotated start sites alone in thirteen species, and
-  equal in the alga.
+  accurate than the annotated start sites alone in all fourteen species, and
+  more accurate than the detector alone by 0.06 to 0.15 on average.
+- The detector reads 500 bp on either side of each window. Without them it
+  was 0.08 to 0.27 lower in every species, and predicted genes then added
+  0.10 on average in the eight species removed in turn.
 - The first eleven species were known to the models BRIDGE-LM builds on: the
   language model had read their gene regions, and the gene predictor
   (Helixer) was trained or selected on their annotations. In the annelid and
-  the tunicate, which neither had seen, the detector reached 0.52 and 0.28
-  (random 0.06 and 0.07), and predicted genes added 0.10 and 0.11. In the
-  alga predicted genes raised 0.07 to 0.25.
+  the tunicate, which neither had seen, the detector reached 0.73 and 0.41
+  (random 0.06 and 0.07), and predicted genes added 0.01 and 0.03.
 
 ![Average precision for accessible chromatin and enhancer candidates more than 1 kb from a gene start: random ranking, G+C content, the sequence detector, and a detector that adds the Borzoi track model](docs/figures/accuracy-distal.svg)
 
 - Accessible chromatin is predicted well in some groups and not in others.
-  *Arabidopsis* reaches 0.70. In the sea anemone, an animal phylum with no
+  *Arabidopsis* reaches 0.78. In the sea anemone, an animal phylum with no
   species in training, the prediction is no better than random, and in
   *Candida* plain G+C content ranks open regions better than the detector
-  (0.59 against 0.44); the same happened in the tunicate (0.28 against
-  0.21). In the marine annelid it is above random but low (0.06 against
+  (0.59 against 0.46); the same happened in the tunicate (0.28 against
+  0.24). In the marine annelid it is above random but low (0.06 against
   0.005).
-- In rat and cattle a detector that includes Borzoi does better for both
-  kinds of element. Outside mammals it brings no clear gain. Borzoi was
+- A detector that includes Borzoi does better in rat for both kinds of
+  element and in cattle for enhancer candidates; for accessible chromatin in
+  cattle the two are level. Outside mammals it brings no clear gain. Borzoi was
   trained on human and mouse data, so its values for those two species (open
   triangles) do not show what to expect in another mammal. In both species
   the gain for accessible chromatin holds on regions Borzoi was not trained
@@ -185,6 +190,9 @@ step in [docs/protocol.md](docs/protocol.md).
   triangles are detectors of the same design as the bundled
   `*-generator-borzoi` detectors, trained without the species tested.
 - Enhancer candidates are ranked far above random in every species tested.
+  In human and fly, where candidates cover a large share of the genome, the
+  detector ranks them less well than one that reads the window alone (0.52
+  and 0.71 against 0.65 and 0.85).
 - Two other models were tried in place of the encoders, on the same
   windows ([figure and numbers](docs/design-evidence.md#11-evo-2-and-alphagenome-on-the-test-tiles)).
   Evo 2, a language model of 7 billion parameters against 1.2 billion, did
@@ -203,22 +211,23 @@ Every number, with confidence intervals: [docs/results.md](docs/results.md).
   that look like enhancers in chromatin assays. On human and mouse sequences
   tested in transgenic mouse embryos (VISTA), the enhancer detector separates
   active from inactive sequences only weakly: an active sequence outranks an
-  inactive one 63% of the time, where 50% is random. A model trained on
+  inactive one 62 to 64% of the time, where 50% is random. A model trained on
   measured activity in fly did better in fly and was close to random on
   those mammalian sequences (53% for human ones, 41% for mouse ones;
   [checks](docs/checks.md#6-predicting-enhancer-activity)).
 - **It does not know about cell types.** Every locus gets one score. Whether
   an element is active in a given tissue cannot be read from sequence alone.
 - **Accuracy depends on the species.** Accessible chromatin failed in the sea
-  anemone, in *Candida* and in the tunicate, and start sites nearly failed in
-  the alga. Check which training species are related to yours
+  anemone, in *Candida* and in the tunicate, and start sites were found
+  least well in the alga. Check which training species are related to yours
   ([training data](docs/reference-detectors.md#training-data)), and treat
   predictions for a distant group with caution.
-- **Adding gene models can hurt.** It did in cattle, where the reference
-  came from one tissue; against start sites of six tissues the loss
-  disappeared and no gain appeared
-  ([checks](docs/checks.md#2-the-cattle-reference)). For a mammal, use the
-  promoter detector alone. Use gene models that include untranslated regions.
+- **Adding predicted gene models can hurt.** It did in cattle, where the
+  reference came from one tissue; against start sites of six tissues the
+  loss disappeared and no gain appeared
+  ([checks](docs/checks.md#2-the-cattle-reference)). Without an annotation,
+  use the promoter detector alone unless your species is far from every
+  training species. Use gene models that include untranslated regions.
 - **The accuracy figures are agreement with assays**, which are themselves
   incomplete: a start site that is real but silent in the tissues assayed
   counts as an error.

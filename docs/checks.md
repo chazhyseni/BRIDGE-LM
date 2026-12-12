@@ -16,12 +16,13 @@ are explained in the [glossary](glossary.md).
 
 ## 1. Training seed
 
-Each bundled detector is one training run. To see how much a result moves
-with the random seed, each detector was trained four more times with other
-seeds, on the same data and settings, and all five were scored on the five
-species that contributed no training data.
+Each bundled detector is one training run. How much a result moves with the
+random seed was measured for detectors of the same design that read each
+tile without its flanks: each was trained five times with different seeds,
+on the same data and settings, and scored on the five species that
+contributed no training data.
 
-| Species | Element | Bundled | Lowest and highest of the five | Standard deviation |
+| Species | Element | First run | Lowest and highest of the five | Standard deviation |
 | --- | --- | ---: | ---: | ---: |
 | cattle | start sites | 0.568 | 0.535–0.572 | 0.015 |
 | | accessible, distal | 0.241 | 0.238–0.253 | 0.007 |
@@ -36,17 +37,17 @@ species that contributed no training data.
 | | accessible, distal | 0.214 | 0.204–0.214 | 0.004 |
 
 The seed moves a score by 0.01 or less, except for start sites in cattle
-(166 positive tiles), where the five runs span 0.04. Most differences
-between methods in [results.md §7](results.md#7-independent-test-species)
-are several times larger than that. The smallest are not: in cattle the
-detector is 0.06 below the probe that includes the track model, about four
-standard deviations of the seed. The detectors scored on the leave-one-out
-species were not retrained with other seeds.
+(166 positive tiles), where the five runs span 0.04. The bundled detectors,
+which read the flanks, were not retrained with other seeds, nor were the
+detectors scored on the leave-one-out species. Differences of a few
+hundredths between methods in
+[results.md §7](results.md#7-independent-test-species), such as the loss
+from predicted genes in cattle and *Candida*, are of the size a seed can move.
 
 ## 2. The cattle reference
 
-In cattle, adding predicted genes lowered the score for start sites from 0.57
-to 0.47. The cattle reference start sites come from liver alone, so a real
+In cattle, adding predicted genes lowered the score for start sites from 0.70
+to 0.66. The cattle reference start sites come from liver alone, so a real
 gene start that is silent in liver counts as an error, which would penalise
 evidence from gene models. The same tiles were scored against start clusters
 measured by CAGE in six cattle tissues (BovReg), which is a broader reference
@@ -54,15 +55,15 @@ than the liver set, though not a reproduced one.
 
 | Positive tiles | Number | Detector | Detectors and predicted genes, minus detector |
 | --- | ---: | ---: | ---: |
-| liver reference (as in results.md) | 166 | 0.57 | −0.096 (−0.163 to −0.036) |
-| cluster in at least one of six tissues | 3,150 | 0.25 | +0.012 (+0.002 to +0.024) |
-| in at least two tissues | 2,085 | 0.30 | +0.010 (−0.001 to +0.022) |
-| in at least three tissues | 1,640 | 0.33 | +0.007 |
-| in all six tissues | 532 | 0.58 | +0.008 (−0.013 to +0.031) |
+| liver reference (as in results.md) | 166 | 0.70 | −0.047 (−0.085 to −0.004) |
+| cluster in at least one of six tissues | 3,150 | 0.28 | −0.003 (−0.009 to +0.005) |
+| in at least two tissues | 2,085 | 0.33 | −0.007 (−0.015 to +0.001) |
+| in at least three tissues | 1,640 | 0.36 | −0.009 (−0.017 to −0.001) |
+| in all six tissues | 532 | 0.61 | +0.003 (−0.008 to +0.019) |
 
-Against the broader reference the loss disappears, which supports the
-explanation. It does not become a gain like the +0.19 in *Nematostella*:
-in cattle, predicted genes added almost nothing under either reference.
+Against the broader reference the loss shrinks to under 0.01, which supports
+the explanation. It does not become a gain like the +0.09 in *Nematostella*:
+in cattle, predicted genes added nothing under either reference.
 
 ## 3. Gene models from another predictor
 
@@ -76,23 +77,22 @@ species' own genes, which favours AUGUSTUS there.
 | Start sites, mean over species | Leave-one-out (8) | Independent (3) | Absent from pre-training (3) |
 | --- | ---: | ---: | ---: |
 | distance to predicted gene start, AUGUSTUS minus Helixer | −0.153 (−0.168 to −0.136) | −0.149 (−0.175 to −0.127) | −0.19, −0.06, −0.05 |
-| detectors and AUGUSTUS genes, minus detector | +0.006 (−0.006 to +0.018) | −0.094 (−0.117 to −0.068) | −0.05, −0.01, +0.06 |
-| detectors and Helixer genes, minus detector | +0.095 (+0.085 to +0.106) | +0.049 (+0.023 to +0.075) | +0.10, +0.11, +0.19 |
+| detectors and AUGUSTUS genes, minus detector | −0.024 (−0.032 to −0.017) | −0.047 (−0.062 to −0.034) | −0.03, −0.03, +0.05 |
+| detectors and Helixer genes, minus detector | +0.012 (+0.004 to +0.019) | +0.008 (−0.008 to +0.024) | +0.01, +0.03, +0.12 |
 
 Parameter sets: `human` for human, mouse, rat and cattle; `zebrafish`;
 `fly`; `caenorhabditis`; `arabidopsis`; `saccharomyces_cerevisiae_S288C`;
 `candida_albicans`; `nematostella_vectensis`; `Argopecten_irradians` (a
 scallop) for *Dimorphilus*; `ciona` for *Oikopleura*; `Physcomitrium_patens`
 (a moss) for *Klebsormidium*. The three values in the last column are
-*Dimorphilus*, *Oikopleura* and *Klebsormidium*. With AUGUSTUS genes the combination gained in zebrafish,
-fly, worm, *Arabidopsis*, budding yeast, *Candida* and *Klebsormidium*
-(+0.02 to +0.12) and lost in human, mouse, rat, cattle, *Nematostella* and
-*Dimorphilus* (−0.05 to −0.22); *Oikopleura* is unresolved.
+*Dimorphilus*, *Oikopleura* and *Klebsormidium*. With AUGUSTUS genes the
+combination gained only in *Klebsormidium* (+0.05), was unresolved in rat,
+zebrafish and worm, and lost in the other ten species (−0.01 to −0.10).
 
-The gain from gene models is therefore a property of the gene models used,
-not of gene models in general. Without untranslated regions, a predicted
-gene begins at its start codon, which can lie far from the transcription
-start, and such models do not help and can hurt. Use a predictor that models
+What gene models add therefore depends on the gene models used. Without
+untranslated regions, a predicted gene begins at its start codon, which can
+lie far from the transcription start, and such models lower the result of a
+detector that already reads the flanks of each tile. Use a predictor that models
 untranslated regions, as Helixer does, or an annotation built with
 transcript evidence. A combiner trained on AUGUSTUS features was not tried.
 
@@ -106,9 +106,9 @@ input (60,000 tiles), and scored with models that had not seen mouse labels.
 
 | Element | Positive tiles | Detector | Probe, language and track model | Difference |
 | --- | ---: | ---: | ---: | ---: |
-| start sites | 229 | 0.65 | 0.62 | −0.037 (−0.077 to +0.002) |
-| accessible, distal | 612 | 0.32 | 0.57 | +0.249 (+0.197 to +0.304) |
-| enhancer candidates | 3,132 | 0.48 | 0.48 | +0.006 (−0.036 to +0.044) |
+| start sites | 229 | 0.73 | 0.62 | −0.117 (−0.160 to −0.070) |
+| accessible, distal | 612 | 0.39 | 0.57 | +0.180 (+0.123 to +0.243) |
+| enhancer candidates | 3,132 | 0.52 | 0.48 | −0.038 (−0.085 to +0.003) |
 
 The advantage for accessible chromatin holds on sequence Borzoi never
 trained on. Borzoi still saw the rest of the mouse genome, with its repeats
@@ -117,13 +117,13 @@ and gene families; what this rules out is memory of the regions scored.
 The same holds in human, on the test tiles that happen to lie in the
 held-out part: 12,600 tiles in 7 of the 45 blocks touch no training input.
 On them the probe with Borzoi exceeds the detector for accessible distal
-tiles by +0.342 (+0.214 to +0.422), against +0.334 on all tiles. For
-enhancer candidates it stays below the detector (−0.080, −0.139 to −0.011).
+tiles by +0.333 (+0.217 to +0.415), against +0.301 on all tiles. For
+enhancer candidates it is level with the detector (+0.032, −0.035 to +0.113).
 
 Far from mammals the track model brings no consistent gain. In *Dimorphilus*
-and *Oikopleura* the same probe differs from the detector by −0.018 and
-+0.008 for start sites, and for accessible distal tiles by +0.052 (+0.020 to
-+0.092) and −0.042 (−0.051 to −0.033).
+and *Oikopleura* the same probe is below the detector by 0.23 and 0.12 for
+start sites, and differs for accessible distal tiles by +0.057 (+0.020 to
++0.104) and −0.064 (−0.076 to −0.049).
 
 ## 5. AlphaGenome with its mouse setting
 
@@ -154,12 +154,12 @@ that data set holds out.
 
 | Training sequences | Developmental, rank correlation | Housekeeping, rank correlation |
 | ---: | ---: | ---: |
-| enhancer detector, not trained on activity | 0.23 | 0.19 |
+| enhancer detector, not trained on activity | 0.08 | 0.07 |
 | 1,000 | 0.36 | 0.36 |
 | 10,000 | 0.44 | 0.41 |
 | 100,000 | 0.48 (0.47–0.49) | 0.43 (0.42–0.45) |
 
-Training on activity roughly doubles the correlation. It stays below the
+Training on activity raises the correlation several-fold. It stays below the
 network trained from scratch on the same data: with 100,000 sequences the
 Pearson correlation for developmental activity is 0.47, against 0.68
 reported for DeepSTARR
@@ -189,22 +189,23 @@ least 100 kb (124,227 tiles, 2,867 with a reference start):
 | --- | ---: |
 | random | 0.023 |
 | probe on the frozen language model | 0.057 |
-| detector | 0.068 (0.062–0.074) |
+| detector reading the tile without its flanks | 0.068 (0.062–0.074) |
+| detector | 0.225 (0.205–0.246) |
 | distance to predicted gene start (Helixer, land-plant model) | 0.148 |
-| detectors and predicted genes | 0.254 (0.238–0.271) |
+| detectors and predicted genes | 0.339 (0.318–0.360) |
 | distance to annotated start | 0.322 |
-| detectors and annotation | 0.319 (0.300–0.338) |
+| detectors and annotation | 0.413 (0.387–0.440) |
 
-The detector is three times the random level and of little practical use:
-its sequence-based score nearly fails in this lineage. Predicted genes
-carry the result (+0.186 over the detector, +0.173 to +0.199), and the
-combination still exceeds the predicted gene start alone (+0.106, +0.095 to
-+0.118). With the annotation, the combination does not improve on the
-distance to the annotated start (−0.003, −0.013 to +0.009). The annotation
+The detector reaches ten times the random level, its lowest score in any
+species tested, and exceeds the distance to a predicted gene start (+0.077,
++0.058 to +0.096). Without the flanks it was three times the random level.
+Predicted genes add more here than in any other species (+0.115, +0.101 to
++0.126), and the combination exceeds the predicted gene start alone (+0.192,
++0.175 to +0.208). With the annotation, the combination improves on the
+distance to the annotated start (+0.091, +0.072 to +0.112). The annotation
 may have been built with related data, which would favour it; this was not
 checked.
 
-For a genome this far from the training species, do not rely on the detector
-alone. Measure a small reference set if possible
-([usage.md §2](usage.md#2-adapt-a-detector-to-a-few-known-elements)), or use
-gene models.
+For a genome this far from the training species, use gene models with the
+detector, and measure a small reference set if possible
+([usage.md §2](usage.md#2-adapt-a-detector-to-a-few-known-elements)).

@@ -267,8 +267,7 @@ open-chromatin probes on eight species without a grass gave an average precision
 of 0.03–0.08; adding three *other* grasses gave 0.21–0.46 — a four- to
 eight-fold gain from relatives alone, with the same encoder and the same
 held-out species. Training on the three grasses only was about as good as
-training on everything ([design-evidence.md
-§5](design-evidence.md#5-training-species-related-to-the-target)).
+training on everything ([design-evidence.md §5](design-evidence.md#5-training-species-related-to-the-target)).
 
 **Consequence.** The first question for a new genome is which training species
 are related to it ([reference-detectors.md](reference-detectors.md#training-data)).
@@ -285,8 +284,10 @@ chromosomes. Up to 3,000 positive tiles per species and three negative tiles
 for each are drawn uniformly, so the negatives are what a scan mostly sees.
 *Why tiles and not windows centred on elements:* a scan meets elements at any
 offset within its window, and a detector trained on centred elements has not.
-The species and sources are in
-[reference-detectors.md](reference-detectors.md#training-data).
+Each tile is read with 500 bp of the genome on either side (`flank=500`), which
+raised the promoter detector by 0.08–0.27 in each of fourteen held-out species
+([results.md §4](results.md#4-detectors-on-held-out-species)).
+Species and sources: [reference-detectors.md](reference-detectors.md#training-data).
 
 ## 5. From scores to calls in a genome never seen
 
@@ -373,15 +374,14 @@ of soft-masked bases), and the position of the tile among gene models. Gene
 models come from a predictor run on the same assembly (`--genes`, a GFF3 or
 GTF file) or from an existing annotation (`--annotation`).
 
-**Why.** A sequence detector does not know where genes are, and a gene
-predictor is trained to delimit transcripts, not to recognise active
-promoters. Measured on eight species held out in turn, joining them raised
-average precision for start sites by 0.10 over the detector and by 0.17 over
-the predicted gene starts ([results.md §5](results.md#5-combining-evidence)).
-On three further species absent from all training, the mean gain over
-the detector was 0.05, and in cattle the combination was 0.10 below it
-([results.md §7](results.md#7-independent-test-species)). Joining the three detectors
-without gene models did not help, so there is no combiner for sequence alone.
+**Why.** A gene predictor delimits transcripts and does not recognise active
+promoters. On eight species held out in turn, joining the two raised average
+precision for start sites by 0.22 over the predicted gene starts and 0.01 over
+the detector; with an annotation, by 0.19 and 0.06
+([results.md §5](results.md#5-combining-evidence)). On three further species
+the gain over the detector was unresolved with predicted genes and 0.07 with an
+annotation ([results.md §7](results.md#7-independent-test-species)). Joining
+the detectors without gene models did not help: no combiner for sequence alone.
 
 **The columns.** For predicted gene models, nine per tile: the distance to the
 nearest gene 5′ end, the same signed along the gene's strand, the distance to

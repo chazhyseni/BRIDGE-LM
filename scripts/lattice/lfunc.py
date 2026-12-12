@@ -5,6 +5,7 @@ usage: lfunc.py -> func/results.json, table on stdout"""
 import csv
 import gzip
 import json
+import os
 
 import leval as L
 import lprobe
@@ -16,6 +17,7 @@ from sklearn.metrics import average_precision_score, roc_auc_score
 csv.field_size_limit(10**9)
 FUNC = L.BENCH / "func"
 OUT = L.BENCH / "hub/func_out"
+DETECTORS = os.environ.get("DETECTORS", "ft2c")  # as in lstack.py
 MAMMALS = ("human", "mouse", "rat")
 rows = list(csv.DictReader(gzip.open(FUNC / "windows.tsv.gz", "rt"), delimiter="\t"))
 species = np.array([r["species"] for r in rows])
@@ -45,7 +47,7 @@ def window_scores():
         p = OUT / f"ft_{f}.npy"
         if p.exists():
             S[f"fine-tuned {f} fold"] = np.load(p).astype(float)
-        p = OUT / f"ft2_{f}.npy"  # func2_job.py: folds fine-tuned on the tile tables
+        p = OUT / f"{DETECTORS}_{f}.npy"  # func2_job.py: folds fine-tuned on the tile tables
         if p.exists():
             S[f"fine-tuned {f} fold, tile tables"] = np.load(p).astype(float)
     xk = kmer()

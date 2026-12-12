@@ -107,6 +107,21 @@ and scanning cost without an accuracy loss in the pilot. The convolutional
 control supports adapting a pre-trained representation. It does not establish
 why promoter gains exceed open-chromatin gains.
 
+**Flanking sequence.** A detector reading each 500 bp tile with up to 500 bp
+of the genome on either side (`flank=500`) was compared with one reading the
+tile alone: same examples and settings, scored species held out ([results.md](results.md)).
+
+| Flanks minus tile alone | Leave-one-out species | Independent species | Absent from pre-training |
+| --- | ---: | ---: | ---: |
+| start sites | +0.134 (+0.124 to +0.145) | +0.149 (+0.122 to +0.175) | +0.163 (+0.155 to +0.170) |
+| accessible chromatin, distal | +0.062 (+0.047 to +0.077) | +0.026 (+0.011 to +0.038) | +0.008 (−0.001 to +0.018) |
+| enhancer candidates, distal | +0.073 (+0.059 to +0.085) | +0.060 (+0.032 to +0.086), cattle | no labels |
+
+Start sites rose in all fourteen species. Enhancer candidates fell in human
+(0.65 to 0.52) and fly (0.85 to 0.71). On the leave-one-out species predicted
+genes add +0.012 to this detector, against +0.095 to the other. The choice was
+made after the independent species had been scored: not a blind test of it.
+
 ## 4. What an encoder was trained on
 
 **Question.** How much signal in a track-model probe is already present in the
@@ -203,7 +218,6 @@ another measure is specified. AP means AP at 1% positives.
 | one-hidden-layer network replacing a GENERator+Borzoi linear probe | mean top-1% precision: promoter 0.38 → 0.42, open chromatin 0.24 → 0.29, enhancer 0.23 → 0.22; honeybee AUROC 0.79 → 0.64 | within ranking uncertainty; not adopted |
 | half the training windows, same detector and metric | promoter 0.38 → 0.36, open chromatin 0.24 → 0.25 | little change |
 | up to 30,000 positives per species in place of 3,000 (3× the promoter examples, 8× the enhancer examples) | fine-tuned detector on six species outside training, start-site AP: +0.001 (−0.006 to +0.008); cattle enhancer candidates −0.014 (−0.040 to +0.008) | no gain; not adopted |
-| 500 bp of genome read on each side of every 500 bp window (`flank=500`), same examples | fine-tuned detector alone on six species outside training: start sites 0.43 → 0.58 (+0.156, +0.141 to +0.169); open chromatin, five species, 0.31 → 0.35 (+0.042, +0.034 to +0.053), distal 0.20 → 0.21; cattle enhancer candidates 0.16 → 0.22 (+0.060, +0.032 to +0.086) | gain for the detector alone; not measured on the leave-one-out species or combined with gene models, so the bundled detectors still read 500 bp |
 | Borzoi predicted tracks or penultimate layer as features | promoter AP, mean of 15 species: 0.33 vs trunk 0.34; joined with GENERator 0.38 vs 0.40 | no gain over trunk embeddings |
 | convolutional network without pre-training | promoter AP: mouse 0.58, *Arabidopsis* 0.03, fly 0.02 | supports pre-training for transfer in this comparison |
 | GENERator-v2 3B | promoter AP, mean of 15 species: 0.33 vs 1.2B 0.32; plants 0.31 vs 0.24, no gain elsewhere | available encoder; no bundled detector |
@@ -415,8 +429,8 @@ the other species.
 | GENERator-v2 with Evo 2 minus GENERator-v2, leave-one-out | −0.009 (−0.019 to −0.002) | −0.018 (−0.035 to +0.006) | −0.018 (−0.031 to −0.009) |
 | AlphaGenome minus Borzoi, leave-one-out without human and mouse | +0.034 (+0.022 to +0.046) | +0.037 (+0.023 to +0.053) | +0.028 (+0.016 to +0.040) |
 | AlphaGenome minus Borzoi, independent species | +0.073 (+0.053 to +0.098) | +0.021 (+0.000 to +0.041) | +0.068 (+0.026 to +0.111), cattle |
-| GENERator-v2 with AlphaGenome minus detector, leave-one-out without human and mouse | −0.065 (−0.081 to −0.048) | −0.079 (−0.100 to −0.052) | +0.003 (−0.016 to +0.019) |
-| GENERator-v2 with AlphaGenome minus detector, independent species | −0.003 (−0.046 to +0.052) | +0.014 (−0.012 to +0.039) | +0.223 (+0.143 to +0.280), cattle |
+| GENERator-v2 with AlphaGenome minus detector, leave-one-out without human and mouse | −0.214 (−0.231 to −0.195) | −0.145 (−0.175 to −0.112) | −0.112 (−0.133 to −0.091) |
+| GENERator-v2 with AlphaGenome minus detector, independent species | −0.152 (−0.198 to −0.094) | −0.011 (−0.034 to +0.010) | +0.164 (+0.095 to +0.216), cattle |
 
 **Evo 2** (7 billion parameters, frozen, read at layer 28) ranks start sites
 below the frozen GENERator-v2 (1.2 billion) in all eleven species, and
@@ -452,7 +466,7 @@ took no part in choosing the layer and are also given alone:
 | layer 26 minus GENERator-v2, six species | +0.005 (−0.012 to +0.021) | −0.004 (−0.012 to +0.006) | −0.031 (−0.045 to −0.017) |
 | layer 26 minus GENERator-v2, mouse and rat | −0.014 (−0.034 to +0.002) | −0.010 (−0.020 to +0.000) | −0.014 (−0.022 to −0.007) |
 | GENERator-v2 with layer 26 minus GENERator-v2, six species | +0.011 (−0.000 to +0.023) | +0.002 (−0.004 to +0.009) | −0.014 (−0.025 to −0.006) |
-| layer 26 minus fine-tuned detector, six species | −0.084 (−0.105 to −0.063) | −0.152 (−0.166 to −0.127) | −0.086 (−0.107 to −0.063) |
+| layer 26 minus fine-tuned detector, six species | −0.233 (−0.253 to −0.210) | −0.236 (−0.256 to −0.207) | −0.129 (−0.163 to −0.095) |
 
 Read at layer 26, Evo 2 is level with GENERator-v2 for start sites and
 accessible chromatin and slightly behind for enhancer candidates. It stays
@@ -467,23 +481,19 @@ It was trained on human and mouse assays, and `all_folds` on every interval
 of both genomes with none held out, so its human and mouse values
 (hollow in the figure; 0.72 and 0.63 for accessible chromatin) are not a
 test. In rat it exceeds the fine-tuned detector for accessible chromatin
-(0.38 against 0.23) and enhancer candidates (0.35 against 0.20), and in
-cattle for enhancer candidates (0.49 against 0.21); for accessible chromatin
+(0.38 against 0.28) and enhancer candidates (0.35 against 0.28), and in
+cattle for enhancer candidates (0.49 against 0.31); for accessible chromatin
 in cattle the two do not differ. Outside mammals it is below the detector
-for accessible chromatin: zebrafish 0.22 against 0.30, fly 0.12 against
-0.30, worm 0.06 against 0.28, *Arabidopsis* 0.25 against 0.70. Its terms are
+for accessible chromatin: zebrafish 0.22 against 0.48, fly 0.12 against
+0.42, worm 0.06 against 0.32, *Arabidopsis* 0.25 against 0.78. Its terms are
 non-commercial and restrict training models on its outputs, so no detector
 is bundled with it.
 
 ## 12. Open questions
 
-- Why does GENERator's middle-layer last token transfer better? Promoter AP
-  rises from 0.32 to 0.46 with the read-out change. The causal-context explanation
-  in section 2 is an interpretation, not a tested mechanism.
-- What do the track models' young-L1 promoter calls represent? Their enrichment
-  in the mouse repeat families in section 8 raises this question. Neither their
-  promoter activity nor the reason for the track-model-specific signal is known.
-- Why does fine-tuning improve promoters more than open chromatin? Section 3
-  shows the contrast. **Interpretation:** promoter sequence is centred in the
-  window, whereas accessibility depends on the profiled tissue. This explanation
-  was not tested.
+- Why does GENERator's middle-layer last token transfer better (promoter AP 0.32
+  to 0.46)? The causal-context explanation in section 2 is not a tested mechanism.
+- What do the track models' young-L1 promoter calls in mouse represent (section
+  8)? Neither their promoter activity nor the reason for the signal is known.
+- Why does fine-tuning improve promoters more than open chromatin (section 3),
+  and why do the flanks lower enhancer candidates in human and fly? Untested.

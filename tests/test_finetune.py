@@ -141,9 +141,11 @@ def test_registered_language_models_take_the_adapter_a_detector_names():
     import inspect
 
     for name in ("generator-v2-1.2b", "nt-v2-500m", "gena-lm-large-t2t"):  # whatever `bridge finetune` accepts
-        assert {"adapter", "adapter_sha256"} <= set(inspect.signature(REGISTRY[name].factory).parameters)
+        assert {"adapter", "adapter_sha256", "flank"} <= set(inspect.signature(REGISTRY[name].factory).parameters)
     with pytest.raises(ValueError, match="cannot carry a fine-tuning adapter"):
         build_encoder({"encoder": "hyenadna-tiny-1k", "adapter": "adapter.npz"})
+    with pytest.raises(ValueError, match="cannot read flanks"):
+        build_encoder({"encoder": "hyenadna-tiny-1k", "flank": 100})
 
 
 def test_finetune_command_writes_a_detector_with_its_adapter(registered, rng, tmp_path, capsys):

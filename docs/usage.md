@@ -149,15 +149,16 @@ Four things to know:
 - **Sequence names must match** between the FASTA file and the gene models.
   If none match the run stops; if some do not, a warning names them. Rows
   without a strand are ignored.
-- **Measured gain, and where it failed.** With predicted gene models, average
-  precision rose in seven of the eight species tested by leaving each out of
-  training, and fell by 0.01 in budding yeast. Of three further species
-  that no detector or combiner was trained on, it rose in two and fell by 0.10 in cattle
-  ([results.md §7](results.md#7-independent-test-species)). In a mammal, compare with
-  `promoter-generator-ft` alone.
+- **Measured gain, and where it failed.** With an annotation, average
+  precision rose by 0.06–0.07 in the mean over `promoter-generator-ft`
+  alone, and fell in no species by more than 0.01. With predicted gene
+  models the mean gain was 0.01 and not resolved on species outside training:
+  it rose in the sea anemone (+0.09) and fell in cattle (−0.05)
+  ([results.md §7](results.md#7-independent-test-species)). Without an
+  annotation, compare with `promoter-generator-ft` alone.
 
-The three detectors need a GPU. An L40S scored 370 tiles per second and
-detector, which is 16 seconds per megabase for the three, or four and a half
+The three detectors need a GPU. An A100 scored about 150 tiles per second
+and detector, which is 40 seconds per megabase for the three, or eleven
 hours per gigabase.
 
 ### Candidate enhancers
@@ -305,8 +306,9 @@ the run is interrupted after that, the same command resumes at the evaluation.
 each side of every window it scans. The training table must then hold windows
 of the scanned length plus both flanks: for 500 bp windows with `flank=500`,
 build it with `bridge make-dataset --window 1500`. Each window costs three
-times the sequence to read. Measured effect:
-[design-evidence.md §7](design-evidence.md#7-options-measured-and-not-adopted).
+times the sequence to read. The bundled `*-generator-ft` detectors use
+`flank=500`; measured effect:
+[design-evidence.md §3](design-evidence.md#3-fine-tuning-against-a-frozen-probe).
 
 A fine-tuned detector is used like any other; keep its directory together.
 

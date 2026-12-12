@@ -39,7 +39,7 @@ VARIANTS = {  # which kinds of evidence a variant may see
 
 
 GENES = os.environ.get("GENES")
-DETECTORS = os.environ.get("DETECTORS", "ft2")  # file prefix of the fine-tuned detectors' scores (TAG of ft2_job.py)
+DETECTORS = os.environ.get("DETECTORS", "ft2c")  # file prefix of the fine-tuned detectors' scores (TAG of ft2_job.py)
 
 
 def columns(sp, kinds, genes=None):

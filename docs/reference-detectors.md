@@ -13,7 +13,7 @@ directory is accepted.
 
 | Name | What it is | Needs |
 | --- | --- | --- |
-| `promoter-generator-ft`, `open_chromatin-generator-ft`, `enhancer-generator-ft` | the **fine-tuned detectors**: GENERator-v2 1.2B, first 13 of 26 layers, last token, fine-tuned for one kind of element; a 5 MB adapter each | GPU; MIT weights |
+| `promoter-generator-ft`, `open_chromatin-generator-ft`, `enhancer-generator-ft` | the **fine-tuned detectors**: GENERator-v2 1.2B, first 13 of 26 layers, last token, fine-tuned for one kind of element, reading each 500 bp window with the 500 bp on either side; a 5 MB adapter each | GPU; MIT weights |
 | `tss-genes`, `tss-annotation` | the **combiners**: transcription start sites from the three fine-tuned detectors and gene models (`bridge combine`) | the three detectors; a GFF3 of predicted genes, or an annotation |
 | `*-generator-borzoi`, `*-borzoi`, `*-generator`, `*-dnabert2`, `*-kmer` | the **probe detectors**: a linear model on a frozen encoder ([below](#the-probe-detectors)) | GPU, except `*-kmer` |
 
@@ -22,9 +22,9 @@ directory is accepted.
 | Your genome | Start sites | Accessible chromatin | Enhancer candidates |
 | --- | --- | --- | --- |
 | mammal | `promoter-generator-ft` | `open_chromatin-generator-borzoi` | `enhancer-generator-borzoi` |
-| other vertebrate, invertebrate, plant or fungus | `bridge combine` with gene models; without them `promoter-generator-ft` | `open_chromatin-generator-ft` | `enhancer-generator-ft` |
+| other vertebrate, invertebrate, plant or fungus | `promoter-generator-ft`; with an annotation, `bridge combine` | `open_chromatin-generator-ft` | `enhancer-generator-ft` |
 | any, without a GPU | `promoter-kmer` | `open_chromatin-kmer` | `enhancer-kmer` |
-| phylum absent from the [training species](#training-data) | `bridge combine` with gene models | at the random level in the one such species tested | not tested |
+| phylum absent from the [training species](#training-data) | `bridge combine` with gene models, predicted or annotated | at the random level in the one such species tested | not tested |
 
 The table condenses [results.md](results.md). Its evidence comes from
 **tiles**, the non-overlapping 500 bp windows that cover 20 to 45 randomly
@@ -34,31 +34,31 @@ ranks the positive tiles above the others: 1 is perfect, and a random score
 reaches the share of positive tiles. **Distal** tiles lie more than 1 kb from
 every gene start. The evidence for each row:
 
-- **Start sites.** The fine-tuned detector alone reaches 0.18–0.85 across
-  eleven species. Joined with predicted gene models it gains in zebrafish
-  (+0.12), fly (+0.31), nematode (+0.10), *Arabidopsis* (+0.13), sea anemone
-  (+0.19) and *Candida* (+0.05), and is 0.01 lower in budding yeast. In
-  mammals the gain is smaller (human +0.07, mouse +0.03, rat +0.01) and in
-  cattle the combination is worse (−0.10), so for a mammal the detector is
-  used alone.
+- **Start sites.** The fine-tuned detector alone reaches 0.30–0.92 across
+  eleven species. Joined with predicted gene models it gains in human
+  (+0.03), fly (+0.07), nematode (+0.02) and sea anemone (+0.09), is level
+  in mouse, rat, zebrafish and *Arabidopsis*, and is lower in budding yeast
+  (−0.03), *Candida* (−0.02) and cattle (−0.05), so without an annotation
+  the detector is used alone. Joined with an annotation it gains 0.06–0.07
+  in the mean and loses in no species by more than 0.01.
 - **Accessible chromatin.** On distal tiles the fine-tuned detector leads
-  every probe in zebrafish (0.29), fly (0.31) and *Arabidopsis* (0.70); in
-  nematode and budding yeast it reaches 0.32, where a probe on the frozen
-  language model reaches 0.33 and 0.35. In mammals a probe on the language
-  model joined with the Borzoi track model ranks distal regions better: rat
-  0.38 against 0.22, and cattle 0.30 against 0.24, a difference within its
-  interval. Human and mouse are not a test
+  every probe in zebrafish (0.47), fly (0.39) and *Arabidopsis* (0.78); in
+  nematode and budding yeast it reaches 0.37 and 0.28, where a probe on the
+  frozen language model reaches 0.33 and 0.35. In rat a probe on the
+  language model joined with the Borzoi track model ranks distal regions
+  better (0.38 against 0.28); in cattle the two are level (0.30 and 0.29).
+  Human and mouse are not a test
   of it, because Borzoi was trained on their assays. In *Candida* the
-  detector reaches 0.44 and G+C content alone 0.59.
+  detector reaches 0.46 and G+C content alone 0.59.
 - **Enhancer candidates.** Against a probe with the track model trained on
-  the reference tables, the fine-tuned detector is ahead in fly (0.85 against
-  0.69), nematode (0.59 against 0.37), *Arabidopsis* (0.20 against 0.12) and
-  human (0.65 against 0.53), and level in zebrafish (0.20 against 0.22) and
-  mouse (0.47 against 0.46). In rat and cattle, the two mammals whose data
-  Borzoi never saw, the probe is better (0.41 against 0.21, and 0.32 against
-  0.16).
+  the reference tables, the fine-tuned detector is ahead in nematode (0.76
+  against 0.37), *Arabidopsis* (0.53 against 0.12), zebrafish (0.32 against
+  0.22) and mouse (0.53 against 0.46), and level in fly (0.71 against 0.69)
+  and human (0.52 against 0.53). In rat and cattle, the two mammals whose
+  data Borzoi never saw, the probe is better (0.41 against 0.30, and 0.32
+  against 0.22).
 - **Phylum absent from training.** In the sea anemone, start sites are found
-  (0.48 with predicted gene models, where random is 0.013) and accessible
+  (0.50, and 0.59 with predicted gene models, where random is 0.013) and accessible
   chromatin is not (0.03, random 0.02). Enhancer candidates could not be
   tested there.
 
@@ -123,7 +123,9 @@ chromosomes. Three points follow from them:
 ![Matrix of 31 species by kind of element, showing which species each fine-tuned detector was trained on, which were also tested by removing them from training, and which were used only for testing](figures/species.svg)
 
 Up to 3,000 positive tiles per species and three negative tiles for each,
-drawn uniformly from the tiles the rules allow. The megabases on which a
+drawn uniformly from the tiles the rules allow. Every tile is stored with up
+to 500 bp of the genome on either side
+([`scripts/lattice/flank_tables.py`](../scripts/lattice/flank_tables.py)). The megabases on which a
 species is tested ([protocol.md §3](protocol.md#3-unit-tiles-on-a-test-lattice)),
 with a margin, are never training tiles; budding yeast is tested whole and
 has no such exclusion.
@@ -151,9 +153,10 @@ training data; they are the independent test species of
 held-out grass was found with an average precision of 0.03–0.08 in a ranking
 test; with three other grasses, 0.21–0.46
 ([design-evidence.md §5](design-evidence.md#5-training-species-related-to-the-target)).
-The same shows on whole stretches of genome: *Arabidopsis*, held out, reaches
-0.70 on distal tiles with a crucifer and three other dicots in training,
-against 0.39 for the same model trained without them, and the sea anemone,
+The same shows on whole stretches of genome: a detector reading the tile
+alone reached 0.70 on distal tiles of *Arabidopsis*, held out, with a
+crucifer and three other dicots in training, against 0.39 without them, and
+the sea anemone,
 with no relative, stays at the random level. A relative is not sufficient:
 budding yeast is in training, and in *Candida* G+C content alone ranks
 accessible regions better than the detector.
@@ -172,8 +175,8 @@ The bundled files were trained on all other species of their table. Their
 accuracy is estimated in two ways ([results.md](results.md)): by detectors
 trained the same way with one or two species removed, tested on those
 species; and by the bundled files themselves on three species absent from
-all training. Four more runs of each detector with other seeds differ from
-the bundled one by about 0.01 in average precision
+all training. The training seed was varied for detectors that read the tile
+alone: four more runs differed by about 0.01 in average precision
 ([checks.md §1](checks.md#1-training-seed)).
 
 **The combiners** were trained on the tiles of the eight leave-one-out

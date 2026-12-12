@@ -148,7 +148,11 @@ results on these eight, so those results can be optimistic.
 
 **Independent test species** took no part in the design, and no detector or
 combiner of BRIDGE-LM was trained on them. They are tested with the bundled models, and show what to
-expect on a new genome.
+expect on a new genome. One choice was made after they had been scored: the
+detectors were first tested reading each tile alone, and the 500 bp flanks
+were adopted when a detector reading them scored higher on the species
+outside training, these three among them. The three species absent from
+pre-training were part of that comparison too.
 
 | Independent test species | Start sites | Accessible chromatin | Enhancer candidates |
 | --- | --- | --- | --- |
@@ -220,8 +224,9 @@ share one threshold, so no measure depends on the order of tied tiles.
 Intervals are 95% percentile intervals from 1,000 resamples of blocks. A
 difference between two methods is resampled on the same blocks for both.
 Combiners are trained with several seeds and the spread is reported. Each
-bundled detector is one run; four further seeds of each were scored on the
-species outside training ([checks.md §1](checks.md#1-training-seed)).
+bundled detector is one run; for detectors that read the tile alone, four
+further seeds were scored on the species outside training
+([checks.md §1](checks.md#1-training-seed)).
 
 ## 8. Baselines
 
@@ -249,8 +254,8 @@ a GPU were run as jobs; everything after them runs on a CPU.
 | --- | --- | --- |
 | lattice | `lattice_layout.py`, `lattice_build.py`, `tss_reference.py` | places the blocks, cuts the tiles, applies the reference-start rule, labels accessible chromatin |
 | enhancer labels | `enh_labels.py` | context check and candidate labels ([results.md §2](results.md#2-labels)) |
-| training tables | `tilelab.py`, `train_tiles.py` | labels the tiles of the training species and samples the tables |
-| detectors | `ft2_job.py` | fine-tunes one detector per feature with a species left out, or on all, and scores lattice tiles |
+| training tables | `tilelab.py`, `train_tiles.py`, `flank_tables.py` | labels the tiles of the training species, samples the tables, and adds 500 bp of genome on either side of each tile |
+| detectors | `ft2_job.py` | fine-tunes one detector per feature with a species left out, or on all, and scores lattice tiles, each with its flanks (`FLANK=0` with `TABLES=train2/tables`: the tile alone) |
 | frozen models | `lattice_job.py`, `kmer_embed.py` | representations per tile |
 | gene models | `genegeo.py` | gene columns per tile, through `bridge.genes`; `TOOL=augustus` reads the gene models of another predictor, and `lstack.py` with `GENES=augustus` gives them to the combiner |
 | probes | `lprobe.py`, `ltrain.py` | probes on the reference tables and on lattice tiles of the other species |

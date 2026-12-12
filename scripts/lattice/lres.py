@@ -9,7 +9,7 @@ import leval as L
 import numpy as np
 
 HUB = L.BENCH / "hub/lattice_out"
-DETECTORS = os.environ.get("DETECTORS", "ft2")  # as in lstack.py
+DETECTORS = os.environ.get("DETECTORS", "ft2c")  # as in lstack.py
 FEATURE = {
     "tss": "promoter",
     "tss_all": "promoter",

@@ -52,13 +52,17 @@ def _lm(class_name: str, model: str, revision: str, module: str = "lm",
         **defaults: Any) -> Callable[..., Encoder]:
     def factory(device: str | None = None, rc_average: bool = True, model: str = model,
                 revision: str | None = revision, adapter: str | None = None,
-                adapter_sha256: str | None = None) -> Encoder:
+                adapter_sha256: str | None = None, flank: int = 0) -> Encoder:
         from importlib import import_module
 
         cls = getattr(import_module(f".{module}", __package__), class_name)
         tuned = {"adapter": adapter, "adapter_sha256": adapter_sha256} if adapter is not None else {}
         if tuned and not cls.pads:
             raise ValueError(f"{class_name} cannot carry a fine-tuning adapter")
+        if flank:
+            if not cls.pads:
+                raise ValueError(f"{class_name} cannot read flanks")
+            tuned["flank"] = flank
         return cls(model=model, revision=revision, rc_average=rc_average, device=device, **defaults, **tuned)
 
     return factory
@@ -67,11 +71,11 @@ def _lm(class_name: str, model: str, revision: str, module: str = "lm",
 def _generator(model: str, revision: str) -> Callable[..., Encoder]:
     def factory(device: str | None = None, rc_average: bool = True, model: str = model,
                 revision: str | None = revision, layer: int | None = None, pooling: str = "mean",
-                adapter: str | None = None, adapter_sha256: str | None = None) -> Encoder:
+                adapter: str | None = None, adapter_sha256: str | None = None, flank: int = 0) -> Encoder:
         from .lm import GeneratorEncoder
 
         return GeneratorEncoder(model=model, revision=revision, rc_average=rc_average, device=device, layer=layer,
-                                pooling=pooling, adapter=adapter, adapter_sha256=adapter_sha256)
+                                pooling=pooling, adapter=adapter, adapter_sha256=adapter_sha256, flank=flank)
 
     return factory
 

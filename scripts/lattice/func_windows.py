@@ -11,7 +11,7 @@ import leval as L
 
 csv.field_size_limit(10**9)
 FUNC = L.BENCH / "func"
-WINDOW, STEP = 500, 250
+WINDOW, STEP, FLANK = 500, 250, 500  # `context` is the window with up to FLANK bp of its element on each side
 
 # VISTA: reference alleles of human and mouse elements tested at embryonic day 11.5; an element whose
 # experiments disagree is dropped.
@@ -32,7 +32,7 @@ keep = {k: v for k, v in keep.items() if v}
 print("VISTA elements", len(keep), collections.Counter((v[0], v[1]) for v in keep.values()))
 
 with gzip.open(FUNC / "windows.tsv.gz", "wt") as out:
-    out.write("set\tid\tspecies\tlabel\twindow\tseq\n")
+    out.write("set\tid\tspecies\tlabel\twindow\tseq\tcontext\n")
     with open(FUNC / "vista_elements.tsv", "w") as el:
         el.write("id\tspecies\tlabel\tlength\ttissue\tcoord\tassembly\n")
         for k, (sp, label, seq, tissue, coord, assembly) in keep.items():
@@ -40,7 +40,8 @@ with gzip.open(FUNC / "windows.tsv.gz", "wt") as out:
             last = len(seq) - WINDOW
             starts = [0] if last <= 0 else sorted(set(range(0, last, STEP)) | {last})
             for i, a in enumerate(starts):
-                out.write(f"vista\t{k}\t{sp}\t{label}\t{i}\t{seq[a : a + WINDOW]}\n")
+                context = seq[max(0, a - FLANK) : a + WINDOW + FLANK]
+                out.write(f"vista\t{k}\t{sp}\t{label}\t{i}\t{seq[a : a + WINDOW]}\t{context}\n")
     # DeepSTARR: held-out chromosome arm, forward strand only (the file also holds reverse complements).
     activity = [x.split("\t") for x in open(FUNC / "deepstarr_Sequences_activity_Test.txt").read().splitlines()[1:]]
     with open(FUNC / "deepstarr_Sequences_Test.fa") as fh, open(FUNC / "deepstarr_elements.tsv", "w") as el:
@@ -53,4 +54,4 @@ with gzip.open(FUNC / "windows.tsv.gz", "wt") as out:
                 continue
             kind = "_".join(part[4:])
             el.write(f"{name}\t{kind}\t{activity[i][0]}\t{activity[i][1]}\n")
-            out.write(f"deepstarr\t{name}\tfly\t{kind}\t0\t{seq}\n")
+            out.write(f"deepstarr\t{name}\tfly\t{kind}\t0\t{seq}\t{seq}\n")
