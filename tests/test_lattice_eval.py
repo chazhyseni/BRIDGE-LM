@@ -9,6 +9,7 @@ import pytest
 from sklearn.metrics import average_precision_score, roc_auc_score
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "lattice"))
+import ldistal  # noqa: E402
 import leval  # noqa: E402
 
 
@@ -69,3 +70,34 @@ def test_top_precision_splits_a_tie_at_the_cut():
     scored = leval.Scored(lattice(y, np.zeros(6, dtype=int)), "t", score)
     # top 3 = the first tile and two of the four tied ones, half of which are positive
     assert leval.top_precision(scored.ys, scored.ends, k=3) == pytest.approx((1 + 2 * 0.5) / 3)
+
+
+@pytest.mark.parametrize("seed", range(5))
+def test_top_windows_do_not_depend_on_the_order_of_tied_tiles(seed):
+    y, score, block = tied_case(seed, n=2000)
+    rng = np.random.default_rng(200 + seed)
+    n_ctx = np.where(y, rng.integers(2, 9, len(y)), 0)
+    other = y | (rng.random(len(y)) < 0.2)  # tiles that another reference labels
+
+    def measures(order):
+        lat = SimpleNamespace(
+            y={"enh_distal": y[order], "open": other[order]},
+            use={"enh_distal": np.ones(len(y), dtype=bool)},
+            block=block[order],
+            blocks=np.unique(block),
+        )
+        r = ldistal.reading(lat, "enh_distal", score[order])
+        found = [b["found"] for b in ldistal.by_contexts(lat, score[order], n_ctx[order])]
+        return [r["top_labelled"], r["top_any"]] + found
+
+    first = measures(np.arange(len(y)))
+    assert len(first) == 5 and 0 < first[0] < first[1] < 1
+    assert measures(rng.permutation(len(y))) == pytest.approx(first)
+
+
+def test_top_windows_split_a_tie_at_the_cut():
+    y = np.array([True, True, False, False])
+    lat = SimpleNamespace(y={"t": y}, use={"t": np.ones(4, dtype=bool)}, block=np.zeros(4, int), blocks=np.array([0]))
+    share, n = ldistal.top(lat, "t", np.array([3.0, 1.0, 1.0, 1.0]))
+    assert n == 2 and share.tolist() == pytest.approx([1, 1 / 3, 1 / 3, 1 / 3])
+    assert ldistal.reading(lat, "t", np.array([3.0, 1.0, 1.0, 1.0]))["top_labelled"] == pytest.approx((1 + 1 / 3) / 2)

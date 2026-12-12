@@ -18,38 +18,42 @@ MIN = 20  # tiles below which a share is not reported
 
 
 def top(lat, target, score):
-    """The scored tiles of a target, and as many of the highest-scoring ones as there are labelled tiles."""
+    """For each tile, its share in the highest-scoring tiles of a target, taking as many as there are labelled
+    ones. Tiles that tie at the cut share the places left, so the order of tied tiles does not matter."""
     u = np.flatnonzero(lat.use[target] & np.isfinite(score))
-    n = int(lat.y[target][u].sum())
-    return u, u[np.argsort(-score[u], kind="stable")[:n]]
+    n, s = int(lat.y[target][u].sum()), score[u]
+    share = np.zeros(len(score))
+    if n:
+        cut = np.sort(s)[-n]
+        above, tied = s > cut, s == cut
+        share[u[above]] = 1.0
+        share[u[tied]] = (n - above.sum()) / tied.sum()
+    return share, n
 
 
 def reading(lat, target, score):
-    u, best = top(lat, target, score)
+    share, n = top(lat, target, score)
     y = lat.y[target]
     other = y.copy()  # labelled as any kind of element by a reference of the species
     for k in ("tss", "open", "enh"):
         if k in lat.y:
             other |= lat.y[k]
     out = L.Scored(lat, target, score).point()
-    out.update(top_labelled=float(y[best].mean()), top_any=float(other[best].mean()))
+    out.update(top_labelled=float(share[y].sum() / n), top_any=float(share[other].sum() / n))
     out["references"] = sorted(k for k in ("tss", "open", "enh") if k in lat.y)
     return out
 
 
-def by_contexts(lat, score):
+def by_contexts(lat, score, n_ctx):
     """Share of candidates among the highest-scoring tiles, by the number of atlas contexts that record them."""
-    n_ctx = np.load(L.ROOT / lat.species / "enh.npz")["n_ctx"]
-    _, best = top(lat, "enh_distal", score)
-    found = np.zeros(lat.n, dtype=bool)
-    found[best] = True
+    share, _ = top(lat, "enh_distal", score)
     pos = lat.use["enh_distal"] & lat.y["enh_distal"]
     rows = []
     for lo, hi in BINS:
         m = pos & (n_ctx >= lo) & (n_ctx <= hi)
         if m.sum() >= MIN:
             rows.append(
-                {"contexts": [lo, int(min(hi, n_ctx.max()))], "n": int(m.sum()), "found": float(found[m].mean())}
+                {"contexts": [lo, int(min(hi, n_ctx.max()))], "n": int(m.sum()), "found": float(share[m].mean())}
             )
     return rows
 
@@ -67,7 +71,7 @@ if __name__ == "__main__":
             line = f"{sp:14s} {target:11s} random {r['prevalence']:.3f} AP {r['ap']:.2f} AUROC {r['auroc']:.2f}"
             line += f" top {r['npos']:5d}: labelled {r['top_labelled']:.2f}, any reference {r['top_any']:.2f}"
             if target == "enh_distal" and "enh_atlas" not in lat.y:  # labels counted in atlas contexts
-                r["by_contexts"] = by_contexts(lat, score)
+                r["by_contexts"] = by_contexts(lat, score, np.load(L.ROOT / sp / "enh.npz")["n_ctx"])
                 line += " | found: " + ", ".join(
                     f"{b['contexts'][0]}-{b['contexts'][1]} ctx {b['found']:.2f} (n {b['n']})" for b in r["by_contexts"]
                 )
