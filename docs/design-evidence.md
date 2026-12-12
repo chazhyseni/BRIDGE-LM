@@ -218,6 +218,7 @@ another measure is specified. AP means AP at 1% positives.
 | one-hidden-layer network replacing a GENERator+Borzoi linear probe | mean top-1% precision: promoter 0.38 → 0.42, open chromatin 0.24 → 0.29, enhancer 0.23 → 0.22; honeybee AUROC 0.79 → 0.64 | within ranking uncertainty; not adopted |
 | half the training windows, same detector and metric | promoter 0.38 → 0.36, open chromatin 0.24 → 0.25 | little change |
 | up to 30,000 positives per species in place of 3,000 (3× the promoter examples, 8× the enhancer examples) | fine-tuned detector on six species outside training, start-site AP: +0.001 (−0.006 to +0.008); cattle enhancer candidates −0.014 (−0.040 to +0.008) | no gain; not adopted |
+| 2,000 bp of flank in place of 500, detectors trained without rat and *Arabidopsis* | AP on distal tiles in rat, *Arabidopsis*, cattle: accessible chromatin +0.022 (+0.009 to +0.036), +0.022 (+0.007 to +0.033), +0.046 (+0.021 to +0.069); enhancer candidates +0.035 (+0.024 to +0.046), +0.098 (+0.056 to +0.147), +0.015 (−0.007 to +0.039); scoring takes three times as long | a gain in five of six cases; start sites and the other species were not measured, so it is not bundled |
 | Borzoi predicted tracks or penultimate layer as features | promoter AP, mean of 15 species: 0.33 vs trunk 0.34; joined with GENERator 0.38 vs 0.40 | no gain over trunk embeddings |
 | convolutional network without pre-training | promoter AP: mouse 0.58, *Arabidopsis* 0.03, fly 0.02 | supports pre-training for transfer in this comparison |
 | GENERator-v2 3B | promoter AP, mean of 15 species: 0.33 vs 1.2B 0.32; plants 0.31 vs 0.24, no gain elsewhere | available encoder; no bundled detector |
@@ -228,9 +229,8 @@ another measure is specified. AP means AP at 1% positives.
 | LucaOne (nucleic acids and proteins, 1.8B) | 4.5 windows per second on an A10G; estimated six hours to embed benchmark | validated encoder, not benchmarked |
 | PlantCaduceus, plant-only pre-training | frozen probe matches fine-tuned GENERator on grasses; requires CUDA-only package, scans at a third of the speed | available encoder; no bundled detector |
 
-The [encoder guide](encoders.md#taxon-matched-pre-training) describes the plant
-comparison. Larger models and non-linear probes did not provide a general gain
-under these tests; the results do not cover every architecture or fitting method.
+The [encoder guide](encoders.md#taxon-matched-pre-training) describes the plant comparison.
+Larger models and non-linear probes gave no general gain; not every architecture or fitting method was tested.
 
 **Combining fitted probes.** A joined encoder concatenates representations
 under one probe. Rank averaging instead combines finished probes. Each test

@@ -237,6 +237,13 @@ as many as the reference has elements.
 - **Reading the flanks lowered enhancer candidates in human and fruit fly**
   (0.52 and 0.71, against 0.65 and 0.85 for a detector reading the window
   alone) and raised them in the other six species.
+- **A longer flank helps a little.** Detectors reading 2 kb on each side,
+  tried in rat, *Arabidopsis* and cattle, gained 0.02 to 0.05 for accessible
+  chromatin and 0.04 and 0.10 for enhancer candidates in rat and
+  *Arabidopsis* (cattle unresolved), at three times the scan time
+  ([measurement](docs/design-evidence.md#7-options-measured-and-not-adopted)).
+  The bundled detectors read 500 bp; pass `--encoder-option flank=2000` to
+  `bridge finetune` to train one that reads more.
 - **What did not raise these numbers:** more training examples per species
   ([eight times as many for enhancer candidates](docs/design-evidence.md#7-options-measured-and-not-adopted)),
   a larger language model
