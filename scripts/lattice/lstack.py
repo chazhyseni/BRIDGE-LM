@@ -1,4 +1,4 @@
-"""Combiner over evidence of different kinds (docs/protocol.md §6): gradient-boosted trees trained on the lattice
+"""Combiner over evidence of different kinds (docs/protocol.md): gradient-boosted trees trained on the lattice
 tiles of the other species, applied to the held-out species. Every sequence score of a tile comes from a model
 that saw no label of the tile's species (held-out fine-tuned fold, leave-one-species-out probe).
 usage: lstack.py TARGET [VARIANT...] -> lattice/SPECIES/stack_{TARGET}.{VARIANT}.npy

@@ -1,4 +1,4 @@
-"""The comparisons the protocol asks for (§9): each combination against the best single input of its tier,
+"""The comparisons the protocol asks for (docs/protocol.md): each combination against the best single input of its tier,
 the best single input being the one with the highest mean AP over the development species.
 usage: lpairs.py -> compare.json, table on stdout"""
 

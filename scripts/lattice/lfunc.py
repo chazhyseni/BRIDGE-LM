@@ -1,4 +1,4 @@
-"""Reporter-tested sequences (docs/protocol.md §3): VISTA active against inactive elements, DeepSTARR activity.
+"""Reporter-tested sequences (docs/protocol.md): VISTA active against inactive elements, DeepSTARR activity.
 Every score comes from a model that saw no label of the species the sequence comes from.
 usage: lfunc.py -> func/results.json, table on stdout"""
 

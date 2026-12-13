@@ -1,499 +1,263 @@
-# How BRIDGE-LM works, and why
+# How BRIDGE-LM works
 
-This document follows a genome through the pipeline. For every step it says what
-is computed, why it is done that way, what was measured to justify it, and what
-the step hands to the next one. The measurements behind the design choices are
-in [design-evidence.md](design-evidence.md), the accuracy of the bundled detectors
-in [results.md](results.md), and the terms in the [glossary](glossary.md).
+What does BRIDGE-LM compute? It learns scores for labelled DNA windows, applies them across an assembly, and converts supported scores into genomic calls. [Design evidence](design-evidence.md) explains the choices, and the [evaluation protocol](protocol.md) defines the accuracy tests.
 
-## 1. The problem and the plan
+- [Scope, inputs and outputs](#scope-inputs-and-outputs)
+- [Training data](#training-data)
+- [Representations](#representations)
+- [Fitting a detector](#fitting-a-detector)
+- [From scores to thresholds](#from-scores-to-thresholds)
+- [Scanning and element calling](#scanning-and-element-calling)
+- [Gene models and the combiner](#gene-models-and-the-combiner)
+- [The composition baseline](#the-composition-baseline)
+- [Evaluation measures](#evaluation-measures)
+- [Descriptive annotation](#descriptive-annotation)
+- [What is verified](#what-is-verified)
+- [Limitations](#limitations)
+- [References](#references)
 
-**The problem.** A genome has been assembled; nobody has run CAGE, ATAC-seq or
-ChIP-seq on the species. Where are its transcription start sites, its
-accessible chromatin, its enhancers?
+## Scope, inputs and outputs
 
-**The plan.** In species that have been profiled, such elements are known. A
-model that learns what they look like where labels exist can be applied where
-they do not, if what it learned is shared between species. That transfer is
-what BRIDGE-LM does and what is measured: every accuracy figure is for a
-species left out of training.
+What are the inputs and outputs? A detector scores DNA windows for a labelled class of regulatory element. A scan applies the detector across a genome and turns scores into called regions. A combiner joins detector scores with sequence descriptors and gene positions to score transcription start sites.
 
-Two kinds of evidence are used. The first is the DNA sequence of the element
-itself, read by a DNA language model that is fine-tuned for one kind of element
-(§2–3). The second is the position of the sequence among the genes of its
-genome, taken from gene models (§7): a promoter lies at the 5′ end of a gene.
-Gene models can be predicted from the assembly alone, so both kinds are
-available for a genome without functional data.
+The sequence input is an assembled genome. Training also needs labels from species with experiments; the combiner additionally accepts predicted gene models or an existing annotation. Gene models can be predicted from the assembly without functional data.
 
-| Part | Question it answers | Where it fails |
-| --- | --- | --- |
-| a representation (§2) | what does the model see in 500 bp of DNA? | the representation does not contain the feature, or not in a form the classifier can read |
-| a classifier on it (§3) | which windows look like the labelled ones? | too few or unrepresentative labels; shortcuts such as base composition |
-| training species (§4) | whose elements does it learn from? | the scanned species has no relative among them |
-| a calling rule (§5–6) | which scores become calls in this genome? | thresholds tuned in one genome call nothing, or everything, in another |
-| gene models and a combiner (§7) | what does the position among genes add? | gene models are wrong or missing; the element is not tied to genes |
-
-A **detector** is the result of the first three: an encoder, optionally a small
-set of weight updates to it, a linear model on its output, and thresholds. A
-**scan** applies the fourth. A **combiner** joins the scores of detectors with
-gene models.
+An encoder converts DNA into a vector of numbers, also called an embedding. A detector contains the encoder settings, any fitted encoder weight updates, a linear output model and thresholds. A window is the stretch the detector scores. A tile is a non-overlapping 500 bp window used in training, evaluation or the combiner.
 
 ![A detector is learned from labelled tiles of species with experiments, then applied to the windows of a new genome, where the threshold is taken from the genome itself](figures/detector.svg)
 
-**Not in scope.** BRIDGE-LM does not discover element classes without labels,
-does not predict in which cell type an element is active (the same sequence gets
-the same score everywhere), and does not model variants or expression.
+One sequence gets one score across cell types and conditions. BRIDGE-LM does not discover element classes without labels, model variants or predict expression. Transfer evaluation withholds the test species' labels from detector fitting; target-species adaptation instead uses some target labels, as described under [adapting a detector](#adapting-a-detector).
 
-## 2. The representation: encoders
+## Training data
 
-An *encoder* turns a stretch of DNA into a list of numbers, called a *vector* or
-an *embedding*; the classifier of §3 learns which combinations of those numbers
-mark an element. Three kinds are supported, because they see different things
-and none is best everywhere (§2.3).
+What data fit a detector? A table supplies sequences and labels. The training split fits weights, the validation split selects settings and thresholds, and the test split measures the detector after those choices are fixed.
 
-**Window encoders** give one vector per window. The k-mer encoder counts the
-6-letter words in the window. A DNA language model reads the window as a series
-of *tokens* (single bases or short words), computes a vector for each token, and
-these are reduced to one vector (§2.1). A genome is scanned with overlapping
-windows.
+The input table requires `sequence` and `label` columns. An optional `group` identifies related examples that should stay in the same split, and `species` identifies their source species. An optional `split` assigns rows to training, validation or test data. `bridge make-dataset` builds the table from a genome and BED files.
 
-**Dense encoders** give a row of vectors along a much longer stretch. They are
-the *trunks* of models that were trained to predict assay tracks from sequence
-(Enformer, Borzoi, AlphaGenome): the body of the model, without its
-track-specific outputs. A trunk reads 131–524 kb at once and returns one vector
-per 32 or 128 bp *bin* of the central *core*; the flanks only supply context.
-One run of the model scores a whole core, so a megabase takes seconds instead of
-minutes, at the price of memory. `bridge train --pool-bp` averages neighbouring
-bins before the classifier so that each score describes a window; the pooling is
-stored in the detector.
+### Positives and background
 
-**Combined encoders** (`WINDOW+DENSE`, e.g. `generator-v2-1.2b+borzoi`) describe
-a window twice: by the window encoder's vector and by the mean of the dense
-encoder's bins over it. The two vectors are joined end to end. *Why:* a
-language model sees only the 500 bp; a track model sees the surroundings but
-was trained on two mammals ([encoders.md](encoders.md#measured-comparison)).
+Which windows supply positives and background? User-built datasets contain fixed-length windows centred on labelled elements and background windows from the same genome. The bundled fine-tuned detectors instead use windows that tile chromosomes, as described below.
 
-### 2.1 Which layer, and how tokens are pooled
+- **Positives:** windows centred on each element's midpoint (`--window`, 500 bp in the reported centred-window experiments).
+- **Background:** real genomic sequence drawn uniformly, at least one window away from every element.
+- **G+C matching:** the default of `make-dataset` draws background with the positives' G+C distribution. The bundled detectors use unmatched background, as a scan encounters.
+- **Duplicates:** a sequence and its reverse complement count as one sequence. Sequences are de-duplicated across the table; a sequence with two labels is removed.
 
-A language model works in *layers*, each of which recomputes the vector of every
-token, and a window needs a single vector. Which layer is read, and how its
-token vectors are reduced to one (*pooling*), is the *read-out*. Most benchmarks
-take the mean over tokens of the final layer. The read-out was measured, and
-for the model used by the reference detectors it matters:
+`--negatives shuffle` remains available as a control, and its output is flagged. The comparison of genomic background with G+C-matched background is in [probe-results.md](probe-results.md#how-much-is-base-composition).
 
-- **GENERator** is a *causal* model: each token sees only what precedes it. Its
-  final layer is specialised for predicting the next token, and a mean mixes
-  tokens that have seen almost nothing with tokens that have seen the whole
-  window. Reading the **last token of layer 13 of 26** instead of the final-layer
-  mean raised the average precision of promoter probes from 0.32 to 0.46 (mean
-  of 15 held-out species, 1% of windows positive;
-  [design-evidence.md §2](design-evidence.md#2-read-out-layer-and-pooling)).
-  Average precision is defined in §9. The explanation is an interpretation; the
-  gain is measured.
-- **Nucleotide Transformer v2** is *bidirectional*: every token sees the whole
-  window. Layer and pooling changed the same number by at most 0.02.
+### Splits
 
-Hence two encoder options for the GENERator models: `layer=N` uses the first N
-layers (the rest are not computed, so `layer=13` also halves the cost) and
-`pooling=mean|last` chooses the reduction. The defaults are the released
-behaviour (final layer, mean); the fine-tuned reference detectors use
-`layer=13`, `pooling=last`.
+How are examples separated? Splits can separate chromosomes, groups or whole species. A random split is made only with a warning, and the detector records whether a group occurs in more than one split.
 
-### 2.2 Strand, ambiguous bases, pinned weights
+Chromosome splits use `--val-chroms` and `--test-chroms`; whole-species splits use `--val-species` and `--test-species`. Whole-species splits test transfer rather than recovery of neighbouring windows ([design-evidence.md](design-evidence.md#how-to-read-this-file)). Chromosome splits do not remove all homology, as the limitations explain.
 
-- **Strand.** A stretch of DNA and its reverse complement are the same locus, so
-  a detector should score them alike. Language-model encoders therefore average
-  the vectors of a window and its reverse complement by default
-  (`--no-rc-average` halves the cost). The k-mer encoders count canonical
-  k-mers, and Caduceus-PS is reverse-complement equivariant by construction. Dense trunks read
-  the given strand unless `--rc-average`.
-- **Ambiguous bases.** Input is normalised to `ACGTN`; other characters are an
-  error. Windows and bins with more than 10% `N` are skipped when scanning and
-  when building training data.
-- **Pinned weights.** Checkpoints loaded through Transformers or safetensors are
-  pinned to a Hub revision, so that the model code run on load is the code that
-  was validated. Evo 2 and AlphaGenome use their own packages, which take no
-  revision ([encoders.md](encoders.md#requirements)).
+### Training windows of the bundled detectors
 
-### 2.3 Which encoder: the measured answer
+Which windows train the bundled fine-tuned detectors? They use non-overlapping 500 bp windows across whole chromosomes. Each window is positive, negative or excluded under the tile label rules in [protocol.md](protocol.md#targets-and-label-rules).
 
-No encoder wins everywhere, which is why the encoder is a parameter. What
-decides is **what the encoder was trained on, relative to the species scanned**
-([design-evidence.md §4](design-evidence.md#4-what-an-encoder-was-trained-on)).
-Track-model trunks carry what human and mouse assays taught them. Beyond those
-two species it transferred for promoters to rat, dog, macaque and chicken, and
-for open chromatin to rat (no bird or reptile has chromatin data here); in
-zebrafish and beyond it is largely gone. Language models trained on many
-eukaryotes know less about chromatin but do not stop at the amniotes, and they
-are what fine-tuning (§3.2) improves. 6-mer composition is a real baseline: in
-mammals G+C content alone matches it, so every detector is compared with it
-(§8). The choice, step by step: [encoders.md](encoders.md#choosing-an-encoder).
+Up to 3,000 positive tiles per species and three negative tiles per positive are drawn uniformly. Each window is read with 500 bp of genome on either side (`flank=500`). [Results.md §2](results.md#2-transcription-start-sites) reports the flank comparison.
 
-## 3. The classifier: three ways to make a detector
+The species and label sources are in the [detector catalogue](reference-detectors.md#training-data).
 
-### 3.1 A probe on a frozen encoder (`bridge train`)
+## Representations
 
-**What.** A regularised linear model on the embeddings: logistic regression for
-classes, ridge regression for quantitative targets. The encoder is unchanged.
+How does sequence become a model input? Encoders turn sequence into numerical features for the linear output model. Window encoders produce one vector per window, dense encoders produce vectors along a longer sequence, and combined encoders concatenate both.
 
-**Why.** It is cheap (seconds on a laptop once embeddings exist), convex (no
-seeds or schedules), needs few examples, and works with every encoder, including
-those that cannot be fine-tuned on a single GPU. It is also the protocol of the
-public benchmarks, so results are comparable in kind.
+### Window, dense and combined encoders
 
-**Its limit, measured.** A probe can use only what the frozen encoder already
-makes linearly readable. A one-hidden-layer network in place of the linear
-model, or half the training windows, moved the result within its uncertainty
-([design-evidence.md §7](design-evidence.md#7-options-measured-and-not-adopted));
-changing the representation (§2.1, §3.2) moved it several-fold.
+How do the encoder modes differ? A window encoder reads each window separately. The k-mer encoder counts 6-letter words. A DNA language model reads tokens, which are bases or short words, and computes a vector for each token.
 
-**How.** The *training* split of the table fits the weights, the *validation*
-split chooses settings and thresholds, and the *test* split measures the result
-after every choice is fixed. Features are standardised with the training mean
-and standard deviation. An L2-regularised logistic regression is fitted for
-each strength `C` in `{0.01, 0.1, 1, 10}`, and the `C` with the lowest log loss
-on the validation split is kept, without class re-weighting. Thresholds are
-chosen on the validation split (§5).
+A dense encoder reads a long sequence and returns features for a shorter central region, the **core**. The core is divided into **bins**, adjacent intervals of 32 or 128 bp. The surrounding sequence supplies context but has no output bins. Enformer, Borzoi and AlphaGenome read 131–524 kb at once. Their **trunk** is the model body before the assay-specific outputs. One run of the trunk returns one vector per core bin. `bridge train --pool-bp` averages neighbouring bins before fitting the linear model, and the detector stores the pooling width.
 
-*Overlapping classes* (`--multilabel`): one independent logistic regression per
-class; an example whose status for a class is unknown is left out for that class
-only. *Quantitative targets*: one ridge regression per target, penalty from `{1,
-10, ..., 1e5}` by validation error; no thresholds.
+A combined encoder (`WINDOW+DENSE`, e.g. `generator-v2-1.2b+borzoi`) concatenates the window encoder's vector with the mean of the dense encoder's bins over the window. Configuration is described in [encoders.md](encoders.md#choosing-a-mode-and-an-encoder).
 
-### 3.2 Fine-tuning the encoder (`bridge finetune`)
+### Read-out layer and pooling
 
-**What.** The encoder itself is adjusted to the feature. For every attention
-projection `W` of the language model two small matrices are trained whose
-product is added to it, `W + BA` (low-rank adaptation, LoRA; Hu et al., 2021),
-together with a linear output layer. The released weights are not touched.
+How are token vectors reduced to one window vector? The read-out selects a language-model layer, then pooling takes the token vectors' mean or selects the last token. Each layer transforms the preceding layer's token vectors.
 
-**Why.** It removes the limit of §3.1: the model is allowed to make the feature
-readable. With the read-out fixed at layer 13, fine-tuning raised the average
-precision for promoters of a held-out species from 0.73 to 0.81 in mouse, 0.54
-to 0.68 in *Arabidopsis* and 0.17 to 0.43 in fly (1% of windows positive;
-[design-evidence.md §3](design-evidence.md#3-fine-tuning-against-a-frozen-probe)).
-A small convolutional network trained from nothing on the same windows was near
-chance in the last two, so the gain comes from adapting a pre-trained model, not
-from these windows alone. On whole stretches of genome, the fine-tuned
-detectors reach a higher mean average precision for start sites than any probe
-on a frozen model ([results.md §4](results.md#4-detectors-on-held-out-species)).
+GENERator is causal, so each token sees only preceding tokens. Nucleotide Transformer v2 is bidirectional, so every token sees the whole window. The read-out comparison is in [design-evidence.md](design-evidence.md#which-layer-and-pooling).
 
-**How.**
+For GENERator models, `layer=N` computes only the first N layers, and `pooling=mean|last` selects the reduction. Encoder defaults use the final layer and mean pooling. The bundled fine-tuned detectors use `layer=13` and `pooling=last`.
 
-1. *What is trained:* matrices of rank 16 on the query, key, value and output
-   projections of every layer in use, and the output layer: 2.7 million numbers
-   for 13 layers of GENERator-v2 1.2B, 0.2% of the model's size.
-2. *On what:* the training split of the window table — the same table `bridge
-   train` takes. Each window is shown on a random strand if the encoder averages
-   strands.
-3. *Schedule:* 3 epochs by default (the reference detectors: 2), batches of 32, AdamW, learning rate rising to 2e-4
-   (output layer 1e-3) over the first tenth and decaying after; gradients
-   clipped at norm 1. These are fixed defaults, not tuned per feature.
-4. *What is kept:* the low-rank matrices, in half precision, as `adapter.npz` in
-   the detector directory (5 MB for 13 layers of GENERator-v2 1.2B). The output
-   layer becomes the detector's probe.
-5. *Then exactly as `bridge train`:* thresholds from the validation split,
-   metrics on the test split, the k-mer baseline.
+### Strands, ambiguous bases and pinned weights
 
-**What a scan pays.** Nothing: loading a detector adds `BA` to `W` once, so an
-adapted encoder runs at the speed of the released one. The detector records the
-SHA-256 of its adapter and refuses another file.
+How are strand and model identity handled? Language-model encoders average a window's vector with its reverse complement's vector by default. Sequence normalisation and pinned weights determine the bases and released model used.
 
-**When not.** Fine-tuning needs a GPU that holds the model (for GENERator-v2
-1.2B with `layer=13`, 25,000 windows and 3 epochs take 11 minutes on an A10G),
-several thousand labelled windows, and a language model whose attention
-projections the adapters can reach. Every result here is for `generator-v2-*`;
-`nt-v2-*` and `gena-lm-large-t2t` were checked to run; `dnabert2` and the
-HyenaDNA, Caduceus and Evo 2 models are refused with an error. Dense and
-combined encoders take a probe.
+- **Strands:** `--no-rc-average` disables that averaging and halves the cost. K-mer encoders count each word and its reverse complement as the same canonical k-mer. Caduceus-PS is reverse-complement equivariant: reversing and complementing the input transforms its positional features in the corresponding way. Dense trunks read the supplied strand unless `--rc-average`.
+- **Ambiguous bases:** input is normalised to `ACGTN`; other characters cause an error. Windows and bins with more than 10% `N` are skipped in scans and when building training data.
+- **Weights:** checkpoints loaded through Transformers or safetensors are pinned to a Hub revision. Evo 2 and AlphaGenome use packages that take no revision ([encoders.md](encoders.md#requirements)).
 
-### 3.3 Adapting a detector to your species (`bridge train --start-from`)
 
-**What.** If a few elements of the feature *are* known in the species to be
-scanned (a handful of validated promoters, a small ATAC experiment), a bundled
-or trained detector can be adjusted to them instead of being used unchanged or
-discarded.
+## Fitting a detector
 
-**Why.** Measured on 22 combinations of feature, detector and held-out species
-([design-evidence.md §6](design-evidence.md#6-a-few-labels-from-the-target-species)): with 32
-labelled elements of the target species, adjusting the transferred detector
-raised its average precision in 19 cases and lowered it in none (median +0.05;
-with 128 elements +0.12; honeybee promoters 0.10 → 0.30 → 0.45). A probe fitted
-on the same elements alone, without the transferred detector, was worse than the
-adjusted one in most cases.
+How can a detector be fitted? It can fit a probe on a frozen encoder, fine-tune a language model, or adapt an existing detector to target-species labels. All three routes use the training table described above.
 
-**How.** Only the probe changes; the encoder and its adapter stay as they are.
-The new probe is fitted with a penalty on its distance *from the starting probe*
-rather than from zero, so with few examples it stays close to what was
-transferred. Candidates of increasing freedom are fitted, and five-fold
-cross-validated log loss on the new examples chooses among them, preferring
-the one that departs least when several are within one standard error. With
-fewer than about 30 positive examples the result is unreliable (with 8: median
-change 0.00, range −0.13 to +0.14), and the command says so.
+### A probe on a frozen encoder
 
-## 4. Training data
+What changes when fitting a probe? `bridge train` fits a regularised linear model without changing the encoder. Classification uses logistic regression; quantitative targets use ridge regression.
 
-### 4.1 Positives and background
+Features are standardised with the training mean and standard deviation. Classification fits an L2-regularised logistic regression for each strength `C` in `{0.01, 0.1, 1, 10}`. Validation log loss selects `C`, without class re-weighting. The validation split also supplies thresholds.
 
-Input is a table of `sequence,label[,group][,species][,split]`; `bridge
-make-dataset` builds one from a genome and BED files.
+With `--multilabel`, each class gets an independent logistic regression. An example with unknown status for a class is omitted only for that class. Quantitative targets get one ridge regression each, with penalty selected from `{1, 10, ..., 1e5}` by validation error; regression has no thresholds.
 
-- **Positives** are fixed-length windows centred on each element's midpoint
-  (`--window`, 500 bp in everything reported here).
-- **Background** is real genomic sequence of the same genome, drawn uniformly,
-  at least one window away from every element. *Why real sequence:* shuffled
-  sequence differs from real DNA in its higher-order structure, so a classifier
-  can separate the two without learning what distinguishes an element from its
-  genome. `--negatives shuffle` exists as a control and its output is flagged.
-- **G+C matching** (the default of `make-dataset`) draws background with the G+C
-  distribution of the positives, which removes the cheapest shortcut when
-  encoders are compared. The reference detectors are trained on unmatched
-  background, because that is what a scan sees (§5).
-- Sequences are de-duplicated across the table, a sequence and its reverse
-  complement counting as one; a sequence with two labels is removed.
+A probe changes only the linear output model, not the encoder's representation. The comparison with fine-tuning is in [design-evidence.md](design-evidence.md#why-fine-tune-and-with-how-much-context-and-data).
 
-### 4.2 Splits
+### Fine-tuning the encoder
 
-By chromosome (`--val-chroms`, `--test-chroms`), by group, or **by whole
-species** (`--val-species`, `--test-species`), which is the split the question
-of this package calls for. A random split is made only with a warning:
-neighbouring or homologous windows on both sides inflate test metrics. The
-detector records whether any group occurs in more than one split.
+What does fine-tuning learn? `bridge finetune` learns small updates to the language model together with a linear output layer. The released weights stay fixed during fitting. Each update is represented by two small matrices, `A` and `B`, whose product is added to an attention projection `W`: `W + BA` (low-rank adaptation, LoRA; Hu et al., 2021).
 
-### 4.3 Which species to train on
+The adapters modify the query, key, value and output projections that compute attention between tokens. With rank 16 and 13 layers of GENERator-v2 1.2B, the adapters and output layer contain 2.7 million fitted numbers, or 0.2% of the model's size. Each training window is shown on a random strand if the encoder averages strands.
 
-**Why it matters more than the encoder.** Holding a grass out and training
-open-chromatin probes on eight species without a grass gave an average precision
-of 0.03–0.08; adding three *other* grasses gave 0.21–0.46 — a four- to
-eight-fold gain from relatives alone, with the same encoder and the same
-held-out species. Training on the three grasses only was about as good as
-training on everything ([design-evidence.md §5](design-evidence.md#5-training-species-related-to-the-target)).
+Training uses AdamW, with a warm-up followed by learning-rate decay and gradient clipping. Configurable defaults and the bundled training settings are in [usage.md](usage.md#fine-tune-a-detector).
 
-**Consequence.** The first question for a new genome is which training species
-are related to it ([reference-detectors.md](reference-detectors.md#training-data)).
-If labelled elements exist in a relative of your species, train with them (§3):
-for the grasses that was worth more than any change of encoder.
+The fitted matrices are stored in half precision as `adapter.npz` in the detector directory, occupying 5 MB for 13 layers of GENERator-v2 1.2B. The output layer becomes the detector's linear output model. Threshold selection, test metrics and the k-mer baseline follow `bridge train`. Loading adds `BA` to `W` once, so a scan runs at the released encoder's speed. The detector records the adapter's SHA-256 and refuses a different file.
 
-### 4.4 The tables of the reference detectors
+The comparison with frozen probes is in [design-evidence.md](design-evidence.md#why-fine-tune-and-with-how-much-context-and-data), and genome-tile accuracy is in [results.md](results.md#summary).
 
-The fine-tuned reference detectors are trained on **tiles**: the non-overlapping
-500 bp windows that cover a genome. A tile is a positive, a negative or left
-out by the label rules that the evaluation uses
-([protocol.md §4](protocol.md#4-targets-and-labels)), applied to whole
-chromosomes. Up to 3,000 positive tiles per species and three negative tiles
-for each are drawn uniformly, so the negatives are what a scan mostly sees.
-*Why tiles and not windows centred on elements:* a scan meets elements at any
-offset within its window, and a detector trained on centred elements has not.
-Each tile is read with 500 bp of the genome on either side (`flank=500`), which
-raised the promoter detector by 0.08–0.27 in each of fourteen held-out species
-([results.md §4](results.md#4-detectors-on-held-out-species)).
-Species and sources: [reference-detectors.md](reference-detectors.md#training-data).
+Fine-tuning requires several thousand labelled windows and a GPU that holds the model. The adapters must be able to reach the language model's attention projections. The bundled fine-tuned detectors use `generator-v2-*`; a Nucleotide Transformer fine-tuning pilot is reported in [design-evidence.md](design-evidence.md#fine-tuning-or-a-frozen-probe). `nt-v2-*` and `gena-lm-large-t2t` were checked to run. `dnabert2`, HyenaDNA, Caduceus and Evo 2 are refused with an error. Dense and combined encoders take a probe. Resource guidance is in [usage.md](usage.md#compute-requirements).
 
-## 5. From scores to calls in a genome never seen
+### Adapting a detector
 
-A classifier returns a probability per window. A scan needs a threshold, and the
-threshold is where transfer between species breaks most visibly.
+What changes during target-species adaptation? `bridge train --start-from` adjusts an existing detector using labelled target-species windows. Only the linear output model changes; the encoder and any adapter remain fixed.
 
-**Thresholds from validation data.** *Precision* is the share of called
-windows that are labelled positive; *recall* is the share of positive windows
-that are called; the *prevalence* π is the share of all windows that carry the
-feature. For every class two thresholds are stored: `call` gives the best
-balance of precision and recall (F1) on the validation split, and `screen` is
-the highest threshold that still recovers 95% of the validation positives. The
-best-balanced threshold depends on π, and a training table is far richer in
-positives than a genome. Every detector therefore stores its validation curve,
-from which the threshold of highest expected F1 at an assumed π is derived
-(`--prevalence π`).
+The starting candidate recalibrates the output weights' scale and intercept without changing the ranking. Further candidates penalise the squared distance of the output-weight vector from those recalibrated weights. Increasing the `strength` parameter allows a larger departure. Fresh probes fitted only to the target windows are also candidates. Cross-validated log loss selects among them using up to five folds. Candidates within one standard error of the best paired loss favour the least departure. With fewer than about 30 positive examples, adaptation is unreliable and the command warns.
 
-**Why that is not enough.** Scores shift between genomes: base composition alone
-moves them. Measured: with its stored threshold, a k-mer promoter detector
-trained without fly called 2,386 merged stretches that covered most of fly
-chromosome arm 2L ([design-evidence.md §8](design-evidence.md#8-calls-in-a-scanned-genome)).
+The target-label experiment is in [design-evidence.md](design-evidence.md#can-a-few-target-species-labels-help).
 
-**Thresholds from the scanned genome (`--call-fraction q`).** The scan first
-scores a uniform sample of the sequence it is about to scan: up to 20,000
-non-overlapping windows for a window detector, the bins of up to 64 chunks for a
-dense one. Per class, it takes the 1 − q quantile of those scores as the
-threshold. Since elements are rare, the sample is essentially the genome's own
-background; the detector is used as a *ranking* and the genome supplies the
-scale. `q` is the share of *windows* allowed to pass, not the share of sequence
-that ends up called: elements are still formed by window support and merging
-(§6). And it cannot tell whether the feature is really that common.
+## From scores to thresholds
 
-**Choosing q.** Start from the fraction of the genome the feature is expected
-to cover, which depends on how compact the genome is: reference promoters cover
-0.6% of mouse chromosome 19, 6% of fly chromosome arm 2L and 9% of *Arabidopsis*
-chromosome 4. `0.01` suits a mammal-sized genome; a compact genome needs
-several times more. Every scan reports the fraction of the sequence it called.
-Without `--call-fraction`, a scan that calls more than 25% warns that the
-stored thresholds probably do not fit the genome.
+How does a score become a call? A classification detector returns a probability per window, and a scan compares it with a threshold for each class. Thresholds can come from validation data or from the score distribution of the target genome.
 
-**Repeats (`--max-masked-fraction`).** In a soft-masked FASTA, windows that are
-mostly lower-case can be skipped, in the scan and in the calibration sample
-alike. *Why:* in mouse, 24–39% of the promoter calls of Borzoi-based detectors
-lay in young L1 elements; without the calls that were mostly masked their
-precision rose from 0.56 to 0.76 at unchanged recall, and the option raised that
-of the k-mer detector from 0.40 to 0.50 ([design-evidence.md
-§8](design-evidence.md#8-calls-in-a-scanned-genome)). *Why optional:* 3% of the reference
-promoters and 13% of the reference open chromatin there derive from repeats and
-are lost, and GENERator detectors did not gain.
+### Validation thresholds and prevalence
 
-## 6. Scanning and element calling
+What are the stored thresholds for? `call` selects windows for calls by maximising validation F1, the harmonic mean of precision and recall. `screen` keeps a broader set for screening: it is the highest threshold that recovers 95% of validation positives. Precision is the share of called windows labelled positive. Recall is the share of positive windows called.
 
-**Window detectors.** Windows of the training length are taken every `stride` bp
-(default a quarter of the window). Each window is classified with the `call`
-threshold. For every stride-sized bin the scan records the **score** (mean
-probability of the windows containing the bin) and the **support** (the fraction
-of those windows that were classified as the class). A bin is called when its
-support reaches `min_support` (default 0.5). *Why support and not a threshold on
-the mean:* thresholds were tuned on single windows; averaged probabilities have
-a different distribution.
+How does assumed prevalence change the threshold? Prevalence π is the share of windows carrying the feature. The detector stores a validation curve from which `--prevalence π` derives the threshold of highest expected F1 at an assumed prevalence. The evidence for prevalence adjustment is in [design-evidence.md](design-evidence.md#how-should-scores-become-calls).
 
-**Dense detectors.** Chunks are tiled so that their cores partition the
-sequence. A bin is called when the probability of its most probable class
-reaches that class's threshold.
+### Calibration on the target genome
 
-**From bins to elements.** Consecutive called bins form a run; runs separated by
-at most `merge_gap` (default one bin) are merged; elements shorter than
-`min_length` are dropped. Each element reports its highest and mean bin score
-and its summit. Boundaries are multiples of the bin size.
+How is a threshold calibrated without target labels? `--call-fraction q` sets each class's threshold to the 1 − q quantile of scores from a uniform sample of the sequence about to be scanned. For window detectors, the sample contains up to 20,000 non-overlapping windows. For dense detectors, it contains bins from up to 64 chunks. A combined encoder, which reads each window in its genomic surroundings, is sampled on the windows of up to 64 chunks.
 
-**Screening.** A cheaper window detector (typically k-mer) can serve as a first
-pass: only windows near its positives are embedded by the main detector. It can
-lose calls, by the screen's miss rate, but cannot create one. **Multilabel
-detectors** apply the rules per class; **regression detectors** return a track.
+`q` is the sampled share of windows or bins allowed to pass, not the share of bases ultimately called. Window support and merging determine the latter. The call fraction cannot establish how common the feature really is. Threshold-selection guidance and evidence are in [design-evidence.md](design-evidence.md#how-should-scores-become-calls). Every scan reports the fraction of sequence called. Without `--call-fraction`, a scan that calls more than 25% warns that stored thresholds probably do not fit the genome.
 
-## 7. Gene models and the combiner (`bridge combine`)
+### Repeat filtering
+
+How does repeat filtering affect scoring? `--max-masked-fraction` skips windows with too many lower-case bases in a soft-masked FASTA. Filtering applies both to the scan and to its calibration sample. The measured effects on calls and reference elements are in [design-evidence.md](design-evidence.md#how-should-scores-become-calls).
+
+## Scanning and element calling
+
+How are scored regions merged into elements? A scan places windows or dense cores along the sequence, scores them, and merges supported bins into elements. Reported boundaries describe those bins, not the full context read by the encoder.
+
+### Window length, flanks and stride
+
+Which sequence is scored and which supplies context? A window detector steps through the genome every `stride` bp, using the scored window length recorded during training. The default step is a quarter of that window length.
+
+For a detector with `flank=500`, each scored 500 bp window is read with 500 bp on either side. Its training-table sequences must contain the scored window plus both flanks. The scan stride applies to scored windows, not their context. Flanks do not extend the output coordinates.
+
+For each stride-sized bin, the scan averages the probabilities of windows that cover the bin. It separately computes support, the fraction of those windows whose probability reaches the class's `call` threshold. A bin is called when support reaches `min_support`, whose default is 0.5. The mean probability is reported, but support determines the call.
+
+### Dense bins and merged elements
+
+How do dense bins become merged elements? Dense chunks are tiled so their cores partition the sequence, and consecutive called bins are merged into runs. A dense bin is called when its most probable class reaches that class's threshold.
+
+Consecutive called bins form a run. Runs separated by at most `merge_gap` are merged; the default gap is one bin. Elements shorter than `min_length` are dropped. Each element reports its highest and mean bin score and its summit. Boundaries are multiples of the bin size.
+
+### Screening and other target types
+
+Can a cheaper model limit expensive scoring? A cheaper window detector, typically k-mer, can screen the genome before the main detector embeds windows near the screen's positives. Screening can lose calls at the screen's miss rate, but cannot create calls.
+
+Multilabel detectors apply calling rules independently per class. Regression detectors return a track rather than calls.
+
+## Gene models and the combiner
+
+What does the combiner score? `bridge combine` scores each genomic tile for transcription start sites using detector probabilities, sequence descriptors and gene positions. Predicted gene models come from `--genes`, a GFF3 or GTF file; a curated annotation comes from `--annotation`.
 
 ![For each tile the combiner receives three detector scores, three sequence descriptors and nine gene-model columns, each as value and as rank within the genome, and returns a start-site score](figures/combiner.svg)
 
-**What.** `bridge combine` scores every tile of a genome for transcription
-start sites from three kinds of columns: the probabilities of the three
-fine-tuned detectors, sequence descriptors (G+C, CpG observed/expected, share
-of soft-masked bases), and the position of the tile among gene models. Gene
-models come from a predictor run on the same assembly (`--genes`, a GFF3 or
-GTF file) or from an existing annotation (`--annotation`).
+The sequence inputs are probabilities from the three bundled fine-tuned detectors, G+C content, CpG observed/expected and the share of soft-masked bases.
 
-**Why.** A gene predictor delimits transcripts and does not recognise active
-promoters. On eight species held out in turn, joining the two raised average
-precision for start sites by 0.22 over the predicted gene starts and 0.01 over
-the detector; with an annotation, by 0.19 and 0.06
-([results.md §5](results.md#5-combining-evidence)). On three further species
-the gain over the detector was unresolved with predicted genes and 0.07 with an
-annotation ([results.md §7](results.md#7-independent-test-species)). Joining
-the detectors without gene models did not help: no combiner for sequence alone.
+Which tile coordinate defines a distance? Unsigned start distances use the nearest base of the tile interval and are zero when the start lies inside it. The signed feature instead uses the tile midpoint, calculated as the integer part of `(start + end) / 2`, and chooses the gene start nearest that midpoint. It is negative upstream and positive downstream along the gene's strand. Thus moving toward larger genomic coordinates is downstream for a plus-strand gene and upstream for a minus-strand gene.
 
-**The columns.** For predicted gene models, nine per tile: the distance to the
-nearest gene 5′ end, the same signed along the gene's strand, the distance to
-the nearest 5′-facing end of a coding segment, the tile's share inside a gene,
-inside coding sequence, a 5′ untranslated region and an intron, the distance to
-the nearest gene for tiles outside every gene, and the number of genes that
-start within 50 kb. For an existing annotation, one: the distance to the
-nearest annotated transcript start. Every column is given a second time as its
-rank within the genome, which needs no label and makes genomes of different
-composition and gene density comparable.
+The table gives the nine gene-position features computed from predicted gene models for each tile; distances are in bp and overlaps are fractions of tile bases.
 
-**The combiner** is an ensemble of gradient-boosted trees (200 trees of at most
-15 leaves, three seeds averaged), trained on the tiles of the eight
-leave-one-out species of [protocol.md §5](protocol.md#5-species). Each training tile carries detector scores from a
-detector that did not see the tile's species, so the combiner learns how much
-to trust a detector on a genome it was not trained on. The trees are stored as
-arrays and evaluated with NumPy.
+| Feature | Value |
+| --- | --- |
+| Gene start | Unsigned distance from the tile to the nearest gene 5′ end |
+| Signed start | Midpoint minus nearest gene 5′ coordinate on the plus strand; the reverse subtraction on the minus strand |
+| Coding start | Unsigned distance to the leftmost base of a plus-strand coding segment or the rightmost base of a minus-strand coding segment |
+| Gene overlap | Tile fraction inside the union of gene bodies |
+| Coding overlap | Tile fraction inside the union of coding segments |
+| UTR overlap | Tile fraction inside the union of 5′ untranslated regions |
+| Intron overlap | Tile fraction inside gene bodies with exon records, excluding exonic bases |
+| Outside distance | Zero when a gene overlaps the tile; otherwise distance to the nearest gene boundary, using the half-open right boundary |
+| Nearby starts | Number of gene left boundaries within 50 kb of the tile midpoint, irrespective of strand |
 
-**What the next step receives.** Per target a bedGraph track of tile scores, a
-BED file of the highest-scoring share of tiles (`--call-fraction`, neighbours
-merged), and a table of every tile with its columns.
+A curated annotation instead supplies one gene-position feature, the unsigned distance from the tile interval to the nearest annotated transcript start. Every input column also enters as its rank within the genome. Ranks are computed from the target genome without target labels.
 
-## 8. The composition baseline
+The combiner averages three seeded ensembles of gradient-boosted trees. Each ensemble has 200 trees with at most 15 leaves. Training uses tiles of the eight leave-one-out species in [protocol.md](protocol.md#species-and-prior-exposure). Each training tile receives scores from a detector fitted without that tile's species. The trees are stored as arrays and evaluated with NumPy.
 
-For every detector on a learned encoder two more probes are fitted on the same
-examples: 6-mer frequencies alone, and 6-mer frequencies joined with the
-embedding. The detector stores, per class, on the test split: the k-mer probe's
-AUROC and AUPRC; `encoder − k-mer` AUPRC and `(k-mer + encoder) − k-mer` AUPRC,
-each with a paired bootstrap 95% interval.
+The bundled combiners are `tss-genes` and `tss-annotation`; no sequence-only combiner is provided. The comparisons supporting that selection are in [results.md §3](results.md#3-gene-models-and-annotations).
 
-**Why.** Published comparisons find 6-mer frequencies competitive with many
-frozen DNA models (Civale et al., 2026). If the first interval includes zero,
-the test data do not show that the encoder adds anything to 6-mer composition;
-the k-mer detector is then the one to prefer, since it needs no GPU.
+For each target, the output contains a bedGraph track of tile scores, a BED file of the highest-scoring share of tiles selected by `--call-fraction` with neighbours merged, and a table of every tile and its columns.
 
-## 9. Evaluation: what each number means
+## The composition baseline
 
-The accuracy of the reference detectors and combiners is measured on whole
-stretches of genome of held-out species, at the genome's own share of
-positives ([protocol.md](protocol.md), [results.md](results.md)). The commands
-of the package report the numbers below for any detector, on the user's data.
+Why compute a composition baseline? It tests whether an encoder adds information beyond short-word frequencies. Every detector using a learned encoder is compared with probes fitted to 6-mer frequencies alone and to 6-mer frequencies concatenated with embeddings. All probes use the same examples.
 
-| Number | Command | What it answers | Why it is reported |
-| --- | --- | --- | --- |
-| AUROC | `train`, `evaluate`, `crossval` | is a random positive ranked above a random negative? | comparable with the literature; **insensitive to the false positives that matter when positives are 1%** |
-| average precision at prevalence π | same | from the strictest threshold to the most lenient, how precise are the calls on average as more of the real windows are recovered? | one number for the whole precision–recall curve instead of one threshold; computed by re-weighting the test examples so that a fraction π is positive |
-| precision and recall of the top π | `crossval`, `train` | if the top-scoring π of windows are called, how many are right, how many are found? | the rule `--call-fraction` applies, with no threshold from other data |
-| its range and `top_false_positives` | same | on how many background windows does that precision rest? | with 0–6 false positives among a few thousand background windows, a precision of 0.5 and of 0.9 are not distinguishable; the Jeffreys interval says so |
-| element precision, recall, bp Jaccard, boundary error | `evaluate-calls` | do the called *elements* of a scan match a reference? | the only numbers that describe a scan |
-| `calls_outside_reference` | `evaluate-calls --also NAME=BED` | what are the calls the reference does not confirm? | references are incomplete: a call at an ENCODE element that the reference lacks is not the same error as a call in a repeat |
+For each class, the detector stores test-split AUROC and average precision (AP) for the k-mer probe. The literal output field is named `auprc` (displayed as AUPRC), but it contains the AP calculation, not a separate trapezoidal area measure. The detector also stores `encoder − k-mer` AP and `(k-mer + encoder) − k-mer` AP, each with a paired bootstrap 95% interval. If the `encoder − k-mer` interval includes zero, the test data do not establish that the encoder adds information beyond 6-mer composition. The baseline comparisons are in [design-evidence.md](design-evidence.md#what-is-worth-combining).
 
-**Unseen species (`bridge crossval`).** Every species is held out once; the
-probe is fitted on the others except one used for regularisation and thresholds.
-Reported per fold and as mean, minimum and maximum. For fine-tuned detectors the
-same is done with one `bridge finetune` run per held-out species.
+## Evaluation measures
 
-**Reading a precision.** Precision is agreement with one reference, which is
-incomplete, and it depends on prevalence. Compare it with the base rate, the
-precision of calling at random.
+What do evaluation commands measure? They report either window ranking or agreement between called elements and a reference. The benchmark procedure, species and labels are specified in [protocol.md](protocol.md); bundled-detector results are in [results.md](results.md).
 
-## 10. Descriptive annotation
+The table describes command outputs on user-supplied test data, not one benchmark setting; AP is reweighted to the stated prevalence π.
 
-Annotations are attached to calls and never influence them: motif matches
-(JASPAR/MEME matrices, log-odds against a uniform background, per-position
-p-value threshold, both strands, uncorrected for multiple testing) and the
-distance to the nearest annotated start site.
+| Measure | Commands | Meaning |
+| --- | --- | --- |
+| AUROC | `train`, `evaluate`, `crossval` | Probability a random positive outranks a random negative |
+| Average precision (AP) | `train`, `evaluate`, `crossval` | Precision averaged as positives are recovered |
+| Top-π precision | `crossval`, `train` | Positive share of the highest-scoring fraction π of windows |
+| Top-π recall | `crossval`, `train` | Positive windows recovered in that fraction π |
+| Precision interval | `crossval`, `train` | Jeffreys interval for top-π precision |
+| `top_false_positives` | `crossval`, `train` | Background windows among the top-π calls |
+| Element precision | `evaluate-calls` | Share of called elements matching any reference element under the overlap rule below |
+| Element recall | `evaluate-calls` | Share of reference elements matched by any call under that rule |
+| bp Jaccard | `evaluate-calls` | Shared bases divided by the union of called and reference bases |
+| Boundary error | `evaluate-calls` | Separate median absolute start and end errors in bp, using the best-overlapping call for each matched reference element |
+| `calls_outside_reference` | `evaluate-calls --also NAME=BED` | Calls assessed against additional reference sets |
 
-## 11. What is verified
+Window metrics do not describe the merged elements produced by a scan. AP reweights test examples so that a fraction π is positive; its random level is π. Top-π measures use the ranking rule underlying `--call-fraction`. The Jeffreys interval expresses uncertainty in top-π precision from the finite number of labelled test windows.
 
-`pytest` runs every workflow on synthetic genomes with planted elements.
-`bridge validate ENCODER` checks that an encoder behaves as the pipeline
-assumes: shape, finite values, determinism, strand invariance, tolerance of
-`N`. Both show that the software works, not that it is accurate.
+A call and a reference element match when their overlap covers at least `min_overlap` of the shorter interval; the default is 0.5. Precision measures agreement with an incomplete reference, not confirmed biological activity. Additional references distinguish calls supported elsewhere from calls that remain unconfirmed.
 
-## 12. Limitations
+`bridge crossval` withholds each species in turn, fits on the others except one validation species, and reports each fold plus the mean, minimum and maximum. Fine-tuned evaluation uses one `bridge finetune` run per test species.
 
-1. **Measured accuracy covers the bundled detectors and combiners**, on the species and labels of
-   [results.md](results.md). Any other detector is as good as its held-out
-   metrics on the user's data.
-2. **Labels define the task.** Element catalogues are assay-, threshold- and
-   cell-type-dependent and incomplete; a detector cannot be better than the
-   definition it was trained on.
-3. **Distance from the training species decides.** Outside the clades
-   represented in training, precision is low for chromatin features with every
-   method tried (§4.3).
-4. **Sequence only.** A locus gets one score for all cell types and conditions.
-5. **Enhancer calls are candidates.** The enhancer detector is trained on
-   regions called from chromatin assays. On sequences tested in reporter assays
-   it separates active from inactive ones weakly
-   ([results.md §6](results.md#6-reporter-tested-sequences)).
-6. **Models trained by others.** GENERator-v2 was pre-trained on gene
-   regions of eleven of the fourteen test genomes, Helixer was trained or
-   validated on annotations of the same eleven, and Borzoi was trained on
-   human and mouse assays. Three species new to them were tested for start
-   sites ([results.md §8](results.md#8-what-the-models-had-seen-of-the-test-species)).
-7. **Homology.** Splits by chromosome do not separate paralogues or repeat
-   families; exact duplicates are removed, near-duplicates are not. Related
-   species share orthologous elements, which is the transfer being measured.
-8. **Fine-tuning settings were fixed, not searched**, and they and the read-out
-   were chosen on the species they are tested on by leave-one-out
-   ([design-evidence.md §1](design-evidence.md#1-how-these-numbers-were-measured)).
-9. **Licences.** Several checkpoints are non-commercial
-   ([encoders.md](encoders.md)); read a checkpoint's terms before using or
-   sharing a detector built on it.
+## Descriptive annotation
+
+Can descriptive annotation change a prediction? No: descriptive annotations attached after scoring never influence scores or boundaries. This differs from a curated annotation supplied as an input to the combiner. Descriptive outputs can attach motif matches and distance to the nearest annotated start site. Motifs use JASPAR/MEME matrices with log-odds against a uniform background. Matching tests both strands at a per-position p-value threshold, without correction for multiple testing.
+
+## What is verified
+
+What do software checks establish? They test pipeline behaviour, not biological accuracy. `pytest` runs every workflow on synthetic genomes with planted elements. `bridge validate ENCODER` checks output shape, finite values, determinism, strand invariance and tolerance of `N`.
+
+## Limitations
+
+Where do the accuracy claims apply? They apply to the bundled detectors and bundled combiners on the species and labels in [results.md](results.md). Other detectors require test metrics on the user's data.
+
+- **Labels:** catalogues depend on assay, threshold and cell type, and remain incomplete. A detector learns that label definition.
+- **Training relatives:** transfer depends on the available training species; the measurements are in [design-evidence.md](design-evidence.md#do-related-training-species-help).
+- **Enhancer candidates:** training labels come from chromatin assays, not reporter activity; the activity test is in [results.md §7](results.md#7-enhancer-activity).
+- **Pre-training:** exclusion from detector fitting does not remove prior exposure by the encoder or gene predictor; [protocol.md](protocol.md#species-and-prior-exposure) records those exposures.
+- **Homology:** chromosome splits do not separate paralogues or repeat families. Exact duplicates are removed, but near-duplicates remain. Related species share orthologous elements, the transfer being measured.
+- **Design selection:** fine-tuning settings were fixed rather than searched. Those settings and the read-out were chosen using the leave-one-out species, so those species are not independent of design choices ([design-evidence.md](design-evidence.md#how-to-read-this-file)).
+- **Licences:** several checkpoints are non-commercial. Read the terms before using or sharing a detector built on them ([encoders.md](encoders.md)).
 
 ## References
 
-- Civale et al. What DNA Foundation Models Learn Beyond Sequence Composition.
-  arXiv:2610.15711 (2026).
-- Hu et al. LoRA: Low-Rank Adaptation of Large Language Models. arXiv:2106.09685
-  (2021).
-- Ledneva et al. GENEB: Why Genomic Models Are Hard to Compare. ICML 2026.
-  arXiv:2606.04525.
+Which publications support these methods? The references below cover the composition baseline, low-rank adaptation and the external benchmark.
+
+- Civale et al. What DNA Foundation Models Learn Beyond Sequence Composition. arXiv:2610.15711 (2026).
+- Hu et al. LoRA: Low-Rank Adaptation of Large Language Models. arXiv:2106.09685 (2021).
+- Ledneva et al. GENEB: Why Genomic Models Are Hard to Compare. ICML 2026. arXiv:2606.04525.
 
 Model references are in [encoders.md](encoders.md).

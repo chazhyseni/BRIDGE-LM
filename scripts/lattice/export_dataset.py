@@ -40,7 +40,7 @@ LAYOUT = {
 }
 ATLAS = {"pig": "ss", "chicken": "gg"}  # EnhancerAtlas species codes
 WHOLE = {"budding_yeast"}  # test lattice is the whole genome, so no training tile lies outside it
-TESTED = {  # assemblies of the test species laid out from a source directory (docs/results.md §1, §8)
+TESTED = {  # assemblies of the test species laid out from a source directory (docs/results.md §1)
     "cattle": "ARS-UCD1.2",
     "nematostella": "jaNemVect1.1",
     "candida": "ASM18296v3",

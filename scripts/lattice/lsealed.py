@@ -1,4 +1,4 @@
-"""The comparisons made on the sealed species (docs/protocol.md §9). The list was fixed on the development
+"""The comparisons made on the sealed species (docs/protocol.md). The list was fixed on the development
 species before any sealed species was scored: the combination tested for each target, the single input it has to
 beat, and the other inputs reported beside them.
 usage: lsealed.py -> compare_sealed.json;  lsealed.py unseen -> compare_unseen.json (the species of leval.UNSEEN)"""

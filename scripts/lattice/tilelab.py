@@ -1,4 +1,4 @@
-"""Tile labels on whole chromosomes: the rules of docs/protocol.md §3, for the lattice and for training tables.
+"""Tile labels on whole chromosomes: the rules of docs/protocol.md, for the lattice and for training tables.
 
 A `Source` holds what is known about one species: start sites, annotated starts, accessible regions per
 sample, enhancer candidates. `labels(src, chrom)` applies the rules to every 500 bp tile of a chromosome.
@@ -336,7 +336,7 @@ def layout(path, species=None, open_support=2, tss_filter=None):
 
 
 def add_atlas(src, directory, min_tiles=30, min_fold=2.0):
-    """Enhancer candidates per context from a directory of BED files, with the context check of protocol §3:
+    """Enhancer candidates per context from a directory of BED files, with the context check of docs/protocol.md:
     a context is kept if at least `min_tiles` scored tiles lie in its intervals and those tiles are accessible
     at least `min_fold` times as often as tiles in general. Needs accessibility labels in `src`."""
     open_labels = {c: labels(src, c)["open"] for c in src.chroms}

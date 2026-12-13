@@ -1,4 +1,4 @@
-"""Training tables of 500 bp tiles drawn from whole genomes under the label rules of the lattice (protocol §3).
+"""Training tables of 500 bp tiles drawn from whole genomes under the label rules of the lattice (docs/protocol.md).
 
 Positives are tiles that meet the rule of a target; negatives are drawn uniformly from the tiles the rule
 calls negative, so they have the genome's own make-up. Tiles the rule leaves out are never used, nor are the
