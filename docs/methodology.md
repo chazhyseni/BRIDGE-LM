@@ -2,6 +2,7 @@
 
 What does BRIDGE-LM compute? It learns scores for labelled DNA windows, applies them across an assembly, and converts supported scores into genomic calls. [Design evidence](design-evidence.md) explains the choices, and the [evaluation protocol](protocol.md) defines the accuracy tests.
 
+- [The approach in brief](#the-approach-in-brief)
 - [Scope, inputs and outputs](#scope-inputs-and-outputs)
 - [Training data](#training-data)
 - [Representations](#representations)
@@ -15,6 +16,23 @@ What does BRIDGE-LM compute? It learns scores for labelled DNA windows, applies 
 - [What is verified](#what-is-verified)
 - [Limitations](#limitations)
 - [References](#references)
+
+## The approach in brief
+
+**Objective.** Predict where transcription start sites, accessible chromatin and enhancer candidates lie in a genome for which only the assembled sequence exists.
+
+**Approach.** Learn what each element looks like in species where experiments have mapped it, then score every 500 bp window of the new genome with that model. Each row below is one design question, the choice made, and the measurement that decided it. The alternatives that were measured and not adopted are in [design-evidence.md](design-evidence.md).
+
+| Question | Choice | Why |
+| --- | --- | --- |
+| What reads the sequence? | The DNA language model GENERator-v2 (1.2 billion parameters), read at layer 13 with last-token pooling | The layer-13 read-out raised promoter AP from 0.32 to 0.46 and halves scan cost ([evidence](design-evidence.md#which-layer-and-pooling)). Among 40 encoders and combinations tested as frozen probes, larger models gave no general advantage: GENERator-v2 3B gained at most 0.03 AUROC over 1.2B ([evidence](design-evidence.md#do-larger-or-alternative-encoders-help)) |
+| Frozen model or fine-tuned? | Fine-tuned, one detector per element | The fine-tuned detector is above a probe on the frozen model in every test species for start sites ([results.md §2](results.md#2-transcription-start-sites)) |
+| How much sequence per window? | The 500 bp window with 500 bp on either side | The flanks raise start-site AP by 0.08 to 0.27 in all fourteen test species; 2 kb flanks gained less and take three times as long ([evidence](design-evidence.md#how-much-flanking-sequence)) |
+| What is it trained on? | Tiles of whole genomes at their natural share of positives, from every species with data | A model fine-tuned on windows centred on elements was 0.12 to 0.22 AP lower across the three elements, a comparison that also changes the number of examples and species ([results.md §2](results.md#2-transcription-start-sites)) |
+| How is gene knowledge used? | A combiner joins the detector scores with the position of each window among gene models | With an existing annotation it adds 0.06 to 0.15 AP on average; with predicted genes about 0.01 in species the gene predictor had seen ([results.md §3](results.md#3-gene-models-and-annotations)) |
+| When is a track model added? | Probes that join GENERator-v2 with Borzoi, for mammals | In rat, AP for distal accessible chromatin is 0.38 against 0.28; outside mammals the fine-tuned detector leads ([results.md §4](results.md#4-accessible-chromatin-away-from-genes)) |
+| How do scores become calls without labels? | The threshold is set from the score distribution of the scanned genome (`--call-fraction`) | Thresholds stored from training species do not transfer: in fly they called 36–49% of a region ([evidence](design-evidence.md#which-threshold-transfers)) |
+| How is accuracy measured? | Every tile of held-out genomes ranked at the genome's own share of positives, in fourteen species that the detectors were not trained on | A scan scores every window, and positives are rare. Ranking measures on sampled windows hide this: promoter detectors with a mean AUROC of 0.93 had an AP of 0.40 at 1% positives ([evidence](design-evidence.md#which-threshold-transfers)). The procedure is in [protocol.md](protocol.md) |
 
 ## Scope, inputs and outputs
 

@@ -108,20 +108,20 @@ The table gives **average precision**: 1 means every window with a true element 
 | accessible chromatin, distal | 0.005–0.17 | mean 0.40 | 0.29, 0.03, 0.46 | 0.06, 0.24 (no data for the alga) |
 | enhancer candidates, distal | 0.006–0.53 | 0.30–0.76 | 0.22 (cattle) | not measured |
 
-![Average precision for transcription start sites in fourteen species: random ranking, distance to the nearest gene start, the sequence detector, and the detector joined with gene models](docs/figures/accuracy-start-sites.svg)
+![Bar chart of average precision for transcription start sites in fourteen species: the sequence detector alone, joined with predicted gene models, and joined with an existing annotation, with the random level marked](docs/figures/accuracy-start-sites.svg)
 
 **Start sites** are found from sequence alone in all fourteen species. The detector is weakest in the alga (0.23, where random is 0.02), whose nearest training species are flowering plants.
 
 - **With an annotation, combine it with the detector.** The combination is more accurate than the annotated start sites alone in all fourteen species, and more accurate than the detector alone by 0.06 to 0.15 on average.
 - **Without one, use the detector alone in most genomes.** Predicted gene models add about 0.01 on average in the eleven species the gene predictor had seen. They helped in the sea anemone (0.50 to 0.59) and the alga (0.23 to 0.34), and they hurt in cattle (0.70 to 0.66). Use gene models that include untranslated regions.
 
-![Average precision for accessible chromatin and enhancer candidates more than 1 kb from a gene start: random ranking, G+C content, the sequence detector, and a detector that adds the Borzoi track model](docs/figures/accuracy-distal.svg)
+![Bar charts of average precision for accessible chromatin and enhancer candidates more than 1 kb from a gene start: G+C content alone, the sequence detector, and a probe that adds the Borzoi track model, with the random level marked](docs/figures/accuracy-distal.svg)
 
 **Accessible chromatin and enhancer candidates more than 1 kb from a gene start** (distal) are harder, and the average precision is lower.
 
 - **A low average precision still means strong enrichment.** These elements are rare. In cattle 0.5% of windows are accessible, and of the detector's top-ranked windows 33% are, sixty times the random share. In most species, though, more than half of the top-ranked windows are not labelled.
 - **What it misses are elements seen in few tissues.** In rat the detector finds 23% of the enhancer candidates recorded in two tissues or cell types and 70% of those recorded in five or more. One score per window cannot say in which tissue an element is active.
-- **In a mammal, use the detectors that add Borzoi** (`*-generator-borzoi`), except for enhancer candidates in human and mouse. The evidence comes from probes that join the same two encoders (purple triangles), not from the bundled files. In rat, a mammal Borzoi was not trained on, probes that join the same two encoders reach 0.38 for accessible chromatin and 0.41 for enhancer candidates, against 0.28 and 0.30 for the fine-tuned detectors. In cattle they are level for accessible chromatin and 0.10 higher for enhancer candidates. Borzoi was trained on human and mouse, so its values for those two species (open triangles) do not show what to expect in another mammal. For enhancer candidates in human and mouse the fine-tuned detector is as accurate or better (0.52 against 0.53 in human, 0.53 against 0.46 in mouse).
+- **In a mammal, use the detectors that add Borzoi** (`*-generator-borzoi`), except for enhancer candidates in human and mouse. The evidence comes from probes that join the same two encoders (purple bars), not from the bundled files. In rat, a mammal Borzoi was not trained on, probes that join the same two encoders reach 0.38 for accessible chromatin and 0.41 for enhancer candidates, against 0.28 and 0.30 for the fine-tuned detectors. In cattle they are level for accessible chromatin and 0.10 higher for enhancer candidates. Borzoi was trained on human and mouse, so its values for those two species (hatched bars) do not show what to expect in another mammal. For enhancer candidates in human and mouse the fine-tuned detector is as accurate or better (0.52 against 0.53 in human, 0.53 against 0.46 in mouse).
 - **In a clade with no species in training, do not rely on it.** In the sea anemone accessible chromatin is ranked close to random, and in *Candida* and the tunicate plain G+C content does better than the detector.
 
 Every result, with confidence intervals and the comparisons behind these statements: [docs/results.md](docs/results.md).

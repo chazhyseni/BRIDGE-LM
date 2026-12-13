@@ -121,7 +121,9 @@ Frozen linear probes were fitted on the other species' reference tables and scor
 
 AlphaGenome uses the frozen `all_folds` trunk with 262,144 bp input. That release was trained on human and mouse assays over every interval of both genomes, with none held out. Human and mouse values are not a test of AlphaGenome and are excluded from its mean differences.
 
-![Average precision of frozen encoder probes and the fine-tuned detector on genome tiles in eleven species](figures/accuracy-encoders.svg)
+Each cell of the figure is the AP of one model in one species, and the highest value of each row is bold.
+
+![Table of average precision for the fine-tuned detector and for linear probes on frozen GENERator-v2, Evo 2, Borzoi and AlphaGenome, in eleven species and three kinds of element](figures/accuracy-encoders.svg)
 
 For Evo 2 read at layer 28, rows identify comparisons and species groups; columns give mean AP differences with 95% intervals on the fixed-seed Evo 2 subset.
 
@@ -179,7 +181,7 @@ For joining Evo 2 or comparing with fine-tuning, rows identify the comparison an
 
 At layer 26, Evo 2 is level with GENERator-v2 for start sites and accessible chromatin, and slightly behind for enhancer candidates. Evo 2 remains below the fine-tuned detector, and joining it to GENERator-v2 adds nothing. The [Evo 2 layer option](encoders.md#options) exposes this alternative. The three independent test species were not scored at layer 26.
 
-On all tiles, AlphaGenome exceeds Borzoi in mean AP for every target, with similar transfer behaviour. The individual-species values that follow instead use the Evo 2 subset defined above. Its human and mouse accessible-chromatin AP values, 0.72 and 0.63, are hollow in the figure because those genomes were used for assay training. In rat, AlphaGenome exceeds the fine-tuned detector for accessible chromatin, at 0.38 versus 0.28, and enhancer candidates, at 0.35 versus 0.28. In cattle, AlphaGenome exceeds the fine-tuned detector for enhancer candidates, at 0.49 versus 0.31; accessible-chromatin AP does not differ. Outside mammals, AlphaGenome is below the fine-tuned detector for accessible chromatin. The comparisons are 0.22 versus 0.48 in zebrafish, 0.12 versus 0.42 in fly, 0.06 versus 0.32 in worm, and 0.25 versus 0.78 in *Arabidopsis*.
+On all tiles, AlphaGenome exceeds Borzoi in mean AP for every target, with similar transfer behaviour. The individual-species values that follow instead use the Evo 2 subset defined above. Its human and mouse accessible-chromatin AP values, 0.72 and 0.63, carry an asterisk in the figure because those genomes were used for assay training. In rat, AlphaGenome exceeds the fine-tuned detector for accessible chromatin, at 0.38 versus 0.28, and enhancer candidates, at 0.35 versus 0.28. In cattle, AlphaGenome exceeds the fine-tuned detector for enhancer candidates, at 0.49 versus 0.31; accessible-chromatin AP does not differ. Outside mammals, AlphaGenome is below the fine-tuned detector for accessible chromatin. The comparisons are 0.22 versus 0.48 in zebrafish, 0.12 versus 0.42 in fly, 0.06 versus 0.32 in worm, and 0.25 versus 0.78 in *Arabidopsis*.
 
 ## Why fine-tune, and with how much context and data?
 

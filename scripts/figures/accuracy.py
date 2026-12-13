@@ -1,5 +1,8 @@
 """Accuracy figures of the README and docs/results.md, drawn from the result files of scripts/lattice.
 
+Bars for the two result figures (average precision has a true zero, so bar length is the value), and a table of
+shaded cells for the encoder comparison, where the reader looks up one species and compares five models.
+
 BRIDGE_BENCH=<working directory> python scripts/figures/accuracy.py
 """
 
@@ -11,14 +14,25 @@ from pathlib import Path
 
 import matplotlib.pyplot as plt
 import style as S
+from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.lines import Line2D
+from matplotlib.patches import Patch
 
 ROOT = Path(os.environ.get("BRIDGE_BENCH", "bench")) / "lattice"
 LEAVE_ONE_OUT = ["human", "mouse", "rat", "zebrafish", "fly", "worm", "arabidopsis", "budding_yeast"]
 INDEPENDENT = ["cattle", "nematostella", "candida"]
 UNSEEN = ["dimorphilus", "oikopleura", "klebsormidium"]  # nuclear genome absent from all pre-training data
 DETECTOR = "fine-tuned, tile tables"
-EXPOSED = {"human", "mouse"}  # Borzoi was trained on assays of these two
+EXPOSED = {"human", "mouse"}  # Borzoi and AlphaGenome were trained on assays of these two
+GROUPS = [
+    ("Left out of training, one species at a time", LEAVE_ONE_OUT),
+    ("Never in training", INDEPENDENT),
+    ("Never in training, and new to the pre-trained models", UNSEEN),
+]
+PREDICTED = "#f2b279"  # detector joined with predicted gene models: the lighter of the two combiner colours
+BASELINE = "#aab3bd"  # G+C content alone
+BAR = 0.27  # height of one bar; a species takes one unit
+XLABEL = "average precision (1 = perfect ranking)"
 
 
 def load():
@@ -28,168 +42,131 @@ def load():
     return res
 
 
-def rows(ax, species):
-    """One row per species, top to bottom, with a gap between the two groups of test species."""
-    y = {}
-    for k, sp in enumerate(species):
-        y[sp] = -k - (0.8 if sp in INDEPENDENT else 1.6 if sp in UNSEEN else 0)
-    ax.set_yticks([y[s] for s in species], [S.species_label(s) for s in species])
-    ax.set_ylim(min(y.values()) - 0.7, 0.7)
-    ax.set_xlim(-0.02, 1.0)
+def layout(ax, species):
+    """One unit of height per species, top to bottom, with a headed gap before each group that is present."""
+    y, top = {}, 0.0
+    for title, members in GROUPS:
+        present = [s for s in members if s in species]
+        if not present:
+            continue
+        top -= 0.75
+        ax.text(0, top + 0.12, title, ha="left", va="bottom", fontsize=8.5, color=S.MUTED, fontweight="bold")
+        for sp in present:
+            top -= 1.0
+            y[sp] = top + 0.5
+        top -= 0.25
+    ax.set_yticks([y[s] for s in y], [S.species_label(s) for s in y])
+    ax.set_ylim(top, 0)
+    ax.set_xlim(0, 1.0)
     ax.set_xticks([0, 0.2, 0.4, 0.6, 0.8, 1.0])
     ax.grid(axis="x", color=S.LINE, lw=0.5, alpha=0.7)
     ax.set_axisbelow(True)
     ax.spines["left"].set_visible(False)
-    for sp in species:
-        ax.axhline(y[sp], color=S.SOFT, lw=7, zorder=0)
-    return y
+    ax.set_xlabel(XLABEL)
+    return y, -top
 
 
-def mark(ax, rec, y, color, *, marker="o", filled=True, interval=False, size=6.5, z=3):
-    if rec is None:
-        return
-    if interval and "lo" in rec:
-        ax.plot([rec["lo"], rec["hi"]], [y, y], color=color, lw=1.6, alpha=0.45, zorder=z - 1, solid_capstyle="butt")
-    ax.plot(rec["ap"], y, marker, ms=size, mfc=color if filled else S.PAPER, mec=color, mew=1.3, zorder=z)
+def bars(ax, y, series):
+    """Bars of one species, the first series on top, each with its 95% interval; then the random level."""
+    first = (len(series) - 1) / 2 * BAR
+    chance = None
+    for k, (rec, color, hatched) in enumerate(series):
+        if rec is None:
+            continue
+        at = y + first - k * BAR
+        style = {"color": color} if not hatched else {"facecolor": S.PAPER, "edgecolor": color, "hatch": "////"}
+        ax.barh(at, rec["ap"], height=BAR * 0.86, lw=0.8, zorder=2, **style)
+        if "lo" in rec:
+            ax.plot([rec["lo"], rec["hi"]], [at, at], color=S.INK, lw=0.9, zorder=3, solid_capstyle="butt")
+        chance = rec.get("prevalence", chance)
+    if chance is not None:
+        half = len(series) / 2 * BAR + 0.04
+        ax.plot([chance, chance], [y - half, y + half], color=S.INK, lw=1.3, zorder=4)
 
 
-def chance(ax, rec, y):
-    ax.plot([rec["prevalence"]] * 2, [y - 0.3, y + 0.3], color=S.MUTED, lw=1.4, zorder=2)
+def random_key():
+    return Line2D([], [], color=S.INK, marker="|", ms=11, mew=1.3, ls="", label="random ranking")
 
 
-def group_labels(ax, y):
-    ax.text(1.0, y["human"] + 0.55, "left out of training in turn", ha="right", va="bottom", fontsize=8, color=S.MUTED)
-    ax.text(1.0, y["cattle"] + 0.55, "never in training", ha="right", va="bottom", fontsize=8, color=S.MUTED)
-    if "dimorphilus" in y:
-        note = "also absent from the pre-training data of the models used"
-        ax.text(1.0, y["dimorphilus"] + 0.55, note, ha="right", va="bottom", fontsize=8, color=S.MUTED)
+def interval_key():
+    return Line2D([], [], color=S.INK, lw=0.9, label="95% interval")
+
+
+def headline(fig, text, x):
+    fig.suptitle(text, x=x, y=0.995, ha="left", va="top", fontsize=11, fontweight="bold")
 
 
 def start_sites(res):
     species = LEAVE_ONE_OUT + INDEPENDENT + UNSEEN
-    fig, axes = plt.subplots(1, 2, figsize=(9.6, 5.8), sharey=True, gridspec_kw={"wspace": 0.06})
-    panels = [
-        ("Genes predicted from the assembly", "predicted gene start", "stack ft2+geo"),
-        ("An existing gene annotation", "annotated start", "stack ft2+annot"),
-    ]
-    for ax, (title, alone, joined) in zip(axes, panels):
-        y = rows(ax, species)
-        for sp in species:
-            r = res[sp]
-            det, comb = r[f"tss|{DETECTOR}"], r[f"tss|{joined}"]
-            chance(ax, det, y[sp])
-            ax.annotate(
-                "",
-                xy=(comb["ap"], y[sp]),
-                xytext=(det["ap"], y[sp]),
-                zorder=2,
-                arrowprops={"arrowstyle": "-", "color": S.LINE, "lw": 2.2},
-            )
-            mark(ax, r[f"tss|{alone}"], y[sp], S.GENES, marker="D", filled=False, size=5.5)
-            mark(ax, det, y[sp], S.DETECTOR)
-            mark(ax, comb, y[sp], S.COMBINED, interval=True, size=7.5, z=4)
-        ax.set_title(title, pad=14)
-        ax.set_xlabel("average precision  (1 = perfect ranking)")
-        group_labels(ax, y)
+    fig, ax = plt.subplots(figsize=(7.4, 8.6))
+    y, _ = layout(ax, species)
+    for sp in species:
+        r = res[sp]
+        series = [
+            (r[f"tss|{DETECTOR}"], S.DETECTOR, False),
+            (r["tss|stack ft2+geo"], PREDICTED, False),
+            (r["tss|stack ft2+annot"], S.COMBINED, False),
+        ]
+        bars(ax, y[sp], series)
     handles = [
-        Line2D([], [], color=S.MUTED, marker="|", ms=9, mew=1.4, ls="", label="random ranking"),
-        Line2D(
-            [],
-            [],
-            color=S.GENES,
-            marker="D",
-            ms=5.5,
-            mfc=S.PAPER,
-            mew=1.3,
-            ls="",
-            label="distance to the nearest gene start alone",
-        ),
-        Line2D([], [], color=S.DETECTOR, marker="o", ms=6.5, ls="", label="sequence detector alone"),
-        Line2D(
-            [],
-            [],
-            color=S.COMBINED,
-            marker="o",
-            ms=7.5,
-            ls="",
-            label="detector joined with the gene models (95% interval)",
-        ),
+        Patch(color=S.DETECTOR, label="sequence detector alone"),
+        Patch(color=PREDICTED, label="detector joined with predicted gene models"),
+        Patch(color=S.COMBINED, label="detector joined with an existing annotation"),
+        random_key(),
+        interval_key(),
     ]
-    fig.legend(
-        handles=handles, loc="lower center", bbox_to_anchor=(0.5, -0.06), ncol=2, columnspacing=1.6, handletextpad=0.3
+    fig.legend(handles=handles, loc="upper left", bbox_to_anchor=(0.02, 0.955), ncol=2, columnspacing=1.6)
+    headline(
+        fig,
+        "Start sites are found from sequence alone in all fourteen species.\n"
+        "An existing annotation raises accuracy in most; predicted gene models add less on average.",
+        0.02,
     )
-    fig.suptitle(
-        "Finding transcription start sites in species the models were not trained on",
-        x=0.125,
-        y=0.99,
-        ha="left",
-        fontsize=11.5,
-        fontweight="bold",
-    )
+    fig.subplots_adjust(top=0.865, left=0.2, right=0.97, bottom=0.07)
     S.save(fig, "accuracy-start-sites")
 
 
 def distal(res):
-    fig, axes = plt.subplots(1, 2, figsize=(9.6, 5.8), sharey=True, gridspec_kw={"wspace": 0.06})
     panels = [
-        (
-            "Accessible chromatin",
-            "open_distal",
-            "probe l13+borzoi",
-            LEAVE_ONE_OUT + INDEPENDENT + ["dimorphilus", "oikopleura"],
-        ),
-        (
-            "Enhancer candidates",
-            "enh_distal",
-            "probe l13+borzoi",
-            [s for s in LEAVE_ONE_OUT if s != "budding_yeast"] + ["cattle"],
-        ),
+        ("Accessible chromatin", "open_distal", LEAVE_ONE_OUT + INDEPENDENT + ["dimorphilus", "oikopleura"]),
+        ("Enhancer candidates", "enh_distal", [s for s in LEAVE_ONE_OUT if s != "budding_yeast"] + ["cattle"]),
     ]
-    every = LEAVE_ONE_OUT + INDEPENDENT + UNSEEN
-    for ax, (title, target, probe, have) in zip(axes, panels):
-        y = rows(ax, every)
-        for sp in every:
-            if sp not in have:
-                ax.text(
-                    0.5, y[sp], "no reference data", ha="center", va="center", fontsize=8, color=S.MUTED, style="italic"
-                )
-                continue
+    fig = plt.figure(figsize=(10.4, 8.4))
+    probe = "probe l13+borzoi"
+    extent = {}
+    for title, _, species in panels:  # the height each panel needs, so that bars are equally thick in both
+        probe_ax = fig.add_axes([0, 0, 0.1, 0.1])
+        extent[title] = layout(probe_ax, species)[1]
+        probe_ax.remove()
+    tallest = max(extent.values())
+    for k, (title, target, species) in enumerate(panels):
+        height = 0.78 * extent[title] / tallest
+        ax = fig.add_axes([0.14 + 0.47 * k, 0.85 - height, 0.37, height])
+        y, _ = layout(ax, species)
+        for sp in species:
             r = res[sp]
-            det = r[f"{target}|{DETECTOR}"]
-            chance(ax, det, y[sp])
-            mark(ax, r.get(f"{target}|G+C"), y[sp], S.MUTED, marker="s", filled=False, size=5)
-            mark(ax, r.get(f"{target}|{probe}"), y[sp], S.TRACK, marker="^", filled=sp not in EXPOSED, size=7)
-            mark(ax, det, y[sp], S.DETECTOR, interval=True, size=7, z=4)
-        ax.set_title(title, pad=14)
-        ax.set_xlabel("average precision  (1 = perfect ranking)")
-        group_labels(ax, y)
+            series = [
+                (r.get(f"{target}|G+C"), BASELINE, False),
+                (r[f"{target}|{DETECTOR}"], S.DETECTOR, False),
+                (r.get(f"{target}|{probe}"), S.TRACK, sp in EXPOSED),
+            ]
+            bars(ax, y[sp], series)
+        ax.set_title(title, pad=6)
     handles = [
-        Line2D([], [], color=S.MUTED, marker="|", ms=9, mew=1.4, ls="", label="random ranking"),
-        Line2D([], [], color=S.MUTED, marker="s", ms=5, mfc=S.PAPER, mew=1.3, ls="", label="G+C content alone"),
-        Line2D([], [], color=S.DETECTOR, marker="o", ms=7, ls="", label="sequence detector (95% interval)"),
-        Line2D([], [], color=S.TRACK, marker="^", ms=7, ls="", label="detector that adds the Borzoi track model"),
-        Line2D(
-            [],
-            [],
-            color=S.TRACK,
-            marker="^",
-            ms=7,
-            mfc=S.PAPER,
-            mew=1.3,
-            ls="",
-            label="the same, in a species Borzoi was trained on",
-        ),
+        Patch(color=BASELINE, label="G+C content alone"),
+        Patch(color=S.DETECTOR, label="sequence detector"),
+        Patch(color=S.TRACK, label="probe that adds the Borzoi track model"),
+        Patch(facecolor=S.PAPER, edgecolor=S.TRACK, hatch="////", label="the same, in a species Borzoi was trained on"),
+        random_key(),
+        interval_key(),
     ]
-    fig.legend(
-        handles=handles, loc="lower center", bbox_to_anchor=(0.5, -0.06), ncol=3, columnspacing=1.4, handletextpad=0.3
-    )
-    fig.suptitle(
-        "Finding elements away from gene starts in species the models were not trained on",
-        x=0.125,
-        y=0.99,
-        ha="left",
-        fontsize=11.5,
-        fontweight="bold",
+    fig.legend(handles=handles, loc="lower left", bbox_to_anchor=(0.6, 0.09), ncol=1)
+    headline(
+        fig,
+        "More than 1 kb from a gene start, the detector beats G+C content in every species left out of\n"
+        "training and in cattle. It is near random in the sea anemone and below G+C content in Candida\n"
+        "and the tunicate. Adding the Borzoi track model helps in rat and, for enhancer candidates, in cattle.",
+        0.02,
     )
     S.save(fig, "accuracy-distal")
 
@@ -198,61 +175,74 @@ def encoders():
     """Linear probes on frozen encoders beside the fine-tuned detector (scripts/lattice/lenc.py)."""
     res = json.load(open(ROOT / "enc_compare.json"))
     species = LEAVE_ONE_OUT + INDEPENDENT
-    fig, axes = plt.subplots(1, 3, figsize=(12.6, 4.9), sharey=True, gridspec_kw={"wspace": 0.05})
-    panels = [("Transcription starts", "tss"), ("Accessible chromatin", "open_distal")]
+    panels = [("Transcription start sites", "tss"), ("Accessible chromatin", "open_distal")]
     panels.append(("Enhancer candidates", "enh_distal"))
-    probes = [
-        ("probe l13", S.DETECTOR, "o", 6, False),
-        ("probe evo2", S.EVO, "s", 5.5, True),
-        ("probe borzoi", S.TRACK, "^", 6.5, True),
-        ("probe alphagenome", S.TRACK, "D", 5.5, True),
+    models = [
+        (DETECTOR, "fine-tuned\ndetector"),
+        ("probe l13", "GENERator\nprobe"),
+        ("probe evo2", "Evo 2\nprobe"),
+        ("probe borzoi", "Borzoi\nprobe"),
+        ("probe alphagenome", "Alpha-\nGenome\nprobe"),
     ]
+    shade = LinearSegmentedColormap.from_list("ap", [S.PAPER, "#8fb8e3"])  # light enough for dark text
+    row = {sp: k + (0.6 if sp in INDEPENDENT else 0) for k, sp in enumerate(species)}
+    fig, axes = plt.subplots(1, 3, figsize=(14.4, 5.8), sharey=True, gridspec_kw={"wspace": 0.04})
     for ax, (title, target) in zip(axes, panels):
-        y = rows(ax, species)
         for sp in species:
             r = res[sp].get(target)
             if r is None or DETECTOR not in r:
                 note = "no reference data" if r is None else "not scored"
-                ax.text(0.5, y[sp], note, ha="center", va="center", fontsize=8, color=S.MUTED, style="italic")
+                ax.text(3, row[sp], note, ha="center", va="center", fontsize=8, color=S.MUTED, style="italic")
                 continue
-            chance(ax, {"prevalence": r[DETECTOR]["npos"] / r[DETECTOR]["n"]}, y[sp])
-            for name, color, marker, size, filled in probes:
-                trained_here = name in ("probe borzoi", "probe alphagenome") and sp in EXPOSED
-                mark(ax, r.get(name), y[sp], color, marker=marker, filled=filled and not trained_here, size=size)
-            mark(ax, r[DETECTOR], y[sp], S.DETECTOR, interval=True, size=7, z=4)
-        ax.set_title(title, pad=14)
-        ax.set_xlabel("average precision  (1 = perfect ranking)")
-        group_labels(ax, y)
-    handles = [
-        Line2D([], [], color=S.MUTED, marker="|", ms=9, mew=1.4, ls="", label="random ranking"),
-        Line2D([], [], color=S.DETECTOR, marker="o", ms=7, ls="", label="fine-tuned detector (95% interval)"),
-        Line2D([], [], color=S.DETECTOR, marker="o", ms=6, mfc=S.PAPER, mew=1.3, ls="", label="GENERator-v2, frozen"),
-        Line2D([], [], color=S.EVO, marker="s", ms=5.5, ls="", label="Evo 2, frozen"),
-        Line2D([], [], color=S.TRACK, marker="^", ms=6.5, ls="", label="Borzoi, frozen"),
-        Line2D([], [], color=S.TRACK, marker="D", ms=5.5, ls="", label="AlphaGenome, frozen"),
-        Line2D(
-            [],
-            [],
-            color=S.TRACK,
-            marker="D",
-            ms=5.5,
-            mfc=S.PAPER,
-            mew=1.3,
-            ls="",
-            label="hollow: a species the track model was trained on",
-        ),
-    ]
-    fig.legend(
-        handles=handles, loc="lower center", bbox_to_anchor=(0.5, -0.09), ncol=4, columnspacing=1.4, handletextpad=0.3
-    )
-    fig.suptitle(
-        "Other sequence models as the encoder: a linear probe on each, on the same test tiles",
-        x=0.125,
-        y=1.02,
+            chance = r[DETECTOR]["npos"] / r[DETECTOR]["n"]
+            ax.text(0, row[sp], f"{chance:.2f}", ha="center", va="center", fontsize=8.5, color=S.MUTED)
+            best = max(r[name]["ap"] for name, _ in models if name in r)
+            for k, (name, _) in enumerate(models, start=1):
+                if name not in r:
+                    continue
+                ap = r[name]["ap"]
+                ax.add_patch(plt.Rectangle((k - 0.5, row[sp] - 0.5), 1, 1, color=shade(ap), lw=0, zorder=1))
+                seen = name in ("probe borzoi", "probe alphagenome") and sp in EXPOSED
+                ax.text(
+                    k,
+                    row[sp],
+                    f"{ap:.2f}" + ("*" if seen else ""),
+                    ha="center",
+                    va="center",
+                    fontsize=8.5,
+                    zorder=2,
+                    color=S.INK,
+                    fontweight="bold" if ap == best else "normal",
+                )
+        ax.set_xlim(-0.5, len(models) + 0.5)
+        ax.set_ylim(max(row.values()) + 0.5, -0.5)
+        ax.set_xticks(range(len(models) + 1), ["random\nranking"] + [label for _, label in models], fontsize=7)
+        ax.tick_params(axis="x", labelcolor=S.INK)
+        ax.xaxis.tick_top()
+        ax.tick_params(axis="x", length=0, pad=2)
+        ax.set_yticks([row[s] for s in species], [S.species_label(s) for s in species])
+        for side in ("left", "bottom", "top", "right"):
+            ax.spines[side].set_visible(False)
+        ax.set_title(title, pad=40)
+    fig.text(
+        0.125,
+        0.02,
+        "Each cell is the average precision of one model in one species; darker is higher, and the highest value of "
+        "a row is bold. A probe is a linear model on the frozen encoder.\n* The track model was trained on assays of "
+        "this species. Rows below the gap are species never in training. Values are computed on the tiles scored "
+        "with Evo 2,\nso they differ slightly from those in docs/results.md.",
         ha="left",
-        fontsize=11.5,
-        fontweight="bold",
+        va="bottom",
+        fontsize=8.5,
+        color=S.MUTED,
     )
+    headline(
+        fig,
+        "For start sites the fine-tuned detector leads in all eleven species. For accessible chromatin and enhancer "
+        "candidates,\ntrack models lead in the four mammals and the detector leads in seven of the eleven other cases.",
+        0.125,
+    )
+    fig.subplots_adjust(top=0.76, bottom=0.15)
     S.save(fig, "accuracy-encoders")
 
 
