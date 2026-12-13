@@ -63,7 +63,7 @@ All commands, options and file formats: [docs/usage.md](docs/usage.md).
 
 | Your genome | Start sites | Accessible chromatin | Enhancer candidates |
 | --- | --- | --- | --- |
-| mammal | `promoter-generator-ft` | `open_chromatin-generator-borzoi` | `enhancer-generator-borzoi` |
+| mammal | `promoter-generator-ft` | `open_chromatin-generator-borzoi` | `enhancer-generator-borzoi`; in human and mouse, `enhancer-generator-ft` |
 | other vertebrate, invertebrate, plant, fungus | `promoter-generator-ft`; with an annotation, `bridge combine` | `open_chromatin-generator-ft` | `enhancer-generator-ft` |
 | any, without a GPU | `promoter-kmer` | `open_chromatin-kmer` | `enhancer-kmer` |
 | animal phylum with no species in training | `bridge combine` with predicted gene models or an annotation | not reliable: random-level in the one such species tested | untested |
@@ -121,7 +121,7 @@ The table gives **average precision**: 1 means every window with a true element 
 
 - **A low average precision still means strong enrichment.** These elements are rare. In cattle 0.5% of windows are accessible, and of the detector's top-ranked windows 33% are, sixty times the random share. In most species, though, more than half of the top-ranked windows are not labelled.
 - **What it misses are elements seen in few tissues.** In rat the detector finds 23% of the enhancer candidates recorded in two tissues or cell types and 70% of those recorded in five or more. One score per window cannot say in which tissue an element is active.
-- **In a mammal other than human and mouse, use the detectors that add Borzoi** (`*-generator-borzoi`). The evidence comes from probes that join the same two encoders (purple triangles), not from the bundled files. In rat, a mammal Borzoi was not trained on, probes that join the same two encoders reach 0.38 for accessible chromatin and 0.41 for enhancer candidates, against 0.28 and 0.30 for the fine-tuned detectors. In cattle they are level for accessible chromatin and 0.10 higher for enhancer candidates. Borzoi was trained on human and mouse, so its values for those two species (open triangles) do not show what to expect in another mammal. For enhancer candidates in human and mouse the fine-tuned detector is as accurate or better.
+- **In a mammal, use the detectors that add Borzoi** (`*-generator-borzoi`), except for enhancer candidates in human and mouse. The evidence comes from probes that join the same two encoders (purple triangles), not from the bundled files. In rat, a mammal Borzoi was not trained on, probes that join the same two encoders reach 0.38 for accessible chromatin and 0.41 for enhancer candidates, against 0.28 and 0.30 for the fine-tuned detectors. In cattle they are level for accessible chromatin and 0.10 higher for enhancer candidates. Borzoi was trained on human and mouse, so its values for those two species (open triangles) do not show what to expect in another mammal. For enhancer candidates in human and mouse the fine-tuned detector is as accurate or better (0.52 against 0.53 in human, 0.53 against 0.46 in mouse).
 - **In a clade with no species in training, do not rely on it.** In the sea anemone accessible chromatin is ranked close to random, and in *Candida* and the tunicate plain G+C content does better than the detector.
 
 Every result, with confidence intervals and the comparisons behind these statements: [docs/results.md](docs/results.md).
