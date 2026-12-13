@@ -112,7 +112,7 @@ Enhancer candidates: the rows give top-1% precision at 1% prevalence by held-out
 | Species | `kmer` | `dnabert2` | `generator` | `borzoi` | `generator-borzoi` |
 | --- | --- | --- | --- | --- | --- |
 | human | 0.06 | 0.10 | 0.10 | 0.20 | 0.27 |
-| mouse | 0.00 | 0.08 | 0.12 | 0.33 | 0.46 |
+| mouse | 0.002 | 0.08 | 0.12 | 0.33 | 0.46 |
 | rat | 0.12 | 0.14 | 0.22 | 0.34 | 0.39 |
 | zebrafish | 0.02 | 0.06 | 0.09 | 0.10 | 0.10 |
 | fruit fly | 0.02 | 0.03 | 0.06 | 0.05 | 0.06 |

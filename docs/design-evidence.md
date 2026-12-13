@@ -280,8 +280,8 @@ Rows give the number of target positives used for adaptation. AP changes compare
 
 | Positives | Median change | Range | Better | Equal | Worse | At least fresh |
 | --- | ---: | --- | ---: | ---: | ---: | --- |
-| 8 | +0.00 | −0.13 to +0.14 | 10 | 10 | 2 | 19 of 22 |
-| 32 | +0.05 | −0.00 to +0.22 | 19 | 3 | 0 | 14 of 22 |
+| 8 | +0.002 | −0.13 to +0.14 | 10 | 10 | 2 | 19 of 22 |
+| 32 | +0.05 | −0.003 to +0.22 | 19 | 3 | 0 | 14 of 22 |
 | 128 | +0.12 | −0.01 to +0.38 | 21 | 0 | 1 | 16 of 22 |
 
 At 0, 32 and 128 labelled elements, honeybee promoter AP was 0.10, 0.30 and 0.45. Maize promoter AP was 0.22, 0.27 and 0.42; zebrafish accessible-chromatin AP was 0.09, 0.25 and 0.33. The command warns below 30 positive examples; improvement is not guaranteed. See [methodology](methodology.md) for the adaptation method.
