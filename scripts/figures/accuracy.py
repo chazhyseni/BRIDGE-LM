@@ -195,7 +195,8 @@ def encoders():
                 ax.text(3, row[sp], note, ha="center", va="center", fontsize=8, color=S.MUTED, style="italic")
                 continue
             chance = r[DETECTOR]["npos"] / r[DETECTOR]["n"]
-            ax.text(0, row[sp], f"{chance:.2f}", ha="center", va="center", fontsize=8.5, color=S.MUTED)
+            shown = f"{chance:.3f}" if chance < 0.0095 else f"{chance:.2f}"  # rare positives must not print as 0.00
+            ax.text(0, row[sp], shown, ha="center", va="center", fontsize=8.5, color=S.MUTED)
             best = max(r[name]["ap"] for name, _ in models if name in r)
             for k, (name, _) in enumerate(models, start=1):
                 if name not in r:
