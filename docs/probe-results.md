@@ -176,7 +176,7 @@ Enhancer candidates: rows give reference-table AUROC by held-out species for G+C
 
 Enhancer-candidate discrimination remains weak in fly.
 
-K-mer and DNABERT-2 probes are weak in yeasts, fly and plants. Honeybee promoters have 30% G+C against 34% genome-wide; G+C, 6-mers and DNABERT-2 score below background at AUROC 0.37–0.49.
+K-mer and DNABERT-2 probes are weak in yeasts, fly and plants. Honeybee promoters have 30% G+C against 34% in the sampled background windows; G+C, 6-mers and DNABERT-2 score below background at AUROC 0.37–0.49.
 
 For openness, predicted and measured values have Pearson correlations of 0.34 for `kmer` and 0.42 for `dnabert2` on reference tables. On the region benchmark, the correlations are 0.46 for `generator`, 0.47 for `borzoi` and 0.53 for `generator-borzoi`. Compare within table sets. Correlations range from 0.1 to 0.8 between species; absolute values are uncalibrated, with held-out-species R² from −1.6 to 0.2.
 

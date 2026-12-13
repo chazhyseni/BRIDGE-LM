@@ -1,6 +1,6 @@
 # Encoder comparison on the region benchmark
 
-Which frozen encoder gives the best probe for each feature? No single encoder leads in every species. The combined GENERator and Borzoi encoder has the highest mean, dense trunks lead in the mammals they were trained on or near, and GENERator-v2 or Evo 2 leads in most other species. The conclusions drawn from these tables, and the decision they support, are in [design-evidence.md](design-evidence.md#region-benchmark).
+Which frozen encoder gives the best probe for each feature? No single encoder leads in every species. The combined GENERator and Borzoi encoder has the highest mean in every comparison except enhancer candidates against G+C-matched background, where AlphaGenome is 0.003 higher; dense trunks lead in the mammals they were trained on or near, and GENERator-v2 or Evo 2 leads in most other species. The conclusions drawn from these tables, and the decision they support, are in [design-evidence.md](design-evidence.md#region-benchmark).
 
 Frozen-encoder probes were compared on identical held-out species and windows ([protocol.md](protocol.md#sampled-ranking-and-region-benchmark)). These are ranking tests on sampled windows, not the genome-tile evaluation of [results.md](results.md). Unless stated otherwise, language models use the final layer with mean pooling. Evo 2 uses its authors' intermediate embedding layer; dense trunks use the mean of bins over the window. The combined encoder concatenates its two parts under one probe.
 

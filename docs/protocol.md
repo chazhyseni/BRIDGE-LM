@@ -106,7 +106,7 @@ Accessible-chromatin support is counted per base across experiments before cover
 
 Which coordinate represents a reference start? Leave-one-out species use [EPDnew](https://epd.expasy.org/epd/) promoters, with one start per gene promoter chosen from mapped transcript 5′ ends. Other species use measured start clusters, groups of nearby transcript 5′ ends. Cap analysis of gene expression (CAGE) is one assay that measures those ends.
 
-Each cluster is represented by its dominant start position, stored as the BED start coordinate of a one-base interval, not by the midpoint of its original span. For each annotated transcript start, eligible clusters must be on the same strand. The search extends from 1,000 bp upstream to 100 bp downstream. The highest-expression eligible cluster becomes the reference start if it has at least 1 tag per million. Where the source lists samples, at least two samples must support it.
+Each cluster is represented by its dominant start position (in cattle, where the source gives cluster spans only, by the 5′ end of the cluster on its strand), stored as the BED start coordinate of a one-base interval, not by the midpoint of its original span. For each annotated transcript start, eligible clusters must be on the same strand. The search extends from 1,000 bp upstream to 100 bp downstream. The highest-expression eligible cluster becomes the reference start if it has at least 1 tag per million. Where the source lists samples, at least two samples must support it.
 
 Which starts count under the annotation-independent label? Independent test species also have a second label based on every measured start passing the expression and sample rules, without matching to annotation. The unmatched-cluster exclusion of the primary label does not apply.
 
@@ -122,7 +122,7 @@ What did checking the start references against annotation find? Agreement within
 
 | Species | Reference starts before lattice sampling | Agreement on lattice tiles |
 | --- | ---: | ---: |
-| Cattle | 10,910 | 26% |
+| Cattle | 10,912 | 26% |
 | *Nematostella* | 8,127 | 33% |
 | *Candida* | 5,176 | Not reported |
 
@@ -200,7 +200,7 @@ In human, 247,827 atlas intervals exceed 5 kb and touch 57% of lattice tiles. Th
 
 #### Assembly matching
 
-What did checking coordinate assemblies find? Rat atlas intervals require conversion from rn7 to the lattice's rn6 assembly; fly intervals match dm6 without conversion. Without conversion, rat enhancer-candidate tiles are accessible at the genome's rate of 1.8–2.7%. After conversion to rn6, accessibility is 8–26%. Conversion loses 10.8% of rat intervals.
+What did checking coordinate assemblies find? Rat atlas intervals require conversion from rn7 to the lattice's rn6 assembly; fly intervals match dm6 without conversion. Across the 16 retained rat contexts, 2.3% of the tiles that overlap a context's intervals are accessible when the coordinates are used without conversion, which is close to the 1.8% of all scored rat tiles. After conversion to rn6 the share is 23% (8% to 89% by context). Conversion loses 9.7% of rat intervals.
 
 #### Candidate and accessibility overlap
 

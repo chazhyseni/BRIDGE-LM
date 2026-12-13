@@ -27,10 +27,10 @@ What does BRIDGE-LM compute? It learns scores for labelled DNA windows, applies 
 | --- | --- | --- |
 | What reads the sequence? | The DNA language model GENERator-v2 (1.2 billion parameters), read at layer 13 with last-token pooling | The layer-13 read-out raised promoter AP from 0.32 to 0.46 and halves scan cost ([evidence](design-evidence.md#which-layer-and-pooling)). Among 40 encoders and combinations tested as frozen probes, larger models gave no general advantage: GENERator-v2 3B gained at most 0.03 AUROC over 1.2B ([evidence](design-evidence.md#do-larger-or-alternative-encoders-help)) |
 | Frozen model or fine-tuned? | Fine-tuned, one detector per element | The fine-tuned detector is above a probe on the frozen model in every test species for start sites ([results.md §2](results.md#2-transcription-start-sites)) |
-| How much sequence per window? | The 500 bp window with 500 bp on either side | The flanks raise start-site AP by 0.08 to 0.27 in all fourteen test species; 2 kb flanks gained less and take three times as long ([evidence](design-evidence.md#how-much-flanking-sequence)) |
-| What is it trained on? | Tiles of whole genomes at their natural share of positives, from every species with data | A model fine-tuned on windows centred on elements was 0.12 to 0.22 AP lower across the three elements, a comparison that also changes the number of examples and species ([results.md §2](results.md#2-transcription-start-sites)) |
+| How much sequence per window? | The 500 bp window with 500 bp on either side | The flanks raise start-site AP by 0.08 to 0.27 in all fourteen test species; 2 kb flanks, measured for distal elements only, added 0.015 to 0.098 AP at three times the scoring time ([evidence](design-evidence.md#how-much-flanking-sequence)) |
+| What is it trained on? | Tiles drawn from whole genomes under the label rules of the evaluation, with negatives sampled uniformly from the genome, from every species with data | A model fine-tuned on windows centred on elements was 0.12 to 0.22 AP lower across the three elements, a comparison that also changes the number of examples and species ([results.md §2](results.md#2-transcription-start-sites)) |
 | How is gene knowledge used? | A combiner joins the detector scores with the position of each window among gene models | With an existing annotation it adds 0.06 to 0.15 AP on average; with predicted genes about 0.01 in species the gene predictor had seen ([results.md §3](results.md#3-gene-models-and-annotations)) |
-| When is a track model added? | Probes that join GENERator-v2 with Borzoi, for mammals | In rat, AP for distal accessible chromatin is 0.38 against 0.28; outside mammals the fine-tuned detector leads ([results.md §4](results.md#4-accessible-chromatin-away-from-genes)) |
+| When is a track model added? | Probes that join GENERator-v2 with Borzoi, for mammals | In rat, AP for distal accessible chromatin is 0.38 against 0.28; in the leave-one-out species outside mammals the fine-tuned detector leads ([results.md §4](results.md#4-accessible-chromatin-away-from-genes)) |
 | How do scores become calls without labels? | The threshold is set from the score distribution of the scanned genome (`--call-fraction`) | Thresholds stored from training species do not transfer: in fly they called 36–49% of a region ([evidence](design-evidence.md#which-threshold-transfers)) |
 | How is accuracy measured? | Every tile of held-out genomes ranked at the genome's own share of positives, in fourteen species that the detectors were not trained on | A scan scores every window, and positives are rare. Ranking measures on sampled windows hide this: promoter detectors with a mean AUROC of 0.93 had an AP of 0.40 at 1% positives ([evidence](design-evidence.md#which-threshold-transfers)). The procedure is in [protocol.md](protocol.md) |
 
@@ -73,7 +73,7 @@ Chromosome splits use `--val-chroms` and `--test-chroms`; whole-species splits u
 
 Which windows train the bundled fine-tuned detectors? They use non-overlapping 500 bp windows across whole chromosomes. Each window is positive, negative or excluded under the tile label rules in [protocol.md](protocol.md#targets-and-label-rules).
 
-Up to 3,000 positive tiles per species and three negative tiles per positive are drawn uniformly. Each window is read with 500 bp of genome on either side (`flank=500`). [Results.md §2](results.md#2-transcription-start-sites) reports the flank comparison.
+Up to 3,000 positive tiles and up to 9,000 uniformly drawn negative tiles are used per species ([details](reference-detectors.md#training-data)). Each window is read with 500 bp of genome on either side (`flank=500`). [Results.md §2](results.md#2-transcription-start-sites) reports the flank comparison.
 
 The species and label sources are in the [detector catalogue](reference-detectors.md#training-data).
 
@@ -228,7 +228,7 @@ For each class, the detector stores test-split AUROC and average precision (AP) 
 
 What do evaluation commands measure? They report either window ranking or agreement between called elements and a reference. The benchmark procedure, species and labels are specified in [protocol.md](protocol.md); bundled-detector results are in [results.md](results.md).
 
-The table describes command outputs on user-supplied test data, not one benchmark setting; AP is reweighted to the stated prevalence π.
+The table describes command outputs on user-supplied test data, not one benchmark setting; `auprc` is AP at the prevalence of the test data, and AP at a stated prevalence π is a separate output.
 
 | Measure | Commands | Meaning |
 | --- | --- | --- |
@@ -244,7 +244,7 @@ The table describes command outputs on user-supplied test data, not one benchmar
 | Boundary error | `evaluate-calls` | Separate median absolute start and end errors in bp, using the best-overlapping call for each matched reference element |
 | `calls_outside_reference` | `evaluate-calls --also NAME=BED` | Calls assessed against additional reference sets |
 
-Window metrics do not describe the merged elements produced by a scan. AP reweights test examples so that a fraction π is positive; its random level is π. Top-π measures use the ranking rule underlying `--call-fraction`. The Jeffreys interval expresses uncertainty in top-π precision from the finite number of labelled test windows.
+Window metrics do not describe the merged elements produced by a scan. AP at prevalence π reweights test examples so that a fraction π is positive; its random level is π. Top-π measures use the ranking rule underlying `--call-fraction`. The Jeffreys interval expresses uncertainty in top-π precision from the finite number of labelled test windows.
 
 A call and a reference element match when their overlap covers at least `min_overlap` of the shorter interval; the default is 0.5. Precision measures agreement with an incomplete reference, not confirmed biological activity. Additional references distinguish calls supported elsewhere from calls that remain unconfirmed.
 

@@ -17,7 +17,7 @@ Every Sampled ranking species informed read-out selection. Mouse, *Arabidopsis* 
 
 Read-out, track-feature, training-relative and alternative-encoder comparisons in **Sampled ranking** use a fixed linear fit on precomputed encoder vectors; the full [fitting recipe and region benchmark](protocol.md#sampled-ranking-and-region-benchmark) specify the experiment.
 
-The package's `bridge train` and `bridge crossval` instead fit logistic regression to convergence. Across individual species in those Sampled ranking comparisons, package-command AP can differ from fixed-recipe AP by up to 0.1. Compare values within one fitting recipe; see [probe reproducibility](reference-detectors.md#reproducing).
+The package's `bridge train` and `bridge crossval` instead fit logistic regression to convergence. Across individual species in those Sampled ranking comparisons, package-command AP can differ from fixed-recipe AP by up to 0.19 (chicken promoters, 0.77 against 0.58). Compare values within one fitting recipe; see [probe reproducibility](reference-detectors.md#reproducing).
 
 ## Which encoder and read-out?
 
@@ -32,12 +32,12 @@ Setting: **Sampled ranking**. Rows compare GENERator-v2 1.2B read-outs; columns 
 | Read-out | Promoters | Accessible chromatin | Enhancer candidates |
 | --- | ---: | ---: | ---: |
 | Final, mean | 0.32 | 0.12 | 0.08 |
-| Final, last token | 0.39 | not measured | not measured |
-| Final, max | 0.31 | not measured | not measured |
+| Final, last token | 0.39 | 0.13 | 0.07 |
+| Final, max | 0.31 | 0.08 | 0.05 |
 | Layer 20, last token | 0.41 | 0.14 | 0.10 |
-| Layer 13, mean | 0.37 | not measured | not measured |
+| Layer 13, mean | 0.37 | 0.16 | 0.09 |
 | Layer 13, last token | 0.46 | 0.16 | 0.10 |
-| Layer 6, last token | 0.34 | not measured | not measured |
+| Layer 6, last token | 0.34 | 0.13 | 0.08 |
 
 Changing final-layer mean to layer-13 last-token pooling raised promoter AP from 0.58 to 0.72 in vertebrates. The corresponding changes were 0.24 to 0.45 in plants, 0.05 to 0.16 in invertebrates, and 0.06 to 0.14 in fungi and *Plasmodium*. Nucleotide Transformer's promoter AP changed by at most 0.02, from 0.22 at the final layer to 0.24 at best. Skipping GENERator layers 14–26 halves scan cost; the encoder exposes [layer and pooling options](encoders.md#options). Interpretation: the last token contains the whole causal window, while final layers serve next-token prediction. That mechanism was not tested.
 
@@ -66,7 +66,7 @@ Setting: **Sampled ranking**. Rows compare Borzoi's direct assay scores with tra
 
 Direct assay scores approach probe AP in amniotes and exceed probe AP for accessible chromatin. Promoter signal persists in zebrafish but is weak in fly and *Arabidopsis*. AlphaGenome shows the same pattern for accessible chromatin, with AP 0.75 in mouse, 0.05 in zebrafish and 0.03 in fly.
 
-Across 40 encoders and combinations, the best accessible-chromatin AP outside human, mouse and rat was 0.29 in budding yeast. The other best values were 0.23 in *C. elegans*, 0.13 in zebrafish, 0.11 in *Arabidopsis* and 0.08 in fly. Best enhancer-candidate AP was 0.16 in *C. elegans*, 0.11 in zebrafish and 0.03 in fly. Human and mouse are excluded from probe fitting, not track-model training; see [detector selection](reference-detectors.md#which-detector-for-which-genome).
+Across 40 encoders and combinations, the best accessible-chromatin AP outside human, mouse and rat was 0.29 in budding yeast. The other best values were 0.23 in *C. elegans*, 0.13 in zebrafish, 0.11 in *Arabidopsis* and 0.08 in fly. Best enhancer-candidate AP was 0.16 in *C. elegans*, 0.11 in zebrafish and 0.03 in fly. See [detector selection](reference-detectors.md#which-detector-for-which-genome).
 
 Borzoi's predicted tracks or penultimate layer did not improve on trunk features. In Sampled ranking over 15 promoter species, mean AP was 0.33 for those features versus 0.34 for the trunk. Joined with GENERator, AP was 0.38 versus 0.40 for trunk features.
 
@@ -74,7 +74,7 @@ Borzoi's predicted tracks or penultimate layer did not improve on trunk features
 
 Choose by feature and clade rather than by a single overall rank. Frozen-encoder probes were compared on identical held-out species and windows, using the [region-benchmark protocol](protocol.md#sampled-ranking-and-region-benchmark). This is Sampled ranking with a G+C-matched-background comparison as well as uniformly drawn genomic background; it is not the genome-tile evaluation. The benchmark has no bird or reptile chromatin data; chicken accessibility and enhancer-candidate data belong to the separate [fine-tuned training panel](reference-detectors.md#training-data).
 
-The per-encoder tables for the 40 encoders and combinations are in [encoder-benchmark.md](encoder-benchmark.md). Their main results are these.
+The per-encoder tables, for the 19 single encoders and the combined encoder, are in [encoder-benchmark.md](encoder-benchmark.md). Their main results are these.
 
 Among the 19 single encoders, the highest promoter AUROC against genomic background belonged to GENERator-v2 1.2B in one held-out species, GENERator-v2 3B in five, Evo 2 in three, AlphaGenome in the five mammals and Borzoi in chicken. A dense trunk had the highest accessible-chromatin and enhancer-candidate AUROC in human, mouse and rat, and for fly enhancer candidates. GENERator-v2 3B or Evo 2 led in the others, except that HyenaDNA-large-1m led for fly accessible chromatin.
 
@@ -138,7 +138,7 @@ For AlphaGenome minus Borzoi, rows identify comparisons and species groups; colu
 | Comparison and species | Start sites | Distal accessible chromatin | Distal enhancer candidates |
 | --- | ---: | ---: | ---: |
 | AlphaGenome − Borzoi; Leave-one-out species without human and mouse | +0.034 (+0.022 to +0.046) | +0.037 (+0.023 to +0.053) | +0.028 (+0.016 to +0.040) |
-| AlphaGenome − Borzoi; Independent test species | +0.073 (+0.053 to +0.098) | +0.021 (+0.000 to +0.041) | +0.068 (+0.026 to +0.111), cattle |
+| AlphaGenome − Borzoi; Independent test species | +0.073 (+0.053 to +0.098) | +0.021 (+0.0004 to +0.041) | +0.068 (+0.026 to +0.111), cattle |
 
 For GENERator-v2 with AlphaGenome minus the fine-tuned detector, rows identify comparisons and species groups; columns give mean AP differences with 95% intervals on every tile, excluding human and mouse from leave-one-out means.
 
@@ -170,13 +170,13 @@ For Evo 2 layer selection, rows identify the comparison and species; columns giv
 | --- | ---: | ---: | ---: |
 | Layer 26 − layer 28; Six species | +0.247 (+0.222 to +0.265) | +0.054 (+0.042 to +0.066) | +0.003 (−0.013 to +0.020) |
 | Layer 26 − GENERator-v2; Six species | +0.005 (−0.012 to +0.021) | −0.004 (−0.012 to +0.006) | −0.031 (−0.045 to −0.017) |
-| Layer 26 − GENERator-v2; Mouse and rat | −0.014 (−0.034 to +0.002) | −0.010 (−0.020 to +0.000) | −0.014 (−0.022 to −0.007) |
+| Layer 26 − GENERator-v2; Mouse and rat | −0.014 (−0.034 to +0.002) | −0.010 (−0.020 to +0.0003) | −0.014 (−0.022 to −0.007) |
 
 For joining Evo 2 or comparing with fine-tuning, rows identify the comparison and species; columns give mean AP differences with 95% intervals on the layer-26 evaluation subset.
 
 | Comparison and species | Start sites | Distal accessible chromatin | Distal enhancer candidates |
 | --- | ---: | ---: | ---: |
-| GENERator-v2 with layer 26 − GENERator-v2; Six species | +0.011 (−0.000 to +0.023) | +0.002 (−0.004 to +0.009) | −0.014 (−0.025 to −0.006) |
+| GENERator-v2 with layer 26 − GENERator-v2; Six species | +0.011 (−0.0003 to +0.023) | +0.002 (−0.004 to +0.009) | −0.014 (−0.025 to −0.006) |
 | Layer 26 − fine-tuned detector; Six species | −0.233 (−0.253 to −0.210) | −0.236 (−0.256 to −0.207) | −0.129 (−0.163 to −0.095) |
 
 At layer 26, Evo 2 is level with GENERator-v2 for start sites and accessible chromatin, and slightly behind for enhancer candidates. Evo 2 remains below the fine-tuned detector, and joining it to GENERator-v2 adds nothing. The [Evo 2 layer option](encoders.md#options) exposes this alternative. The three independent test species were not scored at layer 26.
@@ -206,7 +206,7 @@ The full Sampled ranking run adds twelve species and changes the reported measur
 
 For accessible chromatin, the pilot excluded grasses and measured AP. Fine-tuning raised AP from 0.21 to 0.34 in mouse, 0.02 to 0.08 in *Arabidopsis* and 0.04 to 0.09 in fly. Mouse remained below GENERator joined with Borzoi at 0.68 or AlphaGenome at 0.79.
 
-In the full Sampled ranking run, accessible-chromatin top-1% precision in human, mouse and rat was 0.24–0.34 for fine-tuning versus 0.42–0.58 for the Borzoi trunk. The evidence supports `bridge finetune` and `*-generator-ft` bundled detectors; see [methodology](methodology.md).
+In the full Sampled ranking run, accessible-chromatin top-1% precision in human, mouse and rat was 0.24–0.34 for fine-tuning versus 0.40–0.46 for the Borzoi trunk. The evidence supports `bridge finetune` and `*-generator-ft` bundled detectors; see [methodology](methodology.md).
 
 ### How much flanking sequence?
 
@@ -324,7 +324,7 @@ Paired resampling used identical windows for each detector and 95% intervals. Av
 
 ### Can labels choose better weights?
 
-Label-informed weights were not adopted as an unlabelled transfer method. The comparator is the tested average of a fine-tuned GENERator detector and a track-model probe, with weights chosen without target-species labels. Choosing weights on each target species' own labels gives an upper bound for the same two-detector average. In Sampled ranking, mean promoter AP for the two averaged detectors rose from 0.53 to 0.56. For accessible chromatin, AP rose from 0.36 to 0.38 with AlphaGenome, and from 0.31 to 0.36 with Borzoi. For enhancer candidates, AP rose from 0.33 to 0.35 with AlphaGenome, and from 0.25 to 0.31 with Borzoi. Grass gains were at most 0.01. These tests constrain score averaging, not the models' possible complementary information. Joint fine-tuning with another representation, training on another model's confident target calls and combining called regions were not tested.
+Label-informed weights were not adopted as an unlabelled transfer method. The comparator is the better of the two detectors on its own, a fine-tuned GENERator detector or a track-model probe. Choosing averaging weights on each target species' own labels gives an upper bound for a two-detector average. In Sampled ranking, mean promoter AP rose from 0.53 for the better single detector to 0.56 with label-chosen weights, with either track model. For accessible chromatin, AP rose from 0.36 to 0.38 with AlphaGenome, and from 0.31 to 0.36 with Borzoi. For enhancer candidates, AP rose from 0.33 to 0.35 with AlphaGenome, and from 0.25 to 0.31 with Borzoi. Grass gains were at most 0.01. These tests constrain score averaging, not the models' possible complementary information. Joint fine-tuning with another representation, training on another model's confident target calls and combining called regions were not tested.
 
 ## How should scores become calls?
 
@@ -342,10 +342,10 @@ On fly 2L, a k-mer promoter detector trained without fly produced 2,386 calls at
 
 ### Should repeats be filtered?
 
-Repeat filtering helped Borzoi promoter calls, but had no consistent benefit for fine-tuned GENERator. In Chromosome scans of mouse chromosome 19, 56% of Borzoi promoter calls matched EPDnew. Another 10% matched RefSeq transcript starts or ENCODE elements absent from EPDnew. `bridge evaluate-calls --also NAME=BED` reports reference tiers separately. Of the remaining third, three quarters (202 of 273) lay in young L1 families L1Md_T, _A and _F. Median divergence from consensus was 3%, versus 19% for all repeats on the chromosome. Across Borzoi-based detectors in mouse, 24–39% of promoter calls lay in young L1 elements. Young-L1 calls made up 36–39% of joined GENERator+Borzoi promoter calls and none for GENERator alone. A full-length L1 has its own promoter at its 5′ end, but these calls' activity was not tested. Soft-masking marks repetitive genome sequence; the following filters exclude calls or windows with more than half their sequence soft-masked. Filtering also loses repeat-derived reference elements, including 3% of the reference promoters and 13% of the reference accessible chromatin in that comparison.
+Repeat filtering helped Borzoi promoter calls, but had no consistent benefit for fine-tuned GENERator. In Chromosome scans of mouse chromosome 19, 56% of Borzoi promoter calls matched EPDnew. Another 10% matched RefSeq transcript starts or ENCODE elements absent from EPDnew. `bridge evaluate-calls --also NAME=BED` reports reference tiers separately. Of the remaining third, three quarters (202 of 273) lay in L1 elements, 186 of them in the young families L1Md_T, _A and _F. Median divergence from consensus was 3%, versus 19% for all repeats on the chromosome. Across Borzoi-based detectors in mouse, 24–39% of promoter calls lay in young L1 elements. Young-L1 calls made up 36–39% of joined GENERator+Borzoi promoter calls and none for GENERator alone. A full-length L1 has its own promoter at its 5′ end, but these calls' activity was not tested. Soft-masking marks repetitive genome sequence; the following filters exclude calls or windows with more than half their sequence soft-masked. Filtering also loses repeat-derived reference elements, including 3% of the reference promoters and 13% of the reference accessible chromatin in that comparison.
 
 - **Borzoi, mouse chromosome 19, filtering after scanning:** promoter calls fell from 831 to 603. Precision rose from 0.56 to 0.76 and recall changed from 0.69 to 0.68. With `--call-fraction 0.01`, precision rose from 0.49 to 0.68 and recall changed from 0.73 to 0.72. Accessible-chromatin precision changed from 0.53 to 0.56 and recall from 0.49 to 0.45.
-- **K-mer windows, `--max-masked-fraction 0.5`:** mouse chromosome 19 promoter precision rose from 0.40 to 0.50 at recall 0.53. With `--call-fraction 0.01`, precision rose from 0.38 to 0.54 and recall changed from 0.55 to 0.50. Rat chromosome 20 promoter precision rose from 0.20 to 0.24; accessible-chromatin precision rose from 0.14 to 0.17.
+- **K-mer windows, `--max-masked-fraction 0.5`:** mouse chromosome 19 promoter precision rose from 0.40 to 0.50 at recall 0.53. With `--call-fraction 0.01`, precision rose from 0.38 to 0.54 and recall changed from 0.55 to 0.50. Rat chromosome 20 promoter precision rose from 0.20 to 0.24; accessible-chromatin precision rose from 0.15 to 0.17.
 - **Fine-tuned GENERator, `--max-masked-fraction 0.5`, a quarter of mouse chromosome 19:** promoter precision rose from 0.34 to 0.38 with `--call-fraction 0.01`, but fell from 0.77 to 0.68 with the stored threshold. Accessible-chromatin precision fell from 0.54 to 0.51 and from 0.49 to 0.42 under those thresholds. These detectors do not produce the L1 calls.
 
 ### What do calls add to annotation?
@@ -372,7 +372,7 @@ Away from starts, mouse had 381 calls with precision 0.61 and recall 0.37. Fly h
 
 ## How uncertain are ranking differences?
 
-Small single-species differences in Sampled ranking need not be resolved. With 1,500 background windows, the top-scoring 1% contains 0–6 background windows. Precision 0.5 and 0.9 can differ by two or three windows. Resampling fine-tuned windows from species excluded from fitting gave 95% top-1% precision intervals with median widths 0.16 for promoters, 0.13 for accessible chromatin and 0.10 for enhancer candidates. Paired-difference median widths were about 0.2 for promoters and 0.12–0.16 for the other features. Single-species differences resolve only above roughly 0.06–0.10. Single-window resampling and one training run per fold omit window dependence and variation between training runs.
+Small single-species differences in Sampled ranking need not be resolved. With 1,500 background windows, the top-scoring 1% of the fine-tuned promoter predictions contained 3 to 14 background windows. Precision 0.5 and 0.9 differ by about six windows. Resampling fine-tuned windows from species excluded from fitting gave 95% top-1% precision intervals with median widths 0.16 for promoters, 0.13 for accessible chromatin and 0.10 for enhancer candidates. Paired-difference median widths were about 0.2 for promoters and 0.12–0.16 for the other features. Single-species differences resolve only above roughly 0.06–0.10. Single-window resampling and one training run per fold omit window dependence and variation between training runs.
 
 ## Do enhancer-candidate scores distinguish accessible chromatin?
 

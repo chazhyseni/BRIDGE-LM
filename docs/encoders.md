@@ -25,7 +25,7 @@ The [genome-specific recommendations](#which-encoder-for-which-genome) link each
 
 ## Compatibility and resources
 
-Which execution mode fits the task? Window encoders score one window at a time; dense encoders return bins across a long input; combined encoders join both representations. Input limits are limits applied by BRIDGE-LM, not recommended window sizes.
+Which execution mode fits the task? Window encoders score one window at a time; dense encoders return bins across a long input; combined encoders join both representations. Input limits are the longest inputs accepted, not recommended window sizes.
 
 Use windows about the size of the elements being detected, from a few hundred bp to a few kb. Pooling a long window dilutes a short element. A token is one base, a 6-letter word or a variable-length piece from byte-pair encoding (BPE); a BPE token limit has no fixed length in bases.
 
@@ -54,7 +54,7 @@ The `models` extra covers `nt-v2-*`, `generator-v2-*`, `mutbert`, `dnabert2`, `h
 
 Install a `mamba-ssm` build matching the installed PyTorch with `pip install --no-deps`, so it cannot replace PyTorch. The validated release wheel was `mamba-ssm` 2.2.4 for PyTorch 2.6 / CUDA 12.
 
-Omni-DNA needs a separate environment because `ai2-olmo` 0.6.0 requires NumPy below version 2, unlike the `models` extra. The validated combination was `ai2-olmo` 0.6.0, `datasets` 3.6.0, `transformers` 4.56.2 and NumPy 1.26.4.
+Omni-DNA needs a separate environment because `ai2-olmo` 0.6.0 requires NumPy below version 2. The validated combination was `ai2-olmo` 0.6.0, `datasets` 3.6.0, `transformers` 4.56.2 and NumPy 1.26.4.
 
 ### Weights, licences and local checkpoints
 
@@ -97,7 +97,7 @@ Which models return one vector per window? The rows identify window encoders and
 | `lucaone` | LucaOne (nucleic acids and proteins, 169,861 species) | MIT |
 | `plantcaduceus-l32` | PlantCaduceus, 32 layers (16 angiosperms) | Apache-2.0 |
 
-The rows give tokenization, BRIDGE-LM input limits and vector size for each window encoder; these are configuration limits, not measured accuracy.
+The rows give tokenization, BRIDGE-LM input limits and vector size for each window encoder; these are configuration limits, not measured accuracy. For the Caduceus models and Evo 2 the value is the model's own context length, which BRIDGE-LM does not enforce.
 
 | Encoder | Token | Longest input | Vector size |
 | --- | --- | --- | --- |

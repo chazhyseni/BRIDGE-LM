@@ -103,17 +103,17 @@ The table gives **average precision**: 1 means every window with a true element 
 
 | Element | Random | Leave-one-out species | Independent test species | Species absent from pre-training |
 | --- | --- | --- | --- | --- |
-| start sites, detector | 0.002–0.24 | mean 0.66 | mean 0.71 | 0.73, 0.41, 0.23 |
+| start sites, detector | 0.002–0.24 | mean 0.66 | mean 0.71 | 0.73, 0.41, 0.22 |
 | start sites, detector with an annotation | 0.002–0.24 | mean 0.72 | mean 0.78 | 0.83, 0.56, 0.41 |
 | accessible chromatin, distal | 0.005–0.17 | mean 0.40 | 0.29, 0.03, 0.46 | 0.06, 0.24 (no data for the alga) |
 | enhancer candidates, distal | 0.006–0.53 | 0.30–0.76 | 0.22 (cattle) | not measured |
 
 ![Bar chart of average precision for transcription start sites in fourteen species: the sequence detector alone, joined with predicted gene models, and joined with an existing annotation, with the random level marked](docs/figures/accuracy-start-sites.svg)
 
-**Start sites** are found from sequence alone in all fourteen species. The detector is weakest in the alga (0.23, where random is 0.02), whose nearest training species are flowering plants.
+**Start sites** are found from sequence alone in all fourteen species. The detector is weakest in the alga (0.22, where random is 0.02), whose nearest training species are flowering plants.
 
 - **With an annotation, combine it with the detector.** The combination is more accurate than the annotated start sites alone in all fourteen species, and more accurate than the detector alone by 0.06 to 0.15 on average.
-- **Without one, use the detector alone in most genomes.** Predicted gene models add about 0.01 on average in the eleven species the gene predictor had seen. They helped in the sea anemone (0.50 to 0.59) and the alga (0.23 to 0.34), and they hurt in cattle (0.70 to 0.66). Use gene models that include untranslated regions.
+- **Without one, use the detector alone in most genomes.** Predicted gene models add about 0.01 on average in the eleven species the gene predictor had seen. They helped in the sea anemone (0.50 to 0.59) and the alga (0.22 to 0.34), and they hurt in cattle (0.70 to 0.66). Use gene models that include untranslated regions.
 
 ![Bar charts of average precision for accessible chromatin and enhancer candidates more than 1 kb from a gene start: G+C content alone, the sequence detector, and a probe that adds the Borzoi track model, with the random level marked](docs/figures/accuracy-distal.svg)
 
@@ -148,7 +148,7 @@ Every result, with confidence intervals and the comparisons behind these stateme
 | [docs/design-evidence.md](docs/design-evidence.md) | why each design choice was made, with the measurements |
 | [docs/encoders.md](docs/encoders.md) | the 24 sequence models that can be used, with requirements and licences |
 | [docs/probe-results.md](docs/probe-results.md) | ranking tests and chromosome scans of the bundled probes |
-| [docs/encoder-benchmark.md](docs/encoder-benchmark.md) | forty encoders and combinations compared as frozen probes |
+| [docs/encoder-benchmark.md](docs/encoder-benchmark.md) | twenty encoders (nineteen single models and the GENERator-v2 with Borzoi combination) compared as frozen probes |
 
 ## Development
 

@@ -24,7 +24,7 @@ Which command fits your task?
 | Serve a detector over HTTP | `bridge serve` | [HTTP](#http-api) |
 | Call BRIDGE-LM from Python | Python API | [Python](#python-api) |
 
-Everything runs through `bridge`; `python -m bridge` is equivalent. Commands print JSON on standard output, except `bridge encoders` and `bridge detectors`, which print tables. Use `-v` for progress on standard error and `bridge COMMAND --help` for all options.
+Everything runs through `bridge`; `python -m bridge` is equivalent. Commands print JSON on standard output, except `bridge encoders`, `bridge detectors` and `bridge combiners`, which print tables. Use `-v` for progress on standard error and `bridge COMMAND --help` for all options.
 
 ## Install and check access
 
@@ -75,7 +75,7 @@ These options set classification thresholds, either from the scanned genome, fro
 
 Use `--prevalence P` only for a genome that scores like the validation species. The command prints the recall and precision expected from that validation curve. `--prevalence` and `--call-fraction` are mutually exclusive; combining them is an error. `--threshold LABEL=P` overrides either calibration method for the named class. Classes without an explicit threshold use the selected calibration method, or their stored thresholds when neither method is requested.
 
-Every classification scan reports `called_fraction`, the share of sequence called for each class, and warns above 25% unless `--call-fraction` was given.
+Every classification scan reports `called_fraction`, the share of sequence called for each class that has calls, and warns above 25% unless `--call-fraction` was given.
 
 ### Choose what to scan
 
@@ -128,7 +128,7 @@ Which gene-file mode should you use? The rows distinguish the inputs and the bun
 | Input | Combiner | Features read |
 | --- | --- | --- |
 | `--genes GFF3_OR_GTF` | `tss-genes` | Exons, coding sequence and 5′ UTR from one transcript per gene |
-| `--annotation GFF3_OR_GTF` | `tss-annotation` | The 5′ end of every transcript; transcript rows are required |
+| `--annotation GFF3_OR_GTF` | `tss-annotation` | The 5′ end of every transcript, from transcript rows or from exon, CDS and UTR rows that carry a transcript identifier |
 
 Use `--genes` for predicted gene models and `--annotation` for a curated annotation. See [the combiner mechanism](methodology.md#gene-models-and-the-combiner) for how detector scores and gene features are joined.
 
@@ -175,7 +175,7 @@ For table-based training, the rows distinguish required columns and labels; ever
 | Adaptation | `sequence`, `label` | Known elements and background | Starting detector |
 | Fine-tuning | `sequence`, `label` | One class or multilabel, with background | None |
 | Combined probe | `sequence`, `label`, `name` | Classes and background | Genome; names as `CHROM:START-END` |
-| Window regression | `sequence`, `label`, targets | Numeric targets; no class-based background | None |
+| Window regression | `sequence`, targets | Numeric targets; no class-based background | None |
 
 For genome-based training, the rows distinguish labels and background; both modes split by chromosome and require no table.
 
@@ -338,7 +338,7 @@ What does a scan write? `bridge scan --out PREFIX` writes the files below.
 - `PREFIX.bed` is six-column BED, `chrom, start, end, label, score×1000, .`, with 0-based, half-open coordinates.
 - `PREFIX.narrowPeak` contains the same calls in ENCODE narrowPeak format. It adds peak probability and summit offset from the start. For the UCSC browser, add `track type=narrowPeak` as the first line.
 - `PREFIX.tsv` has columns `chrom, start, end, label, score, mean_score, summit, length, nearest_gene, tss_distance, motifs`. `score` is the highest score and `mean_score` the mean within the call. `summit` is the 0-based position of the highest score. With `--genes`, `tss_distance` is the distance in bp to the nearest annotated gene start, zero inside the call, negative upstream and positive downstream. With `--motifs`, `motifs` lists motifs found in the call.
-- `PREFIX.json` contains calls, thresholds and how thresholds were set, including `called_fraction` per class. Scan statistics include bases, windows or chunks scored, elements and the soft-masked share of the sequence. The file also records the encoder specification.
+- `PREFIX.json` contains calls, thresholds and how thresholds were set, including `called_fraction` per class. Scan statistics include bases, windows or chunks scored, elements and, when soft-mask filtering is set, the soft-masked share of the sequence. The file also records the encoder specification.
 - `PREFIX.<label>.bedgraph`, requested with `--bedgraph`, gives per-bin probability.
 
 Multilabel detectors call each class independently, so classes can overlap. Regression detectors call no elements and write `PREFIX.<target>.bedgraph` for each target in the transformed training units.

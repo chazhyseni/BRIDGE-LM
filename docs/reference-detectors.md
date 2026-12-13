@@ -35,9 +35,9 @@ For threshold calibration, masking and adaptation, use the [scan recipes](usage.
 
 What models are available? `bridge detectors` lists 25 bundled detectors and `bridge combiners` lists two bundled combiners. Use a bundled name wherever a detector or combiner directory is accepted.
 
-The rows identify detector families, frozen or fine-tuned encoder configuration and hardware needs.
+The rows identify detector families, frozen or fine-tuned encoder configuration and recommended hardware. The models also run on a CPU, slowly.
 
-| Name | Family | Encoder configuration | Hardware |
+| Name | Family | Encoder configuration | Recommended hardware |
 | --- | --- | --- | --- |
 | `promoter-generator-ft`, `open_chromatin-generator-ft`, `enhancer-generator-ft` | fine-tuned | GENERator-v2 1.2B, layer 13, last token | GPU |
 | `*-generator-borzoi` | probe | frozen GENERator-v2 1.2B final layer, joined with Borzoi | GPU |
@@ -95,7 +95,7 @@ The rows distinguish required gene inputs and their interpretation.
 | Combiner | Input | Gene information |
 | --- | --- | --- |
 | `tss-genes` | predicted genes, GFF3 or GTF | one transcript per gene, with exons, coding sequence and 5′ UTR |
-| `tss-annotation` | curated annotation, GFF3 or GTF with transcript rows | 5′ end of every transcript |
+| `tss-annotation` | curated annotation, GFF3 or GTF | 5′ end of every transcript |
 
 Files from Helixer, AUGUSTUS, BRAKER, NCBI and Ensembl are read. The bundled gene-model combiner was trained on Helixer; AUGUSTUS without untranslated regions was also measured ([checks.md §3](checks.md#3-gene-models-from-another-predictor)). Accuracy with the other listed sources is not measured. Supply the whole assembly because genome-wide feature ranks affect scores; transcript selection, UTR inference and the derived feature inventory are defined in [methodology.md](methodology.md#gene-models-and-the-combiner).
 
@@ -109,7 +109,7 @@ Which species supply training data? Fine-tuned detectors and probes use differen
 
 ### Fine-tuned training panel
 
-How are fine-tuned training examples selected? Training draws up to 3,000 positive tiles per species and three uniformly sampled negative tiles per positive. Every tile is stored with up to 500 bp on either side ([`scripts/lattice/flank_tables.py`](../scripts/lattice/flank_tables.py)). Test megabases and a margin are excluded from training ([protocol.md](protocol.md#blocks-tiles-and-lattices)); budding yeast is tested whole and has no such exclusion.
+How are fine-tuned training examples selected? Training draws up to 3,000 positive tiles and up to 9,000 uniformly sampled negative tiles per species. Four negatives per positive are drawn before those caps, so the ratio is three per positive when both caps apply and four with fewer positives; small genomes with few negative tiles have fewer. Every tile is stored with up to 500 bp on either side ([`scripts/lattice/flank_tables.py`](../scripts/lattice/flank_tables.py)). Test megabases and a margin are excluded from training ([protocol.md](protocol.md#blocks-tiles-and-lattices)); budding yeast is tested whole and has no such exclusion.
 
 **Promoters:** the following species and assemblies supply EPDnew promoter collections ([EPDnew](https://epd.expasy.org)).
 

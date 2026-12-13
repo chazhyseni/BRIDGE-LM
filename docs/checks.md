@@ -52,7 +52,7 @@ Against the broader reference the loss shrinks to under 0.01, which supports the
 
 ## 3. Gene models from another predictor
 
-**Does the effect of gene models hold with another gene predictor? No. With AUGUSTUS gene models that lack untranslated regions, the combination is below the detector alone in ten of the fourteen species.**
+**Does the effect of gene models hold with another gene predictor? No. With AUGUSTUS gene models that lack untranslated regions, the combination is resolved below the detector alone in ten of the fourteen species.**
 
 All results with predicted genes in [results.md](results.md#3-gene-models-and-annotations) use Helixer. Here the bundled combiner, which was trained with Helixer's gene models, was given instead the gene models of AUGUSTUS 3.5.0. AUGUSTUS was run from the genome sequence alone, without modelling untranslated regions (`--UTR=off`), with the parameter set of the nearest species it provides. For the model organisms that parameter set was trained on the species' own genes, which favours AUGUSTUS there.
 
@@ -67,10 +67,10 @@ The first table gives, for the leave-one-out species and the independent test sp
 | Difference in AP for start sites | *Dimorphilus* | *Oikopleura* | *Klebsormidium* |
 | --- | ---: | ---: | ---: |
 | predicted gene start, AUGUSTUS minus Helixer | −0.19 | −0.06 | −0.05 |
-| detector with AUGUSTUS genes, minus detector | −0.03 | −0.03 | +0.05 |
-| detector with Helixer genes, minus detector | +0.01 | +0.03 | +0.12 |
+| detector with AUGUSTUS genes, minus detector | −0.03 | −0.03 | +0.04 |
+| detector with Helixer genes, minus detector | +0.01 | +0.03 | +0.11 |
 
-With AUGUSTUS genes the combination gained only in *Klebsormidium* (+0.05). It was not resolved in rat, zebrafish and worm, and it lost in the other ten species, by 0.01 to 0.10.
+With AUGUSTUS genes the combination gained only in *Klebsormidium* (+0.04). It was not resolved in rat, zebrafish and worm, and it lost in the other ten species, by 0.01 to 0.10.
 
 **Interpretation.** Without untranslated regions a predicted gene begins at its start codon, which can lie far from the transcription start site. Such gene models lower the result of a detector that already reads the flanks of each tile. Use a predictor that models untranslated regions, as Helixer does, or an annotation built with transcript evidence. A combiner trained on AUGUSTUS features was not tried.
 
@@ -84,7 +84,7 @@ A probe that joins the track model Borzoi to the language model finds accessible
 
 | Element | Positive tiles | Detector | Probe with Borzoi | Difference |
 | --- | ---: | ---: | ---: | ---: |
-| start sites | 229 | 0.73 | 0.62 | −0.117 (−0.160 to −0.070) |
+| start sites | 229 | 0.73 | 0.61 | −0.117 (−0.160 to −0.070) |
 | accessible, distal | 612 | 0.39 | 0.57 | +0.180 (+0.123 to +0.243) |
 | enhancer candidates | 3,132 | 0.52 | 0.48 | −0.038 (−0.085 to +0.003) |
 

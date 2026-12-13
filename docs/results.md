@@ -18,7 +18,7 @@ The table gives the average precision (AP) of the fine-tuned detectors, and in i
 
 | Element | Random | Leave-one-out species (8) | Independent test species (3) | Species absent from pre-training (3) |
 | --- | --- | --- | --- | --- |
-| start sites, detector | 0.002–0.24 | mean 0.66, range 0.30–0.92 | mean 0.71, range 0.50–0.92 | 0.73, 0.41, 0.23 |
+| start sites, detector | 0.002–0.24 | mean 0.66, range 0.30–0.92 | mean 0.71, range 0.50–0.92 | 0.73, 0.41, 0.22 |
 | start sites, detector with an annotation | 0.002–0.24 | mean 0.72 | mean 0.78 | 0.83, 0.56, 0.41 |
 | accessible chromatin, distal | 0.005–0.17 | mean 0.40, range 0.28–0.78 | 0.29, 0.03, 0.46 | 0.06, 0.24 in two species |
 | enhancer candidates, distal | 0.006–0.53 | 0.30–0.76 in seven species | 0.22 in cattle | not measured |
@@ -93,9 +93,9 @@ Each row of the table is one species, and each cell is the AP for start sites. *
 | *Nematostella* | 0.013 | 0.30 | 0.21 | 0.26 | 0.50 (0.46–0.56) | 0.59 (0.55–0.63) | 0.70 (0.67–0.74) |
 | *Candida* | 0.242 | 0.81 | 0.78 | 0.66 | 0.92 (0.91–0.94) | 0.91 (0.89–0.92) | 0.91 (0.90–0.92) |
 | **mean of three** |  | **0.44** | **0.43** | **0.46** | **0.71** | **0.72** | **0.78** |
-| *Dimorphilus* | 0.057 | 0.57 | 0.38 | 0.45 | 0.73 (0.71–0.75) | 0.74 (0.71–0.76) | 0.83 (0.81–0.85) |
-| *Oikopleura* | 0.068 | 0.37 | 0.19 | 0.25 | 0.41 (0.38–0.43) | 0.44 (0.41–0.47) | 0.56 (0.54–0.58) |
-| *Klebsormidium* | 0.023 | 0.32 | 0.15 | 0.06 | 0.23 (0.21–0.25) | 0.34 (0.32–0.36) | 0.41 (0.39–0.44) |
+| *Dimorphilus* | 0.057 | 0.57 | 0.38 | 0.45 | 0.73 (0.70–0.75) | 0.74 (0.71–0.76) | 0.83 (0.81–0.84) |
+| *Oikopleura* | 0.068 | 0.37 | 0.19 | 0.24 | 0.41 (0.38–0.43) | 0.44 (0.41–0.46) | 0.56 (0.54–0.58) |
+| *Klebsormidium* | 0.023 | 0.32 | 0.15 | 0.06 | 0.22 (0.20–0.25) | 0.34 (0.32–0.36) | 0.41 (0.39–0.44) |
 
 The detector is above the probe in every species. The table below gives the mean difference in AP for each group of species.
 
@@ -123,7 +123,7 @@ On the independent test species G+C content reaches 0.09, 0.01 and 0.21 in cattl
 
 **Where the detector is weakest.**
 
-- *Klebsormidium*, 0.23. The alga's nearest training species are flowering plants. The detector still reaches ten times the random level, and gene models add more here than in any other species (section 3).
+- *Klebsormidium*, 0.22. The alga's nearest training species are flowering plants. The detector still reaches ten times the random level, and gene models add more here than in any other species (section 3).
 - Worm, 0.30. The worm reference lists few start sites (7,120 in the genome). Of the worm tiles that hold an annotated start, 14% hold a reference start, against 52 to 81% in the other seven leave-one-out species: the test tiles hold 6,293 annotated starts and 1,402 reference starts. A predicted start that the reference lacks counts as an error, so the worm AP understates every method. The annotated start reaches only 0.12 there.
 - Zebrafish and *Oikopleura*, 0.45 and 0.41.
 
@@ -151,10 +151,10 @@ The combiners `tss-genes` and `tss-annotation` join the scores of the three dete
 Three qualifications apply.
 
 - **The cattle loss depends on the reference.** The cattle start sites come from liver alone. Scored against start clusters of six tissues, the loss from predicted genes shrinks to under 0.01 and no gain appears ([checks.md](checks.md#2-the-cattle-reference)).
-- **The gene predictor matters.** All results here use Helixer. With gene models from AUGUSTUS, run without untranslated regions, the combination is below the detector alone in ten of fourteen species ([checks.md](checks.md#3-gene-models-from-another-predictor)).
+- **The gene predictor matters.** All results here use Helixer. With gene models from AUGUSTUS, run without untranslated regions, the combination is resolved below the detector alone in ten of fourteen species ([checks.md](checks.md#3-gene-models-from-another-predictor)).
 - **The leave-one-out combiners are not fully independent of the tested species.** Each was trained on the tiles of the other seven species, and the detector scores of those training tiles come from detectors trained without the tile's own species but, for most, with the tested species. For example, the combiner tested on human was trained on mouse tiles, and the detector that scored those mouse tiles had been trained with human. The independent test species and the species absent from pre-training are free of this path.
 
-Across five training seeds of the combiner, the AP of one species varies by at most 0.04 (rat, 0.63 to 0.67). Adding the two probes to the combiner changes nothing: 0.000 (−0.003 to +0.003) on the leave-one-out species and +0.006 (−0.005 to +0.017) on the independent test species. Combining the three detectors with each other, without gene models, lowers the AP for start sites by 0.018.
+Across five training seeds of the combiner, the AP of one species varies by at most 0.04 (rat, 0.63 to 0.67). Adding the two probes to the combiner changes nothing: −0.0003 (−0.003 to +0.003) on the leave-one-out species and +0.006 (−0.005 to +0.017) on the independent test species. Combining the three detectors with each other, without gene models, lowers the AP for start sites by 0.018.
 
 **Recommendation.** With an annotation, use `tss-annotation`. Without one, use the promoter detector alone, and add predicted gene models only for a species far from every training species, from a predictor that models untranslated regions.
 
@@ -212,7 +212,7 @@ Each row is one species and each cell the AP on distal tiles. Three probes are c
 | cattle | 0.006 | 0.06 | 0.32 | 0.11 | 0.28 | 0.22 (0.16–0.28) |
 
 - **In zebrafish, worm and *Arabidopsis* the detector leads.** It is 0.10 to 0.25 above the best probe. In fly the two lattice probes are above it (0.76 and 0.77 against 0.71).
-- **In rat and cattle the probe with Borzoi leads.** This probe joins the same two encoders as the bundled `enhancer-generator-borzoi`. It is 0.11 above the detector in rat and 0.10 above it in cattle (+0.101, +0.030 to +0.164). In human it is level with the detector (0.53 against 0.52) and in mouse below it (0.46 against 0.53).
+- **In rat and cattle the probe with Borzoi leads.** This probe joins the same two encoders as the bundled `enhancer-generator-borzoi`. It is 0.10 above the detector in rat and 0.10 above it in cattle (+0.101, +0.030 to +0.164). In human it is level with the detector (0.53 against 0.52) and in mouse below it (0.46 against 0.53).
 - **In mouse the lattice probe with Borzoi leads.** It is 0.24 above the detector in mouse, a species Borzoi was trained on, and it was trained on candidate labels, unlike the probe with Borzoi.
 - **Over the seven leave-one-out species the detector and the lattice probe with Borzoi are level** (−0.019, −0.038 to +0.003, probe minus detector), and the detector is +0.122 (+0.104 to +0.137) above the lattice probe on the language model alone.
 - **Reading the flanks lowered the detector in human and fly.** It reaches 0.52 and 0.71 there, against 0.65 and 0.85 for a detector that reads the tile alone. These are the two species whose candidates cover the largest share of distal tiles (23% and 53%). In the other six species the flanks raise it by 0.05 to 0.33.
@@ -278,10 +278,10 @@ Two sets of reporter-tested sequences were scored ([protocol.md](protocol.md#rep
 
 | Score | Human elements | Mouse elements |
 | --- | ---: | ---: |
-| element length | 0.57 | 0.41 |
+| element length | 0.57 | 0.40 |
 | G+C | 0.58 | 0.52 |
 | enhancer detector | 0.62 (0.60–0.64) | 0.64 (0.61–0.67) |
-| probe on candidates, language model | 0.65 (0.63–0.67) | 0.67 (0.64–0.70) |
+| probe on candidates, language model | 0.65 (0.62–0.67) | 0.67 (0.64–0.69) |
 | the same, no mammal in training | 0.62 (0.60–0.64) | 0.62 (0.59–0.65) |
 
 **DeepSTARR.** Fly sequences of 249 bp, with activity measured in fly cells with a developmental and a housekeeping promoter. Each cell is the rank correlation of a score with measured activity, where 0 is random. The last three rows are a ridge regression (a regularised linear model) on the vectors of the frozen language model, fitted to the measured activity of other fly sequences and tested on the chromosome arm the data set holds out.
@@ -289,8 +289,8 @@ Two sets of reporter-tested sequences were scored ([protocol.md](protocol.md#rep
 | Score | Developmental promoter | Housekeeping promoter |
 | --- | ---: | ---: |
 | CpG observed/expected | 0.17 (0.16–0.18) | 0.22 (0.20–0.23) |
-| enhancer detector | 0.08 (0.06–0.09) | 0.07 (0.06–0.08) |
-| probe on candidates, language model | 0.22 (0.21–0.23) | 0.18 (0.17–0.20) |
+| enhancer detector | 0.08 (0.06–0.09) | 0.07 (0.05–0.08) |
+| probe on candidates, language model | 0.22 (0.21–0.23) | 0.18 (0.17–0.19) |
 | probe trained on activity, 1,000 sequences | 0.36 | 0.36 |
 | probe trained on activity, 10,000 sequences | 0.44 | 0.41 |
 | probe trained on activity, 100,000 sequences | 0.48 (0.47–0.49) | 0.43 (0.42–0.45) |
