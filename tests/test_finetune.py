@@ -26,13 +26,13 @@ class Block(torch.nn.Module):
     def __init__(self, dim):
         super().__init__()
         self.q_proj, self.k_proj, self.v_proj, self.o_proj = (torch.nn.Linear(dim, dim) for _ in range(4))
-        self.mix = torch.nn.Linear(dim, dim)
+        self.up_proj = torch.nn.Linear(dim, dim)
 
     def forward(self, h, mask):
         scores = self.q_proj(h) @ self.k_proj(h).transpose(1, 2) / h.shape[-1] ** 0.5
         scores = scores.masked_fill(mask[:, None, :] == 0, -1e4)
         h = h + self.o_proj(torch.softmax(scores, dim=-1) @ self.v_proj(h))
-        return h + torch.tanh(self.mix(h))
+        return h + torch.tanh(self.up_proj(h))
 
 
 class ToyModel(torch.nn.Module):
@@ -135,6 +135,7 @@ def test_finetuning_learns_what_a_frozen_probe_cannot(rng):
     few = np.where(np.arange(40) < 20, train[1][:40], -1)[:, None]
     short = finetune(toy(), train[0][:40], few, epochs=1, batch_size=2, rank=2)[3]
     assert short["steps"] == 10 and short["windows"] == 20 and np.isfinite(short["last_loss"])
+    assert not {"validation", "validation_windows", "best_step", "adapt"}.intersection(short)
 
 
 def test_registered_language_models_take_the_adapter_a_detector_names():
@@ -148,7 +149,83 @@ def test_registered_language_models_take_the_adapter_a_detector_names():
         build_encoder({"encoder": "hyenadna-tiny-1k", "flank": 100})
 
 
-def test_finetune_command_writes_a_detector_with_its_adapter(registered, rng, tmp_path, capsys):
+def test_selection_restores_the_best_adapter_and_head(rng, monkeypatch):
+    import bridge.finetune as ft
+
+    train, val = (spaced_pairs(n, rng) for n in (40, 20))
+    evaluate = ft._validate
+    snapshots = []
+
+    def descending_ap(encoder, head, sequences, targets, batch_size):
+        losses, ap = evaluate(encoder, head, sequences, targets, batch_size)
+        assert np.isfinite(losses).all() and ((np.array(ap) >= 0) & (np.array(ap) <= 1)).all()
+        snapshots.append((
+            {name: value.detach().cpu().clone() for name, value in encoder._model.named_parameters()
+             if value.requires_grad},
+            head.weight.detach().cpu().numpy().copy(), head.bias.detach().cpu().numpy().copy(), tuple(sequences),
+        ))
+        return losses, [1.0 / len(snapshots)]
+
+    monkeypatch.setattr(ft, "_validate", descending_ap)
+    encoder = toy(rc_average=True)
+    arrays, coef, intercept, record = finetune(
+        encoder, train[0], train[1][:, None], epochs=2, batch_size=8, rank=4, alpha=12, dropout=0,
+        select_best=True, validation=(val[0], val[1][:, None]))
+    assert [row["step"] for row in record["validation"]] == [3, 5, 8, 10]
+    assert [row["epoch"] for row in record["validation"]] == [0.6, 1.0, 1.6, 2.0]
+    assert all(np.isfinite(row["training_loss"]) for row in record["validation"])
+    assert record["best_step"] == 3 and record["validation_windows"] == 20
+    assert all(snapshot[3] == snapshots[0][3] for snapshot in snapshots)
+    np.testing.assert_array_equal(coef, snapshots[0][1])
+    np.testing.assert_array_equal(intercept, snapshots[0][2])
+    assert not np.array_equal(coef, snapshots[-1][1])
+    for path in {key.rpartition("|")[0] for key in arrays}:
+        np.testing.assert_array_equal(arrays[f"{path}|a"], (snapshots[0][0][f"{path}.a"] * 3).numpy().astype("f2"))
+        np.testing.assert_array_equal(arrays[f"{path}|b"], snapshots[0][0][f"{path}.b"].numpy().astype("f2"))
+
+
+def test_validation_sample_is_fixed_capped_and_has_both_classes():
+    from bridge.finetune import _validation_sample
+
+    sequences = [str(i) for i in range(5000)]
+    targets = np.zeros((5000, 2), dtype=np.float32)
+    targets[-1, 0], targets[-2, 1] = 1, 1
+    targets[:20, 1] = -1
+    sampled, wanted = _validation_sample(sequences, targets, 2, 17)
+    assert len(sampled) == 4000 and len(set(sampled)) == 4000
+    assert ((wanted == 1).any(axis=0) & (wanted == 0).any(axis=0)).all()
+    again, labels = _validation_sample(sequences, targets, 2, 17)
+    assert sampled == again
+    np.testing.assert_array_equal(wanted, labels)
+    assert sampled != _validation_sample(sequences, targets, 2, 18)[0]
+    with pytest.raises(ValueError, match="validation"):
+        _validation_sample(sequences, np.zeros((5000, 2)), 2, 17)
+    with pytest.raises(ValueError, match="validation"):
+        finetune(toy(), ["ACGT", "TGCA"], np.array([[0], [1]]), select_best=True)
+
+
+def test_validation_scores_each_output_without_unknown_labels(rng):
+    from bridge.finetune import _validate
+    from bridge.metrics import auprc
+
+    sequences, labels = spaced_pairs(12, rng)
+    targets = np.column_stack((labels, 1 - labels)).astype(np.float32)
+    targets[:4, 1] = -1
+    encoder = toy(rc_average=True)
+    head = torch.nn.Linear(encoder.dim, 2)
+    with torch.no_grad():
+        logits = head(torch.from_numpy(encoder.embed(sequences))).numpy()
+    losses, ap = _validate(encoder, head, sequences, targets, 4)
+    for col in range(2):
+        known = targets[:, col] >= 0
+        expected = torch.nn.functional.binary_cross_entropy_with_logits(
+            torch.from_numpy(logits[known, col]), torch.from_numpy(targets[known, col]))
+        assert losses[col] == pytest.approx(expected.item())
+        assert ap[col] == pytest.approx(auprc(targets[known, col], logits[known, col]))
+
+
+@pytest.mark.parametrize("adapt", ["attention", "all"])
+def test_finetune_command_writes_a_detector_with_its_adapter(registered, rng, tmp_path, capsys, adapt):
     rows = [spaced_pairs(n, rng) for n in (400, 150, 150)]
     table = datasets.Table([s for seqs, _ in rows for s in seqs],
                            [("pair" if y else "background") for _, labels in rows for y in labels], None,
@@ -156,18 +233,28 @@ def test_finetune_command_writes_a_detector_with_its_adapter(registered, rng, tm
     datasets.write_table(tmp_path / "t.csv", table)
     out = tmp_path / "detector"
     code = main(["finetune", "--encoder", "toy-lm", "--data", str(tmp_path / "t.csv"), "--out", str(out), "--epochs",
-                 "10", "--rank", "8", "--learning-rate", "0.01", "--bootstrap", "0", "--device", "cpu"])
+                 "10", "--rank", "8", "--alpha", "24", "--adapt", adapt, "--select-best",
+                 "--learning-rate", "0.01", "--bootstrap", "0", "--device", "cpu"])
     report = json.loads(capsys.readouterr().out)
     assert code == 0 and report["finetune"]["rank"] == 8 and (out / "adapter.npz").is_file()
     assert report["finetune"]["last_loss"] < report["finetune"]["first_loss"]  # what it learns is tested above
     probe = Probe.load(out)
     spec = probe.meta["encoder"]
     assert spec["adapter"] == "adapter.npz" and len(spec["adapter_sha256"]) == 64 and probe.meta["finetune"]["steps"]
+    record = probe.meta["finetune"]
+    assert record["alpha"] == 24 and len(record["validation"]) == 20
+    best = max(record["validation"], key=lambda row: np.mean(row["validation_ap"]))
+    assert record["best_step"] == best["step"]
+    with np.load(out / "adapter.npz") as arrays:
+        assert any("up_proj" in path for path in arrays) == (adapt == "all")
     assert (probe.mean == 0).all() and (probe.scale == 1).all() and set(probe.thresholds["pair"]) == {"call", "screen"}
     # the directory is the detector: moved elsewhere it loads its adapter and scores as when it was trained
     shutil.copytree(out, tmp_path / "moved")
     detector = Detector.load(tmp_path / "moved", device="cpu")
     assert detector.encoder.spec() == spec
+    original = Detector.load(out, device="cpu")
+    np.testing.assert_array_equal(detector.probe.predict_proba(detector.encoder.embed(rows[2][0])),
+                                  original.probe.predict_proba(original.encoder.embed(rows[2][0])))
     scores = detector.probe.predict_proba(detector.encoder.embed(rows[2][0]))[:, 1]
     assert auroc(rows[2][1] == 1, scores) == pytest.approx(report["metrics"]["test"]["classes"]["pair"]["auroc"])
     plain = build_encoder("toy-lm").embed(rows[2][0][:3])

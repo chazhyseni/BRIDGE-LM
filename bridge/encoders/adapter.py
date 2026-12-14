@@ -1,7 +1,7 @@
-"""Low-rank adapters (LoRA) on the attention projections of a language-model encoder.
+"""Low-rank adapters (LoRA) on language-model attention and optional MLP projections.
 
 Fine-tuning leaves the released weights untouched and trains, for every
-attention projection ``W``, two small matrices whose product is added to it:
+selected projection ``W``, two small matrices whose product is added to it:
 ``W + B A``. An adapter file holds these matrices. Loading it adds the
 products to the weights once, so an adapted encoder costs exactly what the
 released one costs, and the file is a few megabytes instead of a second copy
@@ -19,6 +19,7 @@ import torch
 
 #: Names under which the supported models keep the linear maps of their attention.
 PROJECTIONS = ("q_proj", "k_proj", "v_proj", "o_proj", "query", "key", "value")
+MLP_PROJECTIONS = ("gate_proj", "up_proj", "down_proj", "fc1", "fc2")
 
 
 class LoRA(torch.nn.Module):
@@ -34,20 +35,28 @@ class LoRA(torch.nn.Module):
         return self.base(x) + (self.dropout(x) @ self.a.T.to(x.dtype) @ self.b.T.to(x.dtype)) * self.scale
 
 
-def _projections(model: torch.nn.Module) -> dict[str, tuple[torch.nn.Module, str]]:
+def _projections(model: torch.nn.Module, adapt: str = "attention") -> dict[str, tuple[torch.nn.Module, str]]:
     found = {}
     for path, parent in model.named_modules():
         for name, child in parent.named_children():
-            if name in PROJECTIONS and isinstance(child, (torch.nn.Linear, LoRA)):
+            mlp = name in MLP_PROJECTIONS or (
+                name == "dense" and path.rsplit(".", 1)[-1] in ("intermediate", "output") and "attention" not in path
+            )
+            if (name in PROJECTIONS or (adapt == "all" and mlp)) and isinstance(child, (torch.nn.Linear, LoRA)):
                 found[f"{path}.{name}" if path else name] = (parent, name)
     return found
 
 
-def add_adapters(model: torch.nn.Module, rank: int = 16, alpha: float = 32.0, dropout: float = 0.05) -> list[Any]:
-    """Freeze ``model`` and wrap its attention projections; returns the trainable parameters."""
+def add_adapters(model: torch.nn.Module, rank: int = 16, alpha: float = 32.0, dropout: float = 0.05,
+                 adapt: str = "attention") -> list[Any]:
+    """Freeze ``model`` and wrap attention, or attention and MLP projections; return trainable parameters."""
+    if adapt not in ("attention", "all"):
+        raise ValueError("adapt must be 'attention' or 'all'")
+    if rank < 1 or not np.isfinite(alpha) or alpha <= 0:
+        raise ValueError("rank and alpha must be positive and finite")
     for parameter in model.parameters():
         parameter.requires_grad_(False)
-    projections = _projections(model)
+    projections = _projections(model, adapt)
     if not projections:
         raise ValueError("the model has no attention projections that an adapter could be attached to")
     trainable = []
@@ -61,7 +70,7 @@ def add_adapters(model: torch.nn.Module, rank: int = 16, alpha: float = 32.0, dr
 def take_adapters(model: torch.nn.Module) -> dict[str, np.ndarray]:
     """Put the released layers back and return what was trained: ``PATH|a`` and ``PATH|b`` with ``W += b a``."""
     arrays = {}
-    for path, (parent, name) in _projections(model).items():
+    for path, (parent, name) in _projections(model, "all").items():
         wrapped = getattr(parent, name)
         if isinstance(wrapped, LoRA):
             setattr(parent, name, wrapped.base)
@@ -72,7 +81,7 @@ def take_adapters(model: torch.nn.Module) -> dict[str, np.ndarray]:
 
 def merge(model: torch.nn.Module, arrays: dict[str, np.ndarray]) -> None:
     """Add the weight updates of an adapter to the projections of ``model``."""
-    projections = _projections(model)
+    projections = _projections(model, "all")
     paths = sorted({key.rpartition("|")[0] for key in arrays})
     unknown = [path for path in paths if path not in projections]
     if unknown or not paths:

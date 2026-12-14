@@ -7,6 +7,8 @@ species, then the detector scores every lattice tile of each held-out species (a
 usage: ft2_job.py DATA FOLD   env: FEATURES (comma list), SCORE (extra species to score), TAG (default ft2c),
        EPOCHS (default 3), SEED (default 0), TABLES (directory of the tables under DATA, default train2c/tables),
        FLANK (bp read on each side of a tile, default 500; 0 with TABLES=train2/tables reads the tile alone),
+       RANK (LoRA rank, default 16), ALPHA (LoRA alpha, default 32), ADAPT (attention or all, default attention),
+       SELECT_BEST=1 (score validation every half epoch and restore the best mean validation average precision),
        BRIDGE_BENCH_REPO (Hub dataset that holds the tables and receives the results),
        TRAINED=1 (score with the detector of this fold already on the Hub),
        SCORE_TAG (prefix of the score files, default TAG; set it when a fold detector scores a species whose
@@ -83,6 +85,11 @@ for feature in features:
         cmd += ["--encoder-option", "pooling=last", "--prevalence", "0.01"]
         cmd += ["--no-baseline", "--bootstrap", "0", "--epochs", os.environ.get("EPOCHS", "3"), "--out", str(out)]
         cmd += ["--seed", os.environ.get("SEED", "0")]
+        for variable, option in (("RANK", "--rank"), ("ALPHA", "--alpha"), ("ADAPT", "--adapt")):
+            if os.environ.get(variable):
+                cmd += [option, os.environ[variable]]
+        if os.environ.get("SELECT_BEST") == "1":
+            cmd.append("--select-best")
         if FLANK:  # the tables hold each tile with its flanks; the detector then scans 500 bp windows the same way
             cmd += ["--encoder-option", f"flank={FLANK}"]
         if test:

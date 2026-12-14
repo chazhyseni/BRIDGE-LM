@@ -137,6 +137,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--epochs", type=int, default=3, help="passes over the training windows (default: 3)")
     p.add_argument("--batch-size", type=int, default=32, help="windows per step (default: 32)")
     p.add_argument("--rank", type=int, default=16, help="rank of the weight updates (default: 16)")
+    p.add_argument("--alpha", type=float, default=32.0, help="scale numerator of the LoRA updates (default: 32)")
+    p.add_argument("--adapt", choices=("attention", "all"), default="attention",
+                   help="adapt attention projections only, or also MLP projections (default: attention)")
+    p.add_argument("--select-best", action="store_true",
+                   help="validate every half epoch and keep the highest mean validation average precision")
     p.add_argument("--learning-rate", type=float, default=2e-4, help="peak learning rate of the adapters")
     p.add_argument("--bootstrap", type=int, default=1000, help="bootstrap resamples for confidence intervals")
     p.add_argument("--no-baseline", action="store_true", help="skip the k-mer baseline comparison")
