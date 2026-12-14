@@ -74,7 +74,9 @@ The tiles of the first eleven species cover 20 or 45 blocks of 1 Mb placed at ra
 
 **Can the detector locate start sites in a species it was not trained on? Yes, in all fourteen, and better than any other method that uses the sequence alone.**
 
-![Average precision for transcription start sites per species: the detector alone and joined with gene models](figures/accuracy-start-sites.svg)
+![Share of the top-ranked windows that hold a true transcription start site, per species: the detector alone and joined with gene models](figures/accuracy-start-sites.svg)
+
+The figure shows the share of the top-ranked tiles that hold a start site, which is tabulated in [section 6](#6-what-the-top-ranked-windows-contain). The tables of this section give average precision.
 
 Each row of the table is one species, and each cell is the AP for start sites. **Annotated start** and **predicted gene start** score a tile by its closeness to the nearest transcript start of the curated annotation, or to the nearest 5′ end of a gene predicted by Helixer from the same sequence. The last two columns join the detectors with gene models and are the subject of section 3.
 
@@ -162,7 +164,9 @@ Across five training seeds of the combiner, the AP of one species varies by at m
 
 **Can the detector find accessible chromatin more than 1 kb from a gene start? In species with a relative in training it reaches an AP of 0.28 to 0.78. In a clade with none it fails. In mammals a probe with Borzoi is better.**
 
-![Average precision of the detectors for accessible chromatin and enhancer candidates away from gene starts, per species](figures/accuracy-distal.svg)
+![Share of the top-ranked windows that hold accessible chromatin or an enhancer candidate away from gene starts, per species: the detector beside G+C content](figures/accuracy-distal.svg)
+
+The figure shows the share of the top-ranked tiles that hold the element ([section 6](#6-what-the-top-ranked-windows-contain)). The table gives average precision.
 
 Each row is one species and each cell the AP on distal tiles. The distance to a gene start carries no information here, because every distal tile lies more than 1 kb from every start site.
 
@@ -267,6 +271,27 @@ The second table asks which candidates are found. Each cell is the share of enha
 | cattle | 0.24 (295) | 0.31 (146) | 0.58 (26) |
 
 A candidate recorded in more contexts is found more often in five of the six species. In fly, where half the tiles are candidates, it is not. **Interpretation:** a detector gives each window one score for all tissues. An element that is active in one tissue and silent elsewhere may carry little sequence signal that separates it from background. This was not tested by changing the labels.
+
+**Start sites, read the same way.** The N highest-scoring tiles are taken, N being the number of tiles with a reference start site, and each cell is the share of them that hold one. Annotation alone and predicted genes alone rank tiles by their distance to the nearest annotated or predicted transcript start. Intervals are 95% intervals from resampling blocks ([`scripts/lattice/ltop.py`](../scripts/lattice/ltop.py)).
+
+| Species | Random | Annotation alone | Predicted genes alone | Detector | With predicted genes | With annotation |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| human | 0.5% | 61% | 57% | 62% (59% to 66%) | 66% (62% to 70%) | 72% (68% to 76%) |
+| mouse | 0.4% | 63% | 48% | 63% (57% to 67%) | 61% (56% to 67%) | 73% (68% to 78%) |
+| rat | 0.2% | 62% | 40% | 64% (52% to 71%) | 65% (53% to 72%) | 73% (65% to 77%) |
+| zebrafish | 0.4% | 52% | 22% | 48% (42% to 53%) | 46% (40% to 51%) | 57% (51% to 63%) |
+| fruit fly | 5.7% | 81% | 76% | 70% (67% to 73%) | 77% (75% to 79%) | 81% (79% to 83%) |
+| nematode worm | 3.6% | 14% | 16% | 34% (32% to 36%) | 36% (34% to 39%) | 37% (34% to 39%) |
+| *Arabidopsis* | 11% | 60% | 78% | 84% (82% to 86%) | 84% (82% to 86%) | 82% (80% to 84%) |
+| budding yeast | 23% | 81% | 79% | 87% (86% to 87%) | 84% (83% to 85%) | 87% (86% to 87%) |
+| cattle | 0.2% | 22% | 36% | 63% (58% to 69%) | 64% (59% to 69%) | 67% (60% to 72%) |
+| sea anemone | 1.3% | 30% | 26% | 54% (49% to 57%) | 56% (53% to 59%) | 65% (62% to 68%) |
+| *Candida* yeast | 24% | 82% | 78% | 87% (86% to 88%) | 84% (83% to 85%) | 86% (84% to 87%) |
+| marine annelid | 5.7% | 57% | 40% | 66% (64% to 68%) | 67% (65% to 69%) | 76% (74% to 77%) |
+| tunicate | 6.8% | 39% | 23% | 43% (41% to 45%) | 46% (44% to 48%) | 56% (54% to 57%) |
+| green alga | 2.3% | 32% | 17% | 30% (28% to 32%) | 37% (35% to 39%) | 43% (41% to 45%) |
+
+Joined with an annotation, the detector has a higher share than the detector alone in eleven of the fourteen species and a higher share than the annotation alone in thirteen (not in fly, 81% against 81%).
 
 ## 7. Enhancer activity
 

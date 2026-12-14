@@ -1,7 +1,8 @@
 """Accuracy figures of the README and docs/results.md, drawn from the result files of scripts/lattice.
 
-Bars for the two result figures (average precision has a true zero, so bar length is the value), and a table of
-shaded cells for the encoder comparison, where the reader looks up one species and compares five models.
+Bars for the two result figures: the share of the top-ranked windows that hold a true element (scripts/lattice/
+ltop.py), which has a true zero, so bar length is the value. A table of shaded cells for the encoder comparison,
+where the reader looks up one species and compares the average precision of five models.
 
 BRIDGE_BENCH=<working directory> python scripts/figures/accuracy.py
 """
@@ -32,14 +33,11 @@ GROUPS = [
 PREDICTED = "#f2b279"  # detector joined with predicted gene models: the lighter of the two combiner colours
 BASELINE = "#aab3bd"  # G+C content alone
 BAR = 0.27  # height of one bar; a species takes one unit
-XLABEL = "average precision (1 = perfect ranking)"
+XLABEL = "share of the top-ranked windows that hold a true element"
 
 
 def load():
-    res = json.load(open(ROOT / "results.json"))
-    res.update(json.load(open(ROOT / "results_sealed.json")))
-    res.update(json.load(open(ROOT / "results_unseen.json")))
-    return res
+    return json.load(open(ROOT / "top_reading.json"))
 
 
 def layout(ax, species):
@@ -57,8 +55,8 @@ def layout(ax, species):
         top -= 0.25
     ax.set_yticks([y[s] for s in y], [S.species_label(s) for s in y])
     ax.set_ylim(top, 0)
-    ax.set_xlim(0, 1.0)
-    ax.set_xticks([0, 0.2, 0.4, 0.6, 0.8, 1.0])
+    ax.set_xlim(0, 100)
+    ax.set_xticks([0, 20, 40, 60, 80, 100], ["0%", "20%", "40%", "60%", "80%", "100%"])
     ax.grid(axis="x", color=S.LINE, lw=0.5, alpha=0.7)
     ax.set_axisbelow(True)
     ax.spines["left"].set_visible(False)
@@ -75,17 +73,17 @@ def bars(ax, y, series):
             continue
         at = y + first - k * BAR
         style = {"color": color} if not hatched else {"facecolor": S.PAPER, "edgecolor": color, "hatch": "////"}
-        ax.barh(at, rec["ap"], height=BAR * 0.86, lw=0.8, zorder=2, **style)
+        ax.barh(at, 100 * rec["top"], height=BAR * 0.86, lw=0.8, zorder=2, **style)
         if "lo" in rec:
-            ax.plot([rec["lo"], rec["hi"]], [at, at], color=S.INK, lw=0.9, zorder=3, solid_capstyle="butt")
-        chance = rec.get("prevalence", chance)
+            ax.plot([100 * rec["lo"], 100 * rec["hi"]], [at, at], color=S.INK, lw=0.9, zorder=3, solid_capstyle="butt")
+        chance = 100 * rec["prevalence"]
     if chance is not None:
         half = len(series) / 2 * BAR + 0.04
         ax.plot([chance, chance], [y - half, y + half], color=S.INK, lw=1.3, zorder=4)
 
 
 def random_key():
-    return Line2D([], [], color=S.INK, marker="|", ms=11, mew=1.3, ls="", label="what a random ranking scores")
+    return Line2D([], [], color=S.INK, marker="|", ms=11, mew=1.3, ls="", label="share expected from a random ranking")
 
 
 def interval_key():
@@ -109,7 +107,7 @@ def start_sites(res):
         ]
         bars(ax, y[sp], series)
     handles = [
-        Patch(color=S.DETECTOR, label="sequence detector alone"),
+        Patch(color=S.DETECTOR, label="BRIDGE-LM detector alone"),
         Patch(color=PREDICTED, label="detector joined with predicted gene models"),
         Patch(color=S.COMBINED, label="detector joined with an existing annotation"),
         random_key(),
@@ -118,8 +116,9 @@ def start_sites(res):
     fig.legend(handles=handles, loc="upper left", bbox_to_anchor=(0.02, 0.955), ncol=2, columnspacing=1.6)
     headline(
         fig,
-        "Start sites are found from sequence alone in all fourteen species.\n"
-        "An existing annotation raises accuracy in most; predicted gene models add less on average.",
+        "Of the windows the detector ranks highest, 30% to 87% hold a true start site; a random ranking\n"
+        "gives 0.2% to 24%. Joining the detector with an existing annotation raises this in eleven of "
+        "fourteen species.",
         0.02,
     )
     fig.subplots_adjust(top=0.865, left=0.2, right=0.97, bottom=0.07)
@@ -142,10 +141,8 @@ def distal(res):
         height = 0.8 * extent[title] / tallest
         ax = fig.add_axes([0.14 + 0.47 * k, 0.87 - height, 0.37, height])
         y, _ = layout(ax, species)
-        above = 0
         for sp in species:
             r = res[sp]
-            above += r[f"{target}|{DETECTOR}"]["ap"] > r[f"{target}|G+C"]["ap"]
             bars(ax, y[sp], [(r[f"{target}|G+C"], BASELINE, False), (r[f"{target}|{DETECTOR}"], S.DETECTOR, False)])
         ax.set_title(title, pad=6)
     handles = [
@@ -157,9 +154,9 @@ def distal(res):
     fig.legend(handles=handles, loc="lower left", bbox_to_anchor=(0.6, 0.12), ncol=1)
     headline(
         fig,
-        "More than 1 kb from a gene start, the detector ranks accessible chromatin better than G+C content\n"
-        "in eleven of thirteen species, and enhancer candidates in all eight. It fails in three species\n"
-        "far from the training species: near random in the sea anemone, below G+C in Candida and the tunicate.",
+        "More than 1 kb from a gene start, the detector's top-ranked windows hold accessible chromatin 3 to 62 times\n"
+        "as often as a random pick in twelve of thirteen species. It fails in the sea anemone, and the G+C content\n"
+        "of the window alone does better in Candida and the tunicate.",
         0.02,
     )
     S.save(fig, "accuracy-distal")
