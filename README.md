@@ -99,14 +99,17 @@ Accuracy was measured on fourteen species, and no detector or combiner was teste
 - **Independent test species** (three: cattle, a sea anemone, the yeast *Candida*): never in the training of a detector or combiner.
 - **Species absent from pre-training** (three: an annelid, a tunicate, a green alga): also new to the language model and the gene predictor that BRIDGE-LM builds on.
 
-The table gives **average precision**: 1 means every window with a true element is ranked above every window without one, and a random ranking scores the share of windows that hold an element. Distal means more than 1 kb from every gene start. Where a cell lists single species, the order is cattle, sea anemone, *Candida*, and annelid, tunicate, green alga.
+The table gives **average precision**. A value of 1 means every window that holds an element is ranked above every window that does not. A random ranking scores the share of windows that hold an element, between 0.002 and 0.53 here; the figures mark it for each species. "Distal" means more than 1 kb from every gene start.
 
-| Element | Random | Leave-one-out species | Independent test species | Species absent from pre-training |
+| Tested on | Start sites | Start sites, with an annotation | Accessible chromatin, distal | Enhancer candidates, distal |
 | --- | --- | --- | --- | --- |
-| start sites, detector | 0.002–0.24 | mean 0.66 | mean 0.71 | 0.73, 0.41, 0.22 |
-| start sites, detector with an annotation | 0.002–0.24 | mean 0.72 | mean 0.78 | 0.83, 0.56, 0.41 |
-| accessible chromatin, distal | 0.005–0.17 | mean 0.40 | 0.29, 0.03, 0.46 | 0.06, 0.24 (no data for the alga) |
-| enhancer candidates, distal | 0.006–0.53 | 0.30–0.76 | 0.22 (cattle) | not measured |
+| leave-one-out species, mean of eight | 0.66 | 0.72 | 0.40 | 0.53 (seven species) |
+| cattle | 0.70 | 0.72 | 0.29 | 0.22 |
+| sea anemone | 0.50 | 0.70 | 0.03 | no data |
+| *Candida* yeast | 0.92 | 0.91 | 0.46 | no data |
+| annelid | 0.73 | 0.83 | 0.06 | no data |
+| tunicate | 0.41 | 0.56 | 0.24 | no data |
+| green alga | 0.22 | 0.41 | no data | no data |
 
 ![Bar chart of average precision for transcription start sites in fourteen species: the sequence detector alone, joined with predicted gene models, and joined with an existing annotation, with the random level marked](docs/figures/accuracy-start-sites.svg)
 
@@ -115,13 +118,13 @@ The table gives **average precision**: 1 means every window with a true element 
 - **With an annotation, combine it with the detector.** The combination is more accurate than the annotated start sites alone in all fourteen species, and more accurate than the detector alone by 0.06 to 0.15 on average.
 - **Without one, use the detector alone in most genomes.** Predicted gene models add about 0.01 on average in the eleven species the gene predictor had seen. They helped in the sea anemone (0.50 to 0.59) and the alga (0.22 to 0.34), and they hurt in cattle (0.70 to 0.66). Use gene models that include untranslated regions.
 
-![Bar charts of average precision for accessible chromatin and enhancer candidates more than 1 kb from a gene start: G+C content alone, the sequence detector, and a probe that adds the Borzoi track model, with the random level marked](docs/figures/accuracy-distal.svg)
+![Bar charts of average precision for accessible chromatin and enhancer candidates more than 1 kb from a gene start, per species: the detector beside the G+C content of the window, with the random level marked](docs/figures/accuracy-distal.svg)
 
 **Accessible chromatin and enhancer candidates more than 1 kb from a gene start** (distal) are harder, and the average precision is lower.
 
 - **A low average precision still means strong enrichment.** These elements are rare. In cattle 0.5% of windows are accessible, and of the detector's top-ranked windows 33% are, sixty times the random share. In most species, though, more than half of the top-ranked windows are not labelled.
 - **What it misses are elements seen in few tissues.** In rat the detector finds 23% of the enhancer candidates recorded in two tissues or cell types and 70% of those recorded in five or more. One score per window cannot say in which tissue an element is active.
-- **In a mammal, use the detectors that add Borzoi** (`*-generator-borzoi`), except for enhancer candidates in human and mouse. The evidence comes from probes that join the same two encoders (purple bars), not from the bundled files. In rat, a mammal Borzoi was not trained on, probes that join the same two encoders reach 0.38 for accessible chromatin and 0.41 for enhancer candidates, against 0.28 and 0.30 for the fine-tuned detectors. In cattle they are level for accessible chromatin and 0.10 higher for enhancer candidates. Borzoi was trained on human and mouse, so its values for those two species (hatched bars) do not show what to expect in another mammal. For enhancer candidates in human and mouse the fine-tuned detector is as accurate or better (0.52 against 0.53 in human, 0.53 against 0.46 in mouse).
+- **In a mammal, add Borzoi.** Borzoi is a model trained to predict thousands of human and mouse assay tracks. The `*-generator-borzoi` detectors read the sequence with Borzoi as well as with the language model. In rat, which Borzoi was not trained on, this pairing scored 0.38 for accessible chromatin and 0.41 for enhancer candidates, against 0.28 and 0.30 for the fine-tuned detectors. In cattle it scored the same for accessible chromatin and 0.10 higher for enhancer candidates. These values come from the same pair of models refitted for the test, not from the bundled files. For enhancer candidates in human and mouse, keep the fine-tuned detector, which is as accurate or better there.
 - **In a clade with no species in training, do not rely on it.** In the sea anemone accessible chromatin is ranked close to random, and in *Candida* and the tunicate plain G+C content does better than the detector.
 
 Every result, with confidence intervals and the comparisons behind these statements: [docs/results.md](docs/results.md).

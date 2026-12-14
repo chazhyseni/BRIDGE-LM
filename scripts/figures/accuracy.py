@@ -85,7 +85,7 @@ def bars(ax, y, series):
 
 
 def random_key():
-    return Line2D([], [], color=S.INK, marker="|", ms=11, mew=1.3, ls="", label="random ranking")
+    return Line2D([], [], color=S.INK, marker="|", ms=11, mew=1.3, ls="", label="what a random ranking scores")
 
 
 def interval_key():
@@ -132,7 +132,6 @@ def distal(res):
         ("Enhancer candidates", "enh_distal", [s for s in LEAVE_ONE_OUT if s != "budding_yeast"] + ["cattle"]),
     ]
     fig = plt.figure(figsize=(10.4, 8.4))
-    probe = "probe l13+borzoi"
     extent = {}
     for title, _, species in panels:  # the height each panel needs, so that bars are equally thick in both
         probe_ax = fig.add_axes([0, 0, 0.1, 0.1])
@@ -140,32 +139,27 @@ def distal(res):
         probe_ax.remove()
     tallest = max(extent.values())
     for k, (title, target, species) in enumerate(panels):
-        height = 0.78 * extent[title] / tallest
-        ax = fig.add_axes([0.14 + 0.47 * k, 0.85 - height, 0.37, height])
+        height = 0.8 * extent[title] / tallest
+        ax = fig.add_axes([0.14 + 0.47 * k, 0.87 - height, 0.37, height])
         y, _ = layout(ax, species)
+        above = 0
         for sp in species:
             r = res[sp]
-            series = [
-                (r.get(f"{target}|G+C"), BASELINE, False),
-                (r[f"{target}|{DETECTOR}"], S.DETECTOR, False),
-                (r.get(f"{target}|{probe}"), S.TRACK, sp in EXPOSED),
-            ]
-            bars(ax, y[sp], series)
+            above += r[f"{target}|{DETECTOR}"]["ap"] > r[f"{target}|G+C"]["ap"]
+            bars(ax, y[sp], [(r[f"{target}|G+C"], BASELINE, False), (r[f"{target}|{DETECTOR}"], S.DETECTOR, False)])
         ax.set_title(title, pad=6)
     handles = [
-        Patch(color=BASELINE, label="G+C content alone"),
-        Patch(color=S.DETECTOR, label="sequence detector"),
-        Patch(color=S.TRACK, label="probe that adds the Borzoi track model"),
-        Patch(facecolor=S.PAPER, edgecolor=S.TRACK, hatch="////", label="the same, in a species Borzoi was trained on"),
+        Patch(color=S.DETECTOR, label="BRIDGE-LM detector"),
+        Patch(color=BASELINE, label="G+C content of the window, no model"),
         random_key(),
         interval_key(),
     ]
-    fig.legend(handles=handles, loc="lower left", bbox_to_anchor=(0.6, 0.09), ncol=1)
+    fig.legend(handles=handles, loc="lower left", bbox_to_anchor=(0.6, 0.12), ncol=1)
     headline(
         fig,
-        "More than 1 kb from a gene start, the detector beats G+C content in every species left out of\n"
-        "training and in cattle. It is near random in the sea anemone and below G+C content in Candida\n"
-        "and the tunicate. Adding the Borzoi track model helps in rat and, for enhancer candidates, in cattle.",
+        "More than 1 kb from a gene start, the detector ranks accessible chromatin better than G+C content\n"
+        "in eleven of thirteen species, and enhancer candidates in all eight. It fails in three species\n"
+        "far from the training species: near random in the sea anemone, below G+C in Candida and the tunicate.",
         0.02,
     )
     S.save(fig, "accuracy-distal")
