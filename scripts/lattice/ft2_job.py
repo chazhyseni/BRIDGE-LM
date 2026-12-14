@@ -143,6 +143,9 @@ for feature in features:
             print("FAILED", feature, fold, flush=True)
             continue
         meta = json.loads((out / "probe.json").read_text())
+        # a scan of a genome reads this geometry from the detector file, so it has to be the one trained on
+        assert meta["window"] == (TILE if FLANK else meta["window"]), meta["window"]
+        assert meta["encoder"].get("flank", 0) == FLANK, meta["encoder"]
         print(
             "TRAINED",
             feature,

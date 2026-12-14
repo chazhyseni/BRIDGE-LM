@@ -360,6 +360,21 @@ def test_a_detector_reads_the_flanks_of_each_window_it_scans(registered, rng, tm
     # the windows that begin 10 bp into each 40 bp piece see what their label was drawn from
     scores = detector.probe.predict_proba(encoder.embed_at(chromosome, [10 + 40 * i for i in range(6)], 20))[:, 1]
     assert ((scores > 0.5) == np.array([y == "marked" for y in rows[2][1][:6]])).all()
+    # the detector file records the scanned window, not the training rows with their flanks
+    meta = json.loads((out / "probe.json").read_text())
+    assert meta["window"] == 20 and meta["window_range"] == [20, 20] and meta["input_range"] == [40, 40]
+    assert meta["encoder"]["flank"] == 10
+    # an ordinary scan of a FASTA file scores 20 bp windows, each read with its flanks from the chromosome
+    (tmp_path / "c.fa").write_text(f">c\n{chromosome}\n")
+    assert main(["scan", "--model", str(out), "--fasta", str(tmp_path / "c.fa"), "--out", str(tmp_path / "scan"),
+                 "--stride", "20", "--bedgraph", "--device", "cpu"]) == 0
+    assert json.loads(capsys.readouterr().out)["bases"] == 240
+    track = np.zeros(12)
+    for line in open(tmp_path / "scan.marked.bedgraph"):
+        _, start, end, value = line.split()
+        track[int(start) // 20 : int(end) // 20] = float(value)
+    expected = detector.probe.predict_proba(encoder.embed_at(chromosome, list(range(0, 240, 20)), 20))[:, 1]
+    np.testing.assert_allclose(track, expected, atol=1e-4)
     result = scan_sequence(detector, chromosome, "c")
     assert result.stats["windows"] > 0
     # thresholds for a region are calibrated on windows with the flanks a scan of the region gives them

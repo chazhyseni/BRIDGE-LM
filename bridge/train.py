@@ -218,7 +218,7 @@ def train_window_probe(encoder: WindowEncoder, table: Table, classes: Sequence[s
         "mode": "window",
         "encoder": encoder.spec(),
         "window": window,
-        "window_range": [int(lengths.min()), int(lengths.max())],
+        "window_range": [int(lengths.min()), int(lengths.max())] if not encoder.flank else [window, window],
         "data_sha256": {split: digest(part.sequences, part.labels if task != "regression" else t[split].tolist())
                         for split, part in parts.items()},
         "leakage": {
@@ -229,6 +229,8 @@ def train_window_probe(encoder: WindowEncoder, table: Table, classes: Sequence[s
         "grouped_split": shared == 0,
         "groups_shared_between_splits": shared,
     }
+    if encoder.flank:  # the training rows hold each window with its flanks
+        meta["input_range"] = [int(lengths.min()), int(lengths.max())]
     if table.species is not None:
         meta["species"] = {split: sorted(set(part.species or [])) for split, part in parts.items()}
     return finish(probe, x, t, kmer, meta, n_boot, seed)
