@@ -227,11 +227,28 @@ A 2,000 bp flank is not bundled because start sites and the other species were n
 | Accessible chromatin | +0.022 (+0.009 to +0.036) | +0.022 (+0.007 to +0.033) | +0.046 (+0.021 to +0.069) |
 | Enhancer candidates | +0.035 (+0.024 to +0.046) | +0.098 (+0.056 to +0.147) | +0.015 (−0.007 to +0.039) |
 
-Longer-flank scoring takes three times as long. The 2,000 bp detectors were trained for 3 epochs and the 500 bp detectors for 2, so these gains cannot be attributed to the flank alone. They do not establish performance on unmeasured targets or species.
+Longer-flank scoring takes three times as long. The 2,000 bp detectors were trained for 3 epochs and the 500 bp detectors for 2, so these gains cannot be attributed to the flank alone, although two further epochs at 500 bp changed AP by less than 0.01 ([recipe changes](#do-recipe-or-table-changes-raise-distal-accuracy)). They do not establish performance on unmeasured targets or species.
 
 ### Would more training windows help?
 
 Larger training tables were not adopted because the measured changes showed no gain. In Genome tiles, using up to 30,000 positives per species instead of 3,000 supplied 3× the promoter examples and 8× the enhancer-candidate examples. On six species outside training, the fine-tuned detector's start-site AP changed by +0.001 (−0.006 to +0.008). Cattle enhancer-candidate AP changed by −0.014 (−0.040 to +0.008). In Sampled ranking, halving the training windows changed mean top-1% promoter precision from 0.38 to 0.36 and accessible-chromatin precision from 0.24 to 0.25. Those comparisons show little change at the tested data sizes, not that training data never matter.
+
+### Do recipe or table changes raise distal accuracy?
+
+No change tested raised distal accuracy in both test species, and three lowered it. Setting: **Genome tiles**. Each row is one detector trained without rat and *Arabidopsis*, with one change from the bundled recipe, and scored on the distal tiles of rat and cattle. Cells give the change in AP from a detector trained the same way without the change, with 95% intervals ([`scripts/lattice/lablate.py`](../scripts/lattice/lablate.py)). The baseline AP for accessible chromatin is 0.28 in rat and 0.29 in cattle.
+
+| Change, accessible chromatin | Rat | Cattle |
+| --- | ---: | ---: |
+| 4 epochs, keeping the state with the best validation AP | +0.006 (−0.002 to +0.015) | +0.004 (−0.009 to +0.018) |
+| Adapter rank 64 instead of 16 | −0.004 (−0.014 to +0.006) | −0.001 (−0.016 to +0.010) |
+| Adapters on the MLP layers as well as attention | +0.005 (−0.006 to +0.015) | −0.001 (−0.012 to +0.011) |
+| Training windows from distal tiles only | −0.012 (−0.022 to −0.001) | −0.043 (−0.066 to −0.022) |
+| Distal only, half the negatives matched to the G+C of the positives | −0.027 (−0.043 to −0.011) | −0.071 (−0.113 to −0.030) |
+| Vertebrate training species only | +0.016 (+0.008 to +0.024) | −0.012 (−0.026 to +0.004) |
+
+For enhancer candidates, G+C-matched negatives changed AP by +0.003 (−0.021 to +0.026) in rat and −0.065 (−0.119 to −0.014) in cattle, and vertebrate training species only by +0.005 (−0.002 to +0.011) and −0.002 (−0.026 to +0.020). The cattle enhancer baseline is the bundled detector, which was trained with *Arabidopsis*; the other baselines are the matching fold.
+
+The detector's score follows G+C content among unlabelled tiles (rank correlation 0.76 in rat), and it finds few accessible tiles of low G+C. Matching the negatives lowered that correlation to 0.63 and lowered AP, so G+C content is a signal the ranking needs at the genome's own share of positives, not only a shortcut. Adapter size, training length and checkpoint choice do not limit the detector at the present training tables. A run that combined vertebrate species only, distal tiles, matched negatives and 10,000 positives per species changed AP by −0.007 (−0.024 to +0.009) in rat and −0.059 (−0.101 to −0.018) in cattle.
 
 ## Which species should supply the labels?
 
@@ -408,3 +425,4 @@ The measurements establish comparisons, not the mechanisms behind them. These qu
 - What do the [young-L1 promoter calls](#should-repeats-be-filtered) represent? Their promoter activity and the reason for the signal are unknown.
 - Why does [fine-tuning](#fine-tuning-or-a-frozen-probe) improve promoters more than accessible chromatin?
 - Why do [flanks](#how-much-flanking-sequence) lower enhancer-candidate AP in human and fly?
+- What limits distal accuracy in mammals? The [recipe and table changes](#do-recipe-or-table-changes-raise-distal-accuracy) tested did not raise it. Labels kept per tissue, more related training species and track-model inputs are untested with fine-tuning.
