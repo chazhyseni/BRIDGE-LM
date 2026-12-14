@@ -227,7 +227,7 @@ A 2,000 bp flank is not bundled because start sites and the other species were n
 | Accessible chromatin | +0.022 (+0.009 to +0.036) | +0.022 (+0.007 to +0.033) | +0.046 (+0.021 to +0.069) |
 | Enhancer candidates | +0.035 (+0.024 to +0.046) | +0.098 (+0.056 to +0.147) | +0.015 (−0.007 to +0.039) |
 
-Longer-flank scoring takes three times as long. The gains do not establish performance on unmeasured targets or species.
+Longer-flank scoring takes three times as long. The 2,000 bp detectors were trained for 3 epochs and the 500 bp detectors for 2, so these gains cannot be attributed to the flank alone. They do not establish performance on unmeasured targets or species.
 
 ### Would more training windows help?
 
