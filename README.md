@@ -18,7 +18,7 @@ It learned what each element looks like from species in which the element has be
 
 How to read the numbers. In each test species the true elements are known from experiments. Suppose a species has 500 windows that hold a true start site. Take the 500 windows the detector scores highest and count how many are true: that percentage is the **top-ranked share**. The "random" column is what the same count gives when the windows are picked at random. It shows how rare the element is; it is not a result of the detector.
 
-Two details. Tiles tied at the cut share the remaining places, and the percentages are rounded. The same percentage of all true tiles is recovered, so the number can also be read as the share of true elements found at that cut.
+Two details. Tiles tied at the cut share the remaining places, and the percentages are rounded. The same percentage of all positively labelled test tiles is recovered at that cut. Both readings count tiles, not elements: a tile is labelled positive when it holds a reference start site or meets the coverage rule for the element ([label rules](docs/protocol.md#targets-and-label-rules)).
 
 Each species was tested with a detector fitted without its labels. These numbers rank non-overlapping 500 bp windows, called tiles; accuracy of whole-genome calls after merging was not measured.
 

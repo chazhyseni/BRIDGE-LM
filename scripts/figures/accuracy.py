@@ -31,9 +31,9 @@ GROUPS = [
 PREDICTED = "#f2b279"
 BASELINE = "#aab3bd"
 BAR = 0.25
-XLABEL = "share of the top-ranked tiles that are true elements"
+XLABEL = "share of the top-ranked tiles that experiments label positive"
 SELECTION = (
-    "Take as many top-scoring 500 bp tiles as there are tiles with true elements; a bar shows what share are true.\n"
+    "Take as many top-scoring 500 bp tiles as experiments label positive; a bar shows what share are positive.\n"
     "The black tick and the right-hand column show what a random pick would score."
 )
 
@@ -135,13 +135,13 @@ def start_sites(res):
 def distal(res):
     panels = [
         (
-            "Far from genes, 12% to 70% of the top-ranked tiles are accessible chromatin,\n"
+            "Far from gene starts, 12% to 70% of the top-ranked tiles are accessible chromatin,\n"
             "against 0.5% to 17% for a random pick. The sea anemone is the exception:\n"
             "2.2%, the random level.",
             "open_distal", LEAVE_ONE_OUT + INDEPENDENT + UNSEEN[:2],
         ),
         (
-            "Far from genes, 28% to 71% of the top-ranked tiles hold enhancer candidates;\n"
+            "Far from gene starts, 28% to 71% of the top-ranked tiles hold enhancer candidates;\n"
             "a random pick gives 0.6% to 53% in the eight species with data.",
             "enh_distal", [s for s in LEAVE_ONE_OUT if s != "budding_yeast"] + ["cattle"],
         ),
