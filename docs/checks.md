@@ -1,6 +1,6 @@
 # Checks on the main results
 
-Five checks on [results.md](results.md). Scores are average precision (AP) on scored 500 bp tiles, and intervals are 95% intervals from resampling genome blocks ([protocol.md](protocol.md#measures-and-uncertainty)). A difference is resolved when its interval excludes zero. These checks use several constructions: tile-only detector refits, the stored scores from flanked detector folds, and separately fitted probes or combiners. They are not all checks of the bundled files.
+Six checks on [results.md](results.md). Scores are average precision (AP) on scored 500 bp tiles, and intervals are 95% intervals from resampling genome blocks ([protocol.md](protocol.md#measures-and-uncertainty)). A difference is resolved when its interval excludes zero. These checks use several constructions: tile-only detector refits, the stored scores from flanked detector folds, and separately fitted probes or combiners. Only check 6 scores the bundled files as the package runs them.
 
 | Check | Conclusion it tests | Answer |
 | --- | --- | --- |
@@ -9,6 +9,7 @@ Five checks on [results.md](results.md). Scores are average precision (AP) on sc
 | [3. Gene models from another predictor](#3-gene-models-from-another-predictor) | portability of a Helixer-trained combiner to other gene models | substituting AUGUSTUS without untranslated regions lowers AP in ten species; this does not isolate untranslated regions |
 | [4. Borzoi on sequence it was not trained on](#4-borzoi-on-mouse-sequence-it-was-not-trained-on) | the reference-table probe with Borzoi leads for distal accessibility in human and mouse | the lead holds on tiles outside Borzoi training inputs, within its training species |
 | [5. AlphaGenome with its mouse setting](#5-alphagenome-with-its-mouse-setting) | sensitivity to AlphaGenome's organism setting | mean AP is not resolved upward for the mouse setting in lattice-trained probes, not the reference-table probes used in the main comparison |
+| [6. The bundled files through the scan path](#6-the-bundled-files-through-the-scan-path) | the stored scores describe what the bundled files give, and the bundled Borzoi detectors improve on the fine-tuned ones | the fine-tuned accessibility and enhancer files reproduce the stored scores; the Borzoi files are lower in cattle and not resolved elsewhere; start sites were not checked |
 
 ## 1. Training seed
 
@@ -107,3 +108,32 @@ AlphaGenome accepts a human or mouse organism setting. The main comparison uses 
 | enhancer candidates | +0.007 (−0.001 to +0.015) | −0.007 (−0.031 to +0.013) (cattle only) |
 
 None of the three means over the six cross-validation species is resolved; individual species can have resolved differences of either sign. On the independent test species the mouse-setting mean is 0.02 to 0.03 lower for start sites and distal accessibility. The enhancer comparison is cattle alone. These results do not establish that the mouse setting cannot help a particular species or the reference-table probe construction.
+
+## 6. The bundled files through the scan path
+
+**Do the bundled files, run as the package runs them, give the scores reported for them? And do the bundled Borzoi detectors improve on the fine-tuned ones? The fine-tuned accessibility and enhancer files reproduce the reported scores. The Borzoi files are lower than the fine-tuned files in cattle and not resolved from them in the sea anemone and *Candida*. The promoter files were not checked.**
+
+[`scripts/lattice/shipped_job.py`](../scripts/lattice/shipped_job.py) loads a bundled detector by name from the installed package and scores one 500 bp window at every tile position through the package's scan path, with context read from the whole chromosome and the package's default precision. [`scripts/lattice/lshipped.py`](../scripts/lattice/lshipped.py) evaluates the scores. Cattle, the sea anemone and *Candida* supplied no fitting labels to any bundled detector. An ordinary `bridge scan` also averages overlapping windows every 125 bp and merges calls; that is not measured here.
+
+The first table compares the scan path with the evaluation job's scores of the same weights, which the other pages report. The tile-score columns give the difference between the two scores of a tile.
+
+| Bundled detector | Species | Distal AP, scan path | Distal AP, evaluation job | Median tile-score difference | Largest | Rank correlation |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| `open_chromatin-generator-ft` | cattle | 0.290 | 0.290 | 0.00016 | 0.014 | 0.99999 |
+| `open_chromatin-generator-ft` | sea anemone | 0.030 | 0.030 | 0.00098 | 0.058 | 0.99997 |
+| `open_chromatin-generator-ft` | *Candida* | 0.461 | 0.460 | 0.00006 | 0.100 | 0.99999 |
+| `enhancer-generator-ft` | cattle | 0.218 | 0.218 | 0.00032 | 0.016 | 0.99998 |
+| `enhancer-generator-ft` | sea anemone | no reference | no reference | 0.00142 | 0.166 | 0.99995 |
+| `enhancer-generator-ft` | *Candida* | no reference | no reference | 0.00011 | 0.102 | 0.99994 |
+
+The second table compares two bundled files, both scored through the scan path on the same tiles. Cells give AP of the Borzoi file, AP of the fine-tuned file, and the difference with its 95% interval.
+
+| `*-generator-borzoi` against `*-generator-ft` | Cattle | Sea anemone | *Candida* |
+| --- | --- | --- | --- |
+| accessible chromatin, distal | 0.167, 0.290: −0.123 (−0.175 to −0.070) | 0.028, 0.030: −0.002 (−0.016 to +0.005) | 0.479, 0.461: +0.019 (−0.035 to +0.074) |
+| accessible chromatin, all tiles | 0.473, 0.618: −0.145 (−0.178 to −0.111) | 0.087, 0.154: −0.067 (−0.128 to −0.028) | 0.556, 0.543: +0.012 (−0.008 to +0.032) |
+| enhancer candidates, distal | 0.166, 0.218: −0.052 (−0.100 to −0.009) | no reference | no reference |
+
+On the cattle tiles the separately fitted probes of [results.md §4](results.md#4-accessible-chromatin-away-from-genes) and [§5](results.md#5-enhancer-candidates) that join GENERator layer 13 with Borzoi scored 0.300 for distal accessible chromatin and 0.320 for enhancer candidates. The bundled Borzoi files scored 0.167 and 0.166. The two constructions differ in GENERator layer and pooling, in the head and in how Borzoi is given its context, so results for those probes do not describe the bundled files.
+
+Not measured: the promoter detectors through the scan path, because the jobs reached their time limit first; the bundled `*-generator`, `*-dnabert2`, `*-kmer` and dense `*-borzoi` detectors on tiles; and any bundled file on a species outside its training panel other than these three.
