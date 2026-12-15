@@ -1,26 +1,26 @@
 # Checks on the main results
 
-Five questions that a reader of [results.md](results.md) could fairly ask about its conclusions, each answered by a separate measurement. Scores are average precision (AP) on 500 bp tiles, and intervals are 95% intervals from resampling blocks of the genome ([protocol.md](protocol.md#measures-and-uncertainty)). A difference is called resolved when its interval excludes zero.
+Five checks on [results.md](results.md). Scores are average precision (AP) on scored 500 bp tiles, and intervals are 95% intervals from resampling genome blocks ([protocol.md](protocol.md#measures-and-uncertainty)). A difference is resolved when its interval excludes zero. These checks use several constructions: tile-only detector refits, the stored scores from flanked detector folds, and separately fitted probes or combiners. They are not all checks of the bundled files.
 
 | Check | Conclusion it tests | Answer |
 | --- | --- | --- |
-| [1. Training seed](#1-training-seed) | every comparison between methods | the seed moves a score by about 0.01; not measured for the bundled detectors |
-| [2. The cattle reference](#2-the-cattle-reference) | predicted genes lowered the score in cattle | the loss comes from a reference built on one tissue |
-| [3. Gene models from another predictor](#3-gene-models-from-another-predictor) | what gene models add to the detector | it depends on the predictor: AUGUSTUS without untranslated regions lowers the score |
-| [4. Borzoi on sequence it was not trained on](#4-borzoi-on-mouse-sequence-it-was-not-trained-on) | a probe with Borzoi leads for accessible chromatin in mammals | the lead holds on regions Borzoi never trained on |
-| [5. AlphaGenome with its mouse setting](#5-alphagenome-with-its-mouse-setting) | AlphaGenome is below the detector outside mammals | the mouse setting is no better than the human one |
+| [1. Training seed](#1-training-seed) | variation between training runs | standard deviation is below 0.01 in ten of eleven tile-only detector rows; flanked detector seed variation was not measured |
+| [2. The cattle reference](#2-the-cattle-reference) | the predicted-gene combiner lowers AP in cattle | its loss is smaller with liver CAGE cluster midpoints filtered by overlap across six tissues; assay, coordinates and labels also change |
+| [3. Gene models from another predictor](#3-gene-models-from-another-predictor) | portability of a Helixer-trained combiner to other gene models | substituting AUGUSTUS without untranslated regions lowers AP in ten species; this does not isolate untranslated regions |
+| [4. Borzoi on sequence it was not trained on](#4-borzoi-on-mouse-sequence-it-was-not-trained-on) | the reference-table probe with Borzoi leads for distal accessibility in human and mouse | the lead holds on tiles outside Borzoi training inputs, within its training species |
+| [5. AlphaGenome with its mouse setting](#5-alphagenome-with-its-mouse-setting) | sensitivity to AlphaGenome's organism setting | mean AP is not resolved upward for the mouse setting in lattice-trained probes, not the reference-table probes used in the main comparison |
 
 ## 1. Training seed
 
 **Does a result depend on the random seed of training? By about 0.01 for detectors that read each tile alone. The bundled detectors, which also read the flanks, were not retrained with other seeds.**
 
-Detectors that read each tile without its flanks were trained five times with different seeds, on the same data and settings. They were scored on five of the six species that contributed no training data; the alga *Klebsormidium* was not included. Each row gives the AP of the first run, the lowest and highest AP of the five runs, and their standard deviation.
+Tile-only GENERator-v2 layer-13 last-token detectors were refitted five times with different seeds, using the same tile-training construction and two epochs. They differ from the reported flanked detectors in input geometry and weights. They were scored on five of the six species supplying no training labels; *Klebsormidium* was not included. Each row gives AP for seed 0, the lowest and highest AP of the five runs, and their sample standard deviation. The enhancer row uses the accessibility-selected atlas reference described in [results.md](results.md#5-enhancer-candidates).
 
 | Species | Element | First run | Range of five runs | Standard deviation |
 | --- | --- | ---: | ---: | ---: |
 | cattle | start sites | 0.568 | 0.535–0.572 | 0.015 |
 | cattle | accessible, distal | 0.241 | 0.238–0.253 | 0.007 |
-| cattle | enhancer candidates | 0.159 | 0.152–0.159 | 0.003 |
+| cattle | enhancer candidates, distal | 0.159 | 0.152–0.159 | 0.003 |
 | *Nematostella* | start sites | 0.292 | 0.292–0.312 | 0.008 |
 | *Nematostella* | accessible, distal | 0.026 | 0.026–0.027 | 0.001 |
 | *Candida* | start sites | 0.823 | 0.819–0.826 | 0.003 |
@@ -30,35 +30,35 @@ Detectors that read each tile without its flanks were trained five times with di
 | *Oikopleura* | start sites | 0.283 | 0.283–0.290 | 0.003 |
 | *Oikopleura* | accessible, distal | 0.214 | 0.204–0.214 | 0.004 |
 
-The standard deviation over seeds is below 0.01 in ten of the eleven rows. The exception is start sites in cattle, which has 166 positive tiles: there the five runs span 0.04. Differences of a few hundredths between methods on the independent test species, such as the loss from predicted genes in cattle and *Candida* ([results.md](results.md#3-gene-models-and-annotations)), are therefore of a size that a change of seed can produce, at least in detectors that read the tile alone.
+The sample standard deviation over seeds is below 0.01 in ten of the eleven rows. For cattle start sites, which have 166 positive tiles, the five runs span 0.037 AP. This does not measure how the flanked detectors, their paired-fold comparisons or their differences from combiners vary over seeds.
 
-Not measured: the seed of the bundled detectors, and the seed of the detectors scored on the leave-one-out species. The seed of the combiners was measured and is reported in [results.md](results.md#3-gene-models-and-annotations).
+Not measured: training-seed variation of the bundled flanked detectors and the flanked detectors refitted for the [cross-validation species](glossary.md#leave-one-out-species), each excluding the tested species and its fold partner. The separate combiner check holds detector scores fixed and varies individual tree-fitting seeds; the main results average three seeds ([results.md](results.md#3-gene-models-and-annotations)).
 
 ## 2. The cattle reference
 
-**Did predicted genes lower the score in cattle because the reference came from one tissue? Yes. Against start sites from six tissues the loss is under 0.01. No gain appears either.**
+**Does the cattle result change with another reference? Yes. Against liver CAGE cluster midpoints, optionally filtered by cross-tissue support, the predicted-gene combiner's loss is under 0.01 and no resolved gain appears. This does not establish that tissue coverage caused the original loss.**
 
-In cattle, adding predicted genes lowered the AP for start sites from 0.70 to 0.66. The cattle reference start sites come from liver alone. A gene start that is real but silent in liver therefore counts as an error, which penalises evidence from gene models. The same tiles were scored against start clusters measured by CAGE in six cattle tissues (BovReg). That reference is broader than the liver set. A cluster seen in a single tissue is not replicated, so the table also restricts the reference to clusters found in at least two, three or all six tissues. Each row is one definition of a positive tile.
+On the liver RAMPAGE reference, stored scores give AP 0.70 for the promoter detector and 0.66 for the predicted-gene combiner. The detector scores use bundled promoter weights; the combiner scores come from the three-seed fitting construction, not a reload of the bundled combiner file ([results.md](results.md#3-gene-models-and-annotations)). The alternate reference starts from liver BovReg CAGE clusters, assigns their interval midpoints as start positions, and counts same-strand cluster overlap in six tissues: liver, lung, spleen, cerebral cortex, hypothalamus and subcutaneous fat. Liver itself counts toward support. This is not the union of all clusters from six tissues, and overlap count is not within-tissue replication. The source track restricts clusters to annotated promoter coordinates, so it is not annotation-independent. Assay, start-coordinate definition, positive labels and the scored-tile count all differ from the primary reference.
 
 | Positive tiles | Number | Detector | With predicted genes, minus detector |
 | --- | ---: | ---: | ---: |
 | liver reference | 166 | 0.70 | −0.047 (−0.085 to −0.004) |
-| cluster in at least one of six tissues | 3,150 | 0.28 | −0.003 (−0.009 to +0.005) |
-| in at least two tissues | 2,085 | 0.33 | −0.007 (−0.015 to +0.001) |
-| in at least three tissues | 1,640 | 0.36 | −0.009 (−0.017 to −0.001) |
-| in all six tissues | 532 | 0.61 | +0.003 (−0.008 to +0.019) |
+| liver CAGE midpoint, at least one tissue overlap | 3,150 | 0.28 | −0.003 (−0.009 to +0.005) |
+| at least two tissue overlaps | 2,085 | 0.33 | −0.007 (−0.015 to +0.001) |
+| at least three tissue overlaps | 1,640 | 0.36 | −0.009 (−0.017 to −0.001) |
+| all six tissue overlaps | 532 | 0.61 | +0.003 (−0.008 to +0.019) |
 
-Against the broader reference the loss shrinks to under 0.01, which supports the explanation. It does not turn into a gain like the +0.09 in *Nematostella*: in cattle, predicted genes added nothing under either reference.
+The smaller loss under these alternate definitions establishes reference sensitivity, not an effect of adding tissues alone. The at-least-three-overlaps definition still has a resolved negative difference (−0.009, −0.017 to −0.001), while none of the alternate definitions gives a resolved gain.
 
 ## 3. Gene models from another predictor
 
-**Does the effect of gene models hold with another gene predictor? No. With AUGUSTUS gene models that lack untranslated regions, the combination is resolved below the detector alone in ten of the fourteen species.**
+**Does the Helixer-trained combiner work equally well with AUGUSTUS gene models? No. Substitution of AUGUSTUS models without untranslated regions puts it below the promoter detector in ten of fourteen species.**
 
-All results with predicted genes in [results.md](results.md#3-gene-models-and-annotations) use Helixer. Here the bundled combiner, which was trained with Helixer's gene models, was given instead the gene models of AUGUSTUS 3.5.0. AUGUSTUS was run from the genome sequence alone, without modelling untranslated regions (`--UTR=off`), with the parameter set of the nearest species it provides. For the model organisms that parameter set was trained on the species' own genes, which favours AUGUSTUS there.
+The main results use Helixer. Here the same combiner-fitting construction was trained on Helixer-derived features but given AUGUSTUS 3.5.0 features for the scored species. It is not a combiner refitted to AUGUSTUS, nor a direct score from reloading the bundled combiner file. The cross-validation trees omit the test species from fitting rows but use detector-score columns from folds that mostly included it; the detector scores for that test species exclude it and its fold partner ([combiner method](methodology.md#gene-models-and-the-combiner)). AUGUSTUS was run on genome sequence with `--UTR=off` and the parameter sets listed below. This changes predictor, parameter training and feature distribution together with untranslated-region coverage; none of those factors was isolated.
 
-The first table gives, for the leave-one-out species and the independent test species, the mean difference in AP across the species of the group with its 95% interval. The second gives the differences for each species absent from pre-training.
+The first table gives mean AP differences with 95% intervals for the cross-validation and independent test species. The second gives per-species differences for species absent from pre-training.
 
-| Difference in AP for start sites | Leave-one-out (8) | Independent (3) |
+| Difference in AP for start sites | Cross-validation (8) | Independent (3) |
 | --- | ---: | ---: |
 | predicted gene start, AUGUSTUS minus Helixer | −0.153 (−0.168 to −0.136) | −0.149 (−0.175 to −0.127) |
 | detector with AUGUSTUS genes, minus detector | −0.024 (−0.032 to −0.017) | −0.047 (−0.062 to −0.034) |
@@ -70,40 +70,40 @@ The first table gives, for the leave-one-out species and the independent test sp
 | detector with AUGUSTUS genes, minus detector | −0.03 | −0.03 | +0.04 |
 | detector with Helixer genes, minus detector | +0.01 | +0.03 | +0.11 |
 
-With AUGUSTUS genes the combination gained only in *Klebsormidium* (+0.04). It was not resolved in rat, zebrafish and worm, and it lost in the other ten species, by 0.01 to 0.10.
+The AUGUSTUS substitution gives a resolved gain only in *Klebsormidium* (+0.04). The difference is unresolved in rat, zebrafish and worm, and resolved downward in ten species, by 0.01 to 0.10.
 
-**Interpretation.** Without untranslated regions a predicted gene begins at its start codon, which can lie far from the transcription start site. Such gene models lower the result of a detector that already reads the flanks of each tile. Use a predictor that models untranslated regions, as Helixer does, or an annotation built with transcript evidence. A combiner trained on AUGUSTUS features was not tried.
+**Scope.** Without untranslated regions, AUGUSTUS gene boundaries need not match transcript starts. However, this comparison does not establish that untranslated regions caused the loss, or that every predictor with untranslated regions will help. It measures applying a Helixer-trained combiner construction to these AUGUSTUS outputs. A combiner trained on AUGUSTUS features and a controlled untranslated-region ablation were not tested.
 
 Parameter sets used: `human` for human, mouse, rat and cattle; `zebrafish`; `fly`; `caenorhabditis`; `arabidopsis`; `saccharomyces_cerevisiae_S288C`; `candida_albicans`; `nematostella_vectensis`; `Argopecten_irradians` (a scallop) for *Dimorphilus*; `ciona` for *Oikopleura*; `Physcomitrium_patens` (a moss) for *Klebsormidium*.
 
 ## 4. Borzoi on mouse sequence it was not trained on
 
-**Is the lead of the probe with Borzoi in mouse an effect of Borzoi having trained on the regions scored? No. For accessible chromatin the lead holds on regions Borzoi never trained on, in mouse and in human.**
+**Does the probe with Borzoi retain its distal-accessibility lead on held-out human and mouse tiles? Yes. This is a within-species region check, not cross-species transfer or a test of the bundled `*-generator-borzoi` detectors.**
 
-A probe that joins the track model Borzoi to the language model finds accessible chromatin in mouse far better than the detector ([results.md](results.md#4-accessible-chromatin-away-from-genes)). Borzoi was trained on mouse with one eighth of the genome held out. Thirty blocks of 1 Mb (60,000 tiles) were placed wholly inside that held-out part, away from every training input, and scored with a detector and probes that were trained without mouse labels.
+The reference-table probe joins frozen GENERator layer-13 last-token vectors to Borzoi outputs, unlike the final-layer mean-pooled GENERator component in the bundled combined detectors. Borzoi was trained on human and mouse assays, with one of eight genomic folds reserved for testing. Thirty 1 Mb mouse blocks were placed in that fold outside the expanded training intervals; 60,000 tile coordinates pass the check. The detector is the mouse/worm-excluding flanked refit; the probe excludes mouse alone and uses different reference-table training and validation splits ([results.md](results.md#1-what-was-tested)). The region check tests tile coordinates, not every surrounding base of the long context read by Borzoi.
 
 | Element | Positive tiles | Detector | Probe with Borzoi | Difference |
 | --- | ---: | ---: | ---: | ---: |
 | start sites | 229 | 0.73 | 0.61 | −0.117 (−0.160 to −0.070) |
 | accessible, distal | 612 | 0.39 | 0.57 | +0.180 (+0.123 to +0.243) |
-| enhancer candidates | 3,132 | 0.52 | 0.48 | −0.038 (−0.085 to +0.003) |
+| enhancer candidates, distal | 3,132 | 0.52 | 0.48 | −0.038 (−0.085 to +0.003) |
 
-On these regions the probe with Borzoi is 0.18 above the detector for accessible chromatin, 0.12 below it for start sites, and not resolved for enhancer candidates. Borzoi still saw the rest of the mouse genome, with its repeats and gene families. What this check rules out is memory of the regions scored.
+On these tiles the reference-table probe with Borzoi is 0.18 above the detector for distal accessibility, 0.12 below it for start sites, and unresolved for enhancer candidates. Borzoi saw other mouse regions and assays. The result shows that the accessibility lead persists after excluding tile coordinates overlapping training inputs; it does not rule out all training-sequence exposure or all forms of memorisation.
 
-The same holds in human. Of the 45 test blocks, 7 touch no training input of Borzoi (12,600 tiles). On them the probe with Borzoi exceeds the detector for distal accessible chromatin by +0.333 (+0.217 to +0.415), against +0.301 on all tiles. For enhancer candidates it is level with the detector (+0.032, −0.035 to +0.113).
+For human, 12,600 tiles within 7 of the 45 evaluation blocks pass the same coordinate check; this does not mean that all seven whole blocks are free of training overlap. On those tiles the probe with Borzoi exceeds the human/fly-excluding detector for distal accessibility by +0.333 (+0.217 to +0.415), against +0.301 on all tiles. For enhancer candidates the difference is unresolved (+0.032, −0.035 to +0.113). Both human and mouse remain species Borzoi was trained on. The human enhancer detector is the fold with the loss anomaly reported in [results.md](results.md#5-enhancer-candidates); the separate mouse enhancer reference uses registry labels.
 
-Far from mammals the track model brings no consistent gain. In *Dimorphilus* and *Oikopleura* the probe with Borzoi is below the detector by 0.23 and 0.12 for start sites. For distal accessible chromatin it differs from the detector by +0.057 (+0.020 to +0.104) in *Dimorphilus* and −0.064 (−0.076 to −0.049) in *Oikopleura*.
+In *Dimorphilus* and *Oikopleura* the reference-table probe with Borzoi is below the bundled promoter detector by 0.23 and 0.12 AP. For distal accessibility it differs from the bundled accessibility detector by +0.057 (+0.020 to +0.104) and −0.064 (−0.076 to −0.049), respectively. These two species do not support a claim about every non-mammalian clade.
 
 ## 5. AlphaGenome with its mouse setting
 
-**Would AlphaGenome do better outside human with its mouse setting? No. The mouse setting is no better on the leave-one-out species and slightly worse on the independent test species.**
+**Does AlphaGenome's mouse setting improve these lattice-trained probes on average? No resolved mean improvement was measured. This is not the probe construction used for the main AlphaGenome comparison.**
 
-AlphaGenome takes the organism as an input, human or mouse, and every other AlphaGenome number in these documents uses the human setting. Probes were trained on the vectors of each setting, on tiles of the other species, and compared. Human and mouse are left out, since AlphaGenome was trained on both. Each cell is the mean difference in AP, mouse setting minus human setting.
+AlphaGenome accepts a human or mouse organism setting. The main comparison uses human-setting embeddings with probes fitted to centred reference tables. This check instead fits probes to other species' lattice tiles for each setting, with a rotating validation species and the tested species alone excluded. It therefore measures the setting change within the lattice-trained construction, not the same change in the reference-table construction. Human and mouse test rows are omitted because AlphaGenome was trained on their assays, although they can supply probe fitting or validation tiles for other test species. Each cell is mean AP difference, mouse setting minus human setting. Enhancer rows use the accessibility-selected atlas reference in [results.md](results.md#5-enhancer-candidates), including budding yeast in the six-species mean.
 
-| Mouse setting minus human setting | Leave-one-out (6) | Independent (3) |
+| Mouse setting minus human setting | Cross-validation (6) | Independent (3) |
 | --- | ---: | ---: |
 | start sites | −0.005 (−0.014 to +0.010) | −0.021 (−0.040 to −0.003) |
 | accessible, distal | −0.002 (−0.011 to +0.006) | −0.028 (−0.038 to −0.016) |
 | enhancer candidates | +0.007 (−0.001 to +0.015) | −0.007 (−0.031 to +0.013) (cattle only) |
 
-No difference is resolved on the six leave-one-out species. On the independent test species the mouse setting is 0.02 to 0.03 lower for start sites and accessible chromatin.
+None of the three means over the six cross-validation species is resolved; individual species can have resolved differences of either sign. On the independent test species the mouse-setting mean is 0.02 to 0.03 lower for start sites and distal accessibility. The enhancer comparison is cattle alone. These results do not establish that the mouse setting cannot help a particular species or the reference-table probe construction.
