@@ -100,27 +100,27 @@ For mammals there are additional detectors that include Borzoi, a model trained 
 
 **What was scored.** The detector columns use GENERator-v2-1.2b at layer 13 with last-token pooling, 500 bp tiles, 500 bp flanks and two fine-tuning epochs. For the eight [cross-validation species](docs/glossary.md#cross-validation-species), each detector was refitted without the scored species and its fold partner. The other six species were scored with the same adapter and probe weights as the bundled `*-generator-ft` files. The evaluation job read padded-block substrings under GPU bfloat16 autocast. Run through the package's scan path at one window per tile, the bundled accessibility file gave the same average precision to within 0.001 in cattle, sea anemone and *Candida*, and the bundled enhancer file did so in cattle, the only one of the three with an enhancer reference; the promoter file was not checked this way ([check 6](docs/checks.md#6-the-bundled-files-through-the-scan-path)). Ordinary `bridge scan` also averages overlapping windows by default, which is not measured. The annotation column uses a combiner refitted without each cross-validation species, or on all eight for the other six, with ranks computed over the test lattice rather than a whole assembly. These are tile-ranking measurements, not accuracy measurements of merged BED calls from `bridge scan` or `bridge combine` ([scoring protocol](docs/protocol.md#blocks-tiles-and-lattices)).
 
-**How to read the table.** If there are 500 positive test tiles, take the 500 tiles ranked highest. A cell gives the share of those tiles labelled positive, and in brackets the share a random ranking would give. Ties at the cut share the remaining places. The same share of all positive tiles is recovered. Values are rounded. Start-site labels use reference starts; accessible-chromatin labels use ATAC-seq or DNase-seq; enhancer-candidate labels use chromatin catalogues with species-specific rules. "Distal" means more than 1 kb from every reference and annotated start. Ambiguous or ineligible tiles are excluded, so the random shares describe the evaluated tiles, not necessarily the whole genome ([label rules](docs/protocol.md#targets-and-label-rules)).
+**How to read the table.** If there are 500 positive test tiles, take the 500 tiles ranked highest. The bold number in a cell is the detector's result: the share of those tiles labelled positive. The number after "random" is what a random ranking would give, for comparison. Human distal accessible chromatin reads: 32% of the detector's top tiles are accessible, against 2.0% by chance. Ties at the cut share the remaining places. The same share of all positive tiles is recovered. Values are rounded. Start-site labels use reference starts; accessible-chromatin labels use ATAC-seq or DNase-seq; enhancer-candidate labels use chromatin catalogues with species-specific rules. "Distal" means more than 1 kb from every reference and annotated start. Ambiguous or ineligible tiles are excluded, so the random shares describe the evaluated tiles, not necessarily the whole genome ([label rules](docs/protocol.md#targets-and-label-rules)).
 
 | Species | Start sites | Start sites, with an annotation | Accessible chromatin, distal | Enhancer candidates, distal |
 | --- | --- | --- | --- | --- |
 | **Cross-validation species, each detector trained without its species and fold partner** | | | | |
-| human | 62% (0.5%) | 72% | 32% (2.0%) | 49% (23%) |
-| mouse | 63% (0.4%) | 73% | 40% (0.9%) | 51% (4.9%) |
-| rat | 64% (0.2%) | 73% | 32% (1.5%) | 34% (4.0%) |
-| zebrafish | 48% (0.4%) | 57% | 52% (8.6%) | 38% (3.9%) |
-| fruit fly | 70% (5.7%) | 81% | 41% (3.8%) | 71% (53%) |
-| nematode worm | 34% (3.6%) | 37% | 41% (2.3%) | 71% (22%) |
-| *Arabidopsis* | 84% (11%) | 82% | 70% (11%) | 51% (3.0%) |
-| budding yeast | 87% (23%) | 87% | 28% (1.2%) | no data |
+| human | **62%** (random 0.5%) | 72% | **32%** (random 2.0%) | **49%** (random 23%) |
+| mouse | **63%** (random 0.4%) | 73% | **40%** (random 0.9%) | **51%** (random 4.9%) |
+| rat | **64%** (random 0.2%) | 73% | **32%** (random 1.5%) | **34%** (random 4.0%) |
+| zebrafish | **48%** (random 0.4%) | 57% | **52%** (random 8.6%) | **38%** (random 3.9%) |
+| fruit fly | **70%** (random 5.7%) | 81% | **41%** (random 3.8%) | **71%** (random 53%) |
+| nematode worm | **34%** (random 3.6%) | 37% | **41%** (random 2.3%) | **71%** (random 22%) |
+| *Arabidopsis* | **84%** (random 11%) | 82% | **70%** (random 11%) | **51%** (random 3.0%) |
+| budding yeast | **87%** (random 23%) | 87% | **28%** (random 1.2%) | no data |
 | **Never in training** | | | | |
-| cattle | 63% (0.2%) | 67% | 33% (0.5%) | 28% (0.6%) |
-| sea anemone | 54% (1.3%) | 65% | 2.2% (2.2%) | no data |
-| *Candida* yeast | 87% (24%) | 86% | 43% (17%) | no data |
+| cattle | **63%** (random 0.2%) | 67% | **33%** (random 0.5%) | **28%** (random 0.6%) |
+| sea anemone | **54%** (random 1.3%) | 65% | **2.2%** (random 2.2%) | no data |
+| *Candida* yeast | **87%** (random 24%) | 86% | **43%** (random 17%) | no data |
 | **Additional test species outside detector training** | | | | |
-| marine annelid | 66% (5.7%) | 76% | 12% (0.5%) | no data |
-| tunicate | 43% (6.8%) | 56% | 27% (9.1%) | no data |
-| green alga | 30% (2.3%) | 43% | no data | no data |
+| marine annelid | **66%** (random 5.7%) | 76% | **12%** (random 0.5%) | no data |
+| tunicate | **43%** (random 6.8%) | 56% | **27%** (random 9.1%) | no data |
+| green alga | **30%** (random 2.3%) | 43% | no data | no data |
 
 The independent test species are cattle, sea anemone (*Nematostella*) and *Candida*. The additional species are the marine annelid *Dimorphilus*, tunicate *Oikopleura* and green alga *Klebsormidium*. Their nuclear-genome pre-training provenance and the limits of their independence from design choices are described in the [evaluation protocol](docs/protocol.md#species-absent-from-pre-training); they are not a blind estimate for every unrepresented clade.
 
