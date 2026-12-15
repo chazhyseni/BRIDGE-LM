@@ -26,9 +26,9 @@ UNSEEN = ["dimorphilus", "oikopleura", "klebsormidium"]  # nuclear genome absent
 DETECTOR = "fine-tuned, tile tables"
 EXPOSED = {"human", "mouse"}  # Borzoi and AlphaGenome were trained on assays of these two
 GROUPS = [
-    ("Left out of training, one species at a time", LEAVE_ONE_OUT),
+    ("Detector trained without the species and its fold partner", LEAVE_ONE_OUT),
     ("Never in training", INDEPENDENT),
-    ("Never in training, and new to the pre-trained models", UNSEEN),
+    ("Never in training: three additional species", UNSEEN),
 ]
 PREDICTED = "#f2b279"  # detector joined with predicted gene models: the lighter of the two combiner colours
 BASELINE = "#aab3bd"  # G+C content alone
@@ -221,7 +221,7 @@ def encoders():
         0.02,
         "Each cell is the average precision of one model in one species; darker is higher, and the highest value of "
         "a row is bold. A probe is a linear model on the frozen encoder.\n* The track model was trained on assays of "
-        "this species. Rows below the gap are species never in training. Values are computed on the tiles scored "
+        "this species. Rows below the gap are species never in detector training. Values are computed on the tiles scored "
         "with Evo 2,\nso they differ slightly from those in docs/results.md.",
         ha="left",
         va="bottom",
