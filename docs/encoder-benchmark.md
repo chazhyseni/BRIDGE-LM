@@ -1,10 +1,10 @@
 # Encoder comparison on the region benchmark
 
-This page compares frozen encoders for fitting a probe on labelled regions. GENERator plus Borzoi is the strongest starting comparison by mean AUROC in five of the six feature/background comparisons, while no single encoder leads in every species. For enhancer candidates against G+C-matched background, AlphaGenome's unrounded mean is 0.003 higher; both means round to 0.84 in the table. AlphaGenome reads 262,144 bp rather than its 131,072 bp default.
+This page compares frozen encoders for fitting a probe on labelled regions. Raw concatenation of GENERator and Borzoi has the highest mean AUROC in five of the six feature/background comparisons, while no single encoder leads in every species. For enhancer candidates against G+C-matched background, AlphaGenome's unrounded mean is 0.003 higher; both means round to 0.84 in the table. AlphaGenome reads 262,144 bp rather than its 131,072 bp default.
 
 ### What was scored
 
-Each row is a separately fitted frozen-encoder probe on sampled 500 bp tiles with promoter, accessible-chromatin or enhancer-candidate reference labels. Each fold leaves one species out for testing and another for validation; neither supplies probe-fitting labels. The panels contain 15 promoter species, 8 accessible-chromatin species and 6 enhancer-candidate species. These are sampled-region rankings, with G+C-matched and genomic backgrounds reported separately; whole-genome tile results are in [results.md](results.md).
+Each row is a separately fitted frozen-encoder probe on sampled 500 bp windows with promoter, accessible-chromatin or enhancer-candidate reference labels. Each fold leaves one species out for testing and another for validation; neither supplies probe-fitting labels. The panels contain 15 promoter species, 8 accessible-chromatin species and 6 enhancer-candidate species. These are sampled-region rankings, with G+C-matched and genomic backgrounds reported separately; whole-genome tile results are in [results.md](results.md).
 
 The encoders share the sampled regions and folds, while their context, pre-training and read-outs differ as listed under [Exact models and settings](#configurations-and-artifact-binding). This compares complete frozen representations, not an isolated effect of encoder choice at fixed context. Human and mouse supplied functional training tracks to the dense trunks; leaving them out of probe fitting does not make them unseen encoder-training species. Fine-tuned detector results use adapted weights and a different fitting procedure, and are outside these tables.
 
@@ -161,7 +161,7 @@ Mean AP differences can conceal species-specific losses: HyenaDNA tiny has a neg
 | `alphagenome` | +0.25 | 6 |
 | `generator-v2-1.2b+borzoi` | +0.23 | 6 |
 
-The mean and the species count answer different questions: a positive mean can coexist with losses in individual species. These AP differences compare G+C-matched sampled regions; the retained table does not specify AP prevalence. See the [region-benchmark protocol](protocol.md#sampled-ranking-and-region-benchmark) for its sampling construction.
+Rows give mean AP gain over the region-benchmark k-mer probe and the number of species with positive gain. See the [region-benchmark protocol](protocol.md#sampled-ranking-and-region-benchmark) for its sampling construction.
 
 ## Genomic background
 
@@ -293,11 +293,12 @@ The combined representation has the highest mean Pearson correlation between pre
 The combined row uses raw concatenation and the final-layer/mean GENERator construction. The bundled `openness-generator-borzoi` file and historical layer-13/last-token construction are distinct fitted models. For per-species AUROC and top-1% precision of representations also used by bundled frozen probes, see the [probe comparison](probe-results.md#accuracy-on-held-out-species). That displayed breakdown covers those representations, rather than every encoder in these tables.
 
 <a id="configurations-and-artifact-binding"></a>
+
 ## Exact models and settings
 
 All rows use frozen weights and a new probe fit for each test species. They share sampled regions and folds, while their read-outs and context differ. These are refits, not scores of bundled coefficients or whole-genome scan behavior. Bundled frozen files exclude rat and mouse from coefficient fitting, use rat for validation and mouse for testing; region-benchmark folds rotate the test and validation species.
 
-Window language models read only the scored tile, with `flank=0`. Their upstream maximum contexts in [encoders.md](encoders.md#window-encoders) are separate from these benchmark inputs. Mean pooling follows each encoder's special-token mask. RC average means the mean of separate forward and reverse-complement embeddings.
+Window language models read only the scored 500 bp window, with `flank=0`. Their upstream maximum contexts in [encoders.md](encoders.md#window-encoders) are separate from these benchmark inputs. Mean pooling follows each encoder's special-token mask. RC average means the mean of separate forward and reverse-complement embeddings.
 
 Each row below identifies the representation used in the results; exact checkpoint IDs and revisions are in the [provenance table](#exact-checkpoint-provenance).
 

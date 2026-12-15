@@ -19,6 +19,7 @@ The transfer question is how well these constructions locate elements from an as
 - [Scripts, versions and data sources](#scripts-versions-and-data-sources)
 
 <a id="permitted-inputs-and-baselines"></a>
+
 ## Prediction-time inputs and baselines
 
 The input tiers describe information supplied for prediction on the target genome, separately from data used to fit or pre-train a model. Functional assays from that species supply evaluation labels, not permitted prediction inputs. Comparisons use baselines from the same tier.
@@ -35,6 +36,7 @@ Sequence-only prediction uses the assembly; the two gene-informed modes add eith
 T0 probes are linear models fitted to fixed numerical representations, either 6-mer counts or vectors from an encoder whose weights stay fixed during probe fitting. The tier labels do not describe encoder pre-training or detector-fitting resources; those are recorded under [training and selection](#training-and-selection).
 
 <a id="tile-scores-are-not-scan-calls"></a>
+
 ### How benchmark scoring differs from a scan
 
 Benchmark scoring ranks individual tiles; `bridge scan` uses overlapping windows to call and merge supported regions.
@@ -87,6 +89,7 @@ Each group has its own fitting-label and design-selection history.
 | Species absent from pre-training | Annelid *Dimorphilus gyrociliatus*, tunicate *Oikopleura dioica*, alga *Klebsormidium nitens* | No BRIDGE-LM fitting labels | Results informed the flank choice |
 
 <a id="leave-one-out-species"></a>
+
 ### Cross-validation species
 
 Each cross-validation species has reference start sites and accessible-chromatin labels on one assembly. The eight species informed model and recipe choices; each detector excludes the scored species and its fold partner, while frozen probes exclude the scored species singly. [Combiner fitting](#training-and-selection) is non-nested.
@@ -119,6 +122,7 @@ Borzoi and Helixer results on species in their training or selection data measur
 Detector training also includes relatives of test species. Pig is a relative of cattle, and *Eutrema* is a relative of *Arabidopsis*. Budding yeast and four yeasts of its subphylum are relatives of *Candida*. No training species is closer to *Nematostella* than another animal phylum.
 
 <a id="blocks-tiles-and-lattices"></a>
+
 ## Evaluation tiles
 
 A species' **lattice** is its collection of evaluation tiles. Sampling uses random blocks for most chromosome assemblies, whole genomes for the two yeasts, and long sequences for scaffold assemblies. The lattice retains the genome's share of positive tiles without reweighting.
@@ -206,7 +210,7 @@ Reference-start agreement with annotation is lower in cattle and sea anemone tha
 | --- | ---: | ---: |
 | Cattle | 10,912 | 26% |
 | Sea anemone | 8,127 | 33% |
-| *Candida* | 5,176 | not measured |
+| *Candida* | 5,176 | not reported |
 
 The cattle reference covers liver only. Agreement is 54 to 83% in seven cross-validation species and 19% in *C. elegans*. This proximity test differs from both starts lying inside the same tile, reported in [results §2](results.md#2-transcription-start-sites).
 
@@ -361,12 +365,13 @@ The scripts below link each evaluation step to its implementation. Inline settin
 - **Measures:** `leval.py`, `base0.py`, `lres.py`, `lcompare.py`, `lpairs.py`, `lseeds.py`, `lreport.py`, `ldistal.py`, `ltop.py`, `lablate.py`, `lshipped.py` compute AP, block resamples, paired differences and seed spread for [results](results.md) and its [distal-score analysis](results.md#6-what-the-top-ranked-windows-contain).
 - **Independent test species:** `lsealed.py` evaluates [independent test species](results.md#1-what-was-tested); `unseen` selects species absent from pre-training.
 - **Borzoi held-out regions:** `lborzoi.py` and `lattice_build.py` with `HELD_OUT` select tiles outside Borzoi training regions. Mouse blocks lie inside held-out regions ([checks §4](checks.md#4-borzoi-on-mouse-sequence-it-was-not-trained-on)).
-- **Other encoders:** `lattice_job.py` with `PARTS=evo2` or `PARTS=alphagenome`, `lprobe.py`, `lenc.py` evaluate frozen Evo 2 and AlphaGenome ([design evidence](design-evidence.md#do-evo-2-and-alphagenome-help-on-genome-tiles)).
+- **Other encoders:** `lattice_job.py` with `PARTS=evo2` or `PARTS=alphagenome`, `lprobe.py`, `lenc.py` evaluate frozen Evo 2 and AlphaGenome ([design evidence](design-evidence-encoders.md#do-evo-2-and-alphagenome-help-on-genome-tiles)).
 - **Reporter sets:** `func_windows.py`, `func_job.py`, `func2_job.py`, `lfunc.py`, `lvista.py` prepare windows, run models and score VISTA and DeepSTARR.
 - **Activity probe:** `activity_job.py`, `lactivity.py` fit ridge regression on frozen vectors using measured fly activity ([results §7](results.md#7-enhancer-activity)).
 - **Reusable tables:** `export_dataset.py` exports training tables, labelled training-genome tiles and test tiles as Parquet.
 
 <a id="sampled-ranking-and-region-benchmark"></a>
+
 ### Sampled-reference ranking
 
 Sampled-reference comparisons of read-out, track features, training relatives and alternative encoders fit frozen-vector probes with a fixed AdamW recipe. Scores are reweighted to a common positive prevalence. This is separate from the package logistic-regression region benchmark below.
@@ -405,7 +410,7 @@ The region benchmark gives every encoder the same sampled regions and labelled w
 | Source assemblies | 17 | assemblies |
 | Regions containing a window | 5,101 | regions |
 | Positive windows per species and feature, maximum | 500 | windows |
-| G+C-matched background | not applicable | Up to as many windows as positives |
+| G+C-matched background, maximum | Same count as positive windows | windows per species and feature |
 | Uniform windows from sampled regions | 1,500 | windows |
 | Uniform windows for openness | 1,000 | windows |
 | Distinct windows in total | 84,611 | windows |

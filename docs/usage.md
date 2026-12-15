@@ -82,7 +82,7 @@ The three options control different quantities; choose the one that matches the 
 
 For the bundled single-element detectors, `--call-fraction Q` chooses the score at which roughly the highest-scoring share `Q` passes. Tied scores can increase that share. With mutually exclusive positive classes, each window or bin can take only one class, so the classes also compete for it.
 
-The example 0.01 is an exploratory cutoff, not an established optimum for your species. It specifies neither precision nor a share of bases. If the positive-window share is unknown, compare candidate sets at several stated fractions and retain the chosen cutoff with the results; this comparison alone cannot establish biological accuracy. Merging and length filters change base coverage, reported as `called_fraction`.
+The example 0.01 is an exploratory cutoff, not an established optimum for your species. It specifies neither precision nor a share of bases. Merging and length filters change base coverage, reported as `called_fraction`.
 
 Use `--prevalence P` only for a genome that scores like the validation species. The command prints recall and precision expected from that validation curve. `--prevalence` and `--call-fraction` are mutually exclusive; combining them is an error. `--threshold LABEL=S` overrides either method for the named class. Other classes use the selected calibration method, or stored thresholds when neither method is requested.
 
@@ -154,7 +154,7 @@ The eight cross-validation species used detectors refitted without the species a
 
 Scoring includes complete 500 bp tiles with at most 10% N, the unknown-base symbol. Missing tiles were not scored; they are not negative predictions.
 
-`--call-fraction Q`, default 0.01, selects a cutoff reached by the top share `Q` of scored tiles before merging. Ties can increase the passing share; final base coverage and precision are separate quantities. Choose `Q` with start-site coverage in mind, or compare stated exploratory cutoffs when it is unknown ([test coverage](results.md#1-what-was-tested)). Open the [combiner output files](#combiner-files) to inspect the result.
+`--call-fraction Q`, default 0.01, selects a cutoff reached by the top share `Q` of scored tiles before merging. Ties can increase the passing share; final base coverage and precision are separate quantities. Choose `Q` with start-site coverage in mind ([test coverage](results.md#1-what-was-tested)). Open the [combiner output files](#combiner-files) to inspect the result.
 
 ## Candidate enhancers
 
@@ -356,12 +356,11 @@ bridge crossval --encoder generator-v2-1.2b --encoder-option layer=13 --encoder-
 
 Each species is held out once. The remaining species fit the probe, with one used to tune regularisation and thresholds. The summary reports the mean, minimum and maximum across held-out species and the difference from a k-mer probe in the same folds. `--by group` instead holds out values of `group`, such as clades.
 
-For a fine-tuned detector, run once per held-out species `S`, using another species `V` for threshold selection. To test the geometry above, `promoters.tsv` must contain 1500 bp sequences from the species being split; preserve `flank=500` in every fold. This is an illustrative single-species-exclusion procedure with two epochs, not a reproduction of the paired-species benchmark.
+For a fine-tuned detector, run once per held-out species `S`, using another species `V` for threshold selection.
 
 ```bash
 bridge finetune --encoder generator-v2-1.2b --encoder-option layer=13 --encoder-option pooling=last \
-    --encoder-option flank=500 --epochs 2 --data promoters.tsv --val-species V --test-species S \
-    --prevalence 0.01 --no-baseline --out folds/S
+    --data promoters.tsv --val-species V --test-species S --prevalence 0.01 --no-baseline --out folds/S
 ```
 
 ### Measure called intervals
@@ -438,7 +437,7 @@ Whole-command scan/combine runtime and required GPU memory are not reported by t
 
 Those sections include sequence extraction and a full-precision check on 3,000 tiles. They exclude model loading, gene prediction, combiner feature preparation, rank calculation, tree prediction and final writing, and do not time default overlapping `bridge scan`.
 
-Before a large scan, validate the chosen encoder on your intended device and time a small region with `--regions` using the same model and options. This checks feasibility on your hardware; it does not supply a published whole-genome runtime. Keep the whole-assembly requirement for `bridge combine`, whose genome-wide ranks change on a subset.
+Runtime for another detector or genome is not established by the stored timing. Supply the whole assembly to `bridge combine`, because genome-wide ranks affect its scores.
 
 ## HTTP API
 

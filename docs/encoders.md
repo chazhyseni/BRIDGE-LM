@@ -4,9 +4,9 @@ This page helps you choose an encoder, install it and check its input limits, li
 
 ### What was scored
 
-The linked region benchmark fits separate frozen-encoder probes on 500 bp tiles using reference labels for promoters, accessible chromatin and enhancer candidates. Its panels contain 15 promoter species, 8 accessible-chromatin species and 6 enhancer-candidate species. Fine-tuned detectors, plant comparisons and genome-tile comparisons use the separate constructions linked below. The catalogue describes available encoders; the verification section records what ran, separately from biological accuracy and maximum-input capacity.
+The linked region benchmark fits separate frozen-encoder probes on 500 bp windows using reference labels for promoters, accessible chromatin and enhancer candidates. Its panels contain 15 promoter species, 8 accessible-chromatin species and 6 enhancer-candidate species. Fine-tuned detectors, plant comparisons and genome-tile comparisons use the separate constructions linked below. The catalogue describes available encoders; the verification section records what ran, separately from biological accuracy and maximum-input capacity.
 
-Minimum GPU memory and download sizes are not measured here. The named GPUs below are devices on which retained workloads ran or were submitted, not minimum-memory recommendations.
+Named GPUs establish only where retained benchmark embeddings were produced or a job was submitted; they do not establish maximum-length capacity or minimum memory.
 
 - [Choosing a mode and an encoder](#choosing-a-mode-and-an-encoder)
 - [Compatibility and resources](#compatibility-and-resources)
@@ -23,7 +23,7 @@ Use the measured construction for the task you want to reproduce, and compare it
 
 - **Fine-tuning:** the evaluated GENERator construction uses `layer=13`, `pooling=last` and a 500 bp flank. The frozen GENERator probe and the default encoder use different settings; see [detector fitting and evaluation scope](reference-detectors.md#training-data).
 - **Frozen window encoders:** use the [region-benchmark configurations](encoder-benchmark.md#configurations-and-artifact-binding) for a measured starting comparison. GENERator's row uses the final layer, mean pooling and no flank. For plants, use the separate measured [plant panel](design-evidence.md#taxon-matched-pre-training).
-- **Mammalian accessible chromatin and enhancer candidates:** the region benchmark includes human, mouse and rat. Its dense-trunk rows average vectors across each window. Whole-genome performance of bundled scans is measured separately; human and mouse supplied functional training tracks to those trunks.
+- **Mammalian accessible chromatin and enhancer candidates:** the region benchmark includes human, mouse and rat. Its dense-trunk rows average vectors across each window. Historical chromosome and region scans of bundled probes are measured separately; human and mouse supplied functional training tracks to those trunks.
 - **Whole-genome scans:** compare [measured scan timings](design-evidence.md#scan-cost) alongside [genome-tile accuracy](results.md). Dense encoders return many bins per input; `--regions` and `--screen` restrict the work of a window scan.
 - **Model size:** choose from tested configurations rather than parameter count.
 
@@ -217,7 +217,7 @@ Saved internal fields preserve the trained construction.
 | `adapter`, `adapter_sha256` | Fine-tuned window encoders | Adapter path and fingerprint written by `bridge finetune`, not set by hand |
 | `parts` | Combined encoders | Saved component specifications; names must match `WINDOW+DENSE` |
 
-Bundled fine-tuned GENERator detectors use layer 13, last-token pooling and a 500 bp flank; bundled frozen GENERator and GENERator–Borzoi probes instead use the final layer, mean pooling and no GENERator flank. These are different constructions. Last-token pooling reads the trailing separator after the causal input; see the [read-out evidence](design-evidence.md#which-layer-and-pooling) and [Evo 2 layer comparison](design-evidence.md#do-evo-2-and-alphagenome-help-on-genome-tiles). Training input must contain the scored window and both flanks; use the complete [flank-aware fine-tuning recipe](usage.md#fine-tune-a-detector).
+Bundled fine-tuned GENERator detectors use layer 13, last-token pooling and a 500 bp flank; bundled frozen GENERator and GENERator–Borzoi probes instead use the final layer, mean pooling and no GENERator flank. These are different constructions. Last-token pooling reads the trailing separator after the causal input; see the [read-out evidence](design-evidence-encoders.md#which-layer-and-pooling) and [Evo 2 layer comparison](design-evidence-encoders.md#do-evo-2-and-alphagenome-help-on-genome-tiles). Training input must contain the scored window and both flanks; use the complete [flank-aware fine-tuning recipe](usage.md#fine-tune-a-detector).
 
 `BRIDGE_EVO2_CHECKPOINT` and `BRIDGE_ALPHAGENOME_CHECKPOINT` relocate a stored local checkpoint on another machine without changing its recorded weight identity.
 
@@ -231,7 +231,7 @@ Without either flag, language-model encoders average both strands and dense trun
 
 `bridge validate <encoder>` loads an encoder and checks synthetic inputs, including output shape, finite values, determinism, batch independence, strand behavior, `N` handling and recovery of planted elements. Combined encoders additionally check positional ordering and agreement with their components. These are integration checks, not biological-accuracy tests.
 
-Completed embeddings, submitted jobs, device eligibility and synthetic validation answer different questions. The execution table shows which workloads have retained completion evidence. “not measured” means no retained measurement in this release, not a failed run or proof that no run occurred. Named GPUs establish the device for that workload, not maximum-length capacity or minimum memory.
+Use the execution table to distinguish completed embeddings, submitted jobs, device eligibility and synthetic validation. “not measured” records the absence of a retained measurement in this release; it leaves whether a run occurred or failed unknown. Named GPUs identify the device for that workload, while maximum-length capacity and minimum memory remain unmeasured.
 
 | Encoder | Completed benchmark embeddings: GPU | Submission only: GPU and workload |
 | --- | --- | --- |
@@ -271,7 +271,7 @@ Synthetic validation has a retained pass for one combined encoder, labelled CPU 
 | Caduceus and PlantCaduceus | not applicable: CUDA required by registry | not measured | not measured |
 | Evo 2 | not applicable: CUDA required by loader | not applicable | not measured |
 | AlphaGenome | not applicable: device selection unsupported by loader | not applicable | not measured |
-| `generator-v2-1.2b+borzoi` | not measured | not measured: saved pass has no recorded device | not measured: saved pass has no recorded device |
+| `generator-v2-1.2b+borzoi` | CPU or GPU under the component requirements | not measured: saved pass has no recorded device | not measured: saved pass has no recorded device |
 
 The A100 embedding receipts for GENERator 3B, Evo 2 and AlphaGenome record 80 GB devices. AlphaGenome's completed embeddings used 262,144 bp inputs; validation at 131,072 bp is not measured. A10G validation for GENERator 3B and A10G/A100 validation for DNABERT-2 are not measured. LucaOne's CPU completion and reported one-hour stop are not measured.
 
@@ -279,11 +279,10 @@ The cached window-embedding receipts record PyTorch 2.6.0 with CUDA 12.4, except
 
 ## Which encoder for which genome
 
-For a new labelled genome, start with `kmer` and compare learned encoders on held-out data for the target. For plants, use the [plant comparison](design-evidence.md#taxon-matched-pre-training) as the measured panel-specific evidence; for mammalian accessibility and enhancer candidates, consult the [frozen region benchmark](encoder-benchmark.md). For a whole-genome scan, choose from [genome-tile results](results.md) and [scan timings](design-evidence.md#scan-cost). The [assay-training comparison](design-evidence.md#what-does-assay-pre-training-contribute) and [additional genome-tile encoders](design-evidence.md#do-evo-2-and-alphagenome-help-on-genome-tiles) test their own constructions. Recommendations cover those measured panels, not every non-mammalian genome or an entire untested clade.
+For a new labelled genome, start with `kmer` and compare learned encoders on held-out data for the target. For plants, use the [plant comparison](design-evidence.md#taxon-matched-pre-training) as the measured panel-specific evidence; for mammalian accessibility and enhancer candidates, consult the [frozen region benchmark](encoder-benchmark.md). For a whole-genome scan, choose from [genome-tile results](results.md) and [scan timings](design-evidence.md#scan-cost). The [assay-training comparison](design-evidence-encoders.md#what-does-assay-pre-training-contribute) and [additional genome-tile encoders](design-evidence-encoders.md#do-evo-2-and-alphagenome-help-on-genome-tiles) test their own constructions. Recommendations cover those measured panels, not every non-mammalian genome or an entire untested clade.
 
 The bundled files have specific fitting exclusions: fine-tuned detectors exclude rat from coefficient fitting, while frozen probes exclude rat and mouse. Rat supplies validation data, and the frozen files record mouse as their test species; these are coefficient-fitting exclusions, with separate encoder pre-training exposure. See [fitting metadata](reference-detectors.md#training-data). Region-benchmark probes are separate refits for each left-out species. The [test-species inventory](results.md#1-what-was-tested) distinguishes the populations scored.
 
 ## References
 
 Model-specific checkpoint cards and source repositories are linked at the corresponding catalogue rows and training-data statements above. They establish upstream licensing and training scope, not BRIDGE-LM accuracy. BRIDGE-LM measurements are linked separately to their [region-benchmark configurations](encoder-benchmark.md#configurations-and-artifact-binding), [genome-tile evaluation](results.md) and [detector fitting metadata](reference-detectors.md#training-data).
-

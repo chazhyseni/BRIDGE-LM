@@ -2,29 +2,31 @@
 
 **Find transcription start sites, accessible chromatin and enhancer candidates in a genome that has no functional data.**
 
-Mapping these elements normally takes experiments in the species: CAGE for transcription starts, ATAC-seq for accessible chromatin, ChIP-seq for enhancer marks. BRIDGE-LM predicts them from the assembled genome sequence alone. It scores every 500 bp window of the genome and writes the high-scoring windows as BED intervals and score tracks that load into a genome browser.
+Mapping these elements normally takes experiments in the species: CAGE for transcription starts, ATAC-seq for accessible chromatin, ChIP-seq for enhancer marks. BRIDGE-LM predicts them from the assembled genome sequence alone. It scans the genome in 500 bp windows, merges the high-scoring stretches into candidate intervals, and writes them as BED files with score tracks that load into a genome browser.
 
 It learned what each element looks like from species in which the element has been mapped:
 
-| Element | What a high score means | Species it learned from |
+| Element | What a high score means | Number of species it learned from |
 | --- | --- | --- |
-| Transcription start sites | a transcript is likely to start in this window (the window, not the exact base) | 19 |
+| Transcription start sites | a transcript is likely to start somewhere in this window, rather than at a specified base | 19 |
 | Accessible chromatin | the DNA is likely to be open in ATAC-seq or DNase-seq | 17 |
 | Enhancer candidates | DNA away from gene starts that is likely to carry enhancer marks in chromatin assays; activity is not tested | 8 |
 
 ## How accurate it is
 
-**Start sites are found well above the random level in every species tested. Accessible chromatin and enhancer candidates far from genes are found less reliably, and in the sea anemone accessible chromatin is not found at all.**
+**Start sites are ranked well above the random level in every species tested. For accessible chromatin and enhancer candidates far from gene starts the result depends on the species, and in the sea anemone accessible chromatin far from gene starts is ranked no better than a random pick.**
 
 How to read the numbers. In each test species the true elements are known from experiments. Suppose a species has 500 windows that hold a true start site. Take the 500 windows the detector scores highest and count how many are true: that percentage is the **top-ranked share**. The "random" column is what the same count gives when the windows are picked at random. It shows how rare the element is; it is not a result of the detector.
 
-No species was tested with a detector that had seen its labels. Scores for whole-genome calls after merging were not measured; these numbers rank non-overlapping 500 bp windows, called tiles.
+Two details. Tiles tied at the cut share the remaining places, and the percentages are rounded. The same percentage of all true tiles is recovered, so the number can also be read as the share of true elements found at that cut.
+
+Each species was tested with a detector fitted without its labels. These numbers rank non-overlapping 500 bp windows, called tiles; accuracy of whole-genome calls after merging was not measured.
 
 ### Start sites
 
 In human, 62% of the detector's top-ranked tiles hold a true start site, where a random pick gives 0.5%. Adding an existing annotation raises this to 72%.
 
-| Species | Detector alone | Detector with an annotation | Random pick |
+| Species | Detector: top-ranked share | Detector with an annotation: top-ranked share | Random pick |
 | --- | --- | --- | --- |
 | human | 62% | 72% | 0.5% |
 | mouse | 63% | 73% | 0.4% |
@@ -41,11 +43,11 @@ In human, 62% of the detector's top-ranked tiles hold a true start site, where a
 | tunicate, *Oikopleura* | 43% | 56% | 6.8% |
 | green alga, *Klebsormidium* | 30% | 43% | 2.3% |
 
-### Elements far from genes
+### Elements far from gene starts
 
-"Distal" means more than 1 kb from every gene start. In human, 32% of the detector's top-ranked tiles are accessible chromatin, where a random pick gives 2.0%. In the sea anemone the detector does no better than a random pick.
+"Distal" means more than 1 kb from every reference and annotated transcription start. In human, 32% of the detector's top-ranked tiles are accessible chromatin, where a random pick gives 2.0%. In the sea anemone the detector does no better than a random pick.
 
-| Species | Accessible chromatin: detector | Accessible chromatin: random pick | Enhancer candidates: detector | Enhancer candidates: random pick |
+| Species | Accessible chromatin, detector: top-ranked share | Accessible chromatin, random pick | Enhancer candidates, detector: top-ranked share | Enhancer candidates, random pick |
 | --- | --- | --- | --- | --- |
 | human | 32% | 2.0% | 49% | 23% |
 | mouse | 40% | 0.9% | 51% | 4.9% |
@@ -64,16 +66,16 @@ In human, 62% of the detector's top-ranked tiles hold a true start site, where a
 
 **What was scored**
 
-- **Construction:** ranked 500 bp test tiles, using fine-tuned GENERator-v2 detectors and, for the annotation column, a start-site combiner. Merged calls from `bridge scan` and `bridge combine` were not measured.
-- **Species:** the first eight rows are [cross-validation species](docs/glossary.md#cross-validation-species), each scored by a detector trained without it and its fold partner. Cattle, sea anemone and *Candida* are the independent test species. The annelid, tunicate and alga are additional test species with [inferred nuclear-genome absence from pre-training](docs/protocol.md#species-absent-from-pre-training). These groups describe fitting exclusions and provenance, not blind estimates for every unrepresented clade or independence from all design choices.
+- **Construction:** ranked 500 bp test tiles, using GENERator-v2 detectors trained further on mapped elements; the annotation column adds a start-site combiner, which joins detector scores with gene information. The tests did not measure the accuracy of merged intervals written by `bridge scan` or `bridge combine`.
+- **Species:** the first eight rows are [cross-validation species](docs/glossary.md#cross-validation-species), each scored by a detector trained without it and its fold partner. Cattle, sea anemone and *Candida* are the independent test species. The annelid, tunicate and alga are additional test species with [inferred nuclear-genome absence from pre-training](docs/protocol.md#species-absent-from-pre-training). The groups record which fitting labels were withheld and what is known about pre-training exposure. They do not establish accuracy for every unrepresented clade or independence from all design choices.
 - **Labels:** reference transcript starts; ATAC-seq or DNase-seq accessibility; species-specific chromatin catalogues for enhancer candidates. Distal tiles are more than 1 kb from every reference and annotated start. Ambiguous or ineligible tiles are excluded, so random shares describe eligible test tiles, not necessarily the whole genome.
 
 <details>
 <summary>Exact scoring construction and comparison with package scanning</summary>
 
-The detector columns use GENERator-v2-1.2b at layer 13 with last-token pooling, 500 bp tiles, 500 bp flanks and two fine-tuning epochs. The other six species use the same adapter and probe weights as the bundled `*-generator-ft` files. The evaluation job read padded-block substrings under GPU bfloat16 autocast.
+The detector columns use GENERator-v2-1.2b at [layer 13 with last-token pooling](docs/glossary.md#read-out), 500 bp tiles, 500 bp flanks and two fine-tuning epochs, meaning two passes over the training examples. Cattle, sea anemone, *Candida*, marine annelid, tunicate and green alga use the same [adapter](docs/glossary.md#adapter) and [probe](docs/glossary.md#probe) weights as the bundled `*-generator-ft` files. The evaluation job read substrings from padded evaluation blocks under GPU bfloat16 autocast, a numerical-precision setting.
 
-Through the package's scanning implementation at one window per tile, the bundled accessibility file matched evaluation AP to within 0.001 in cattle, sea anemone and *Candida*. The bundled promoter file did so in sea anemone and *Candida*; it was not checked in cattle. The bundled enhancer file did so in cattle, the only one of these three with an enhancer reference. Default overlapping-window scanning remains unmeasured ([check 6](docs/checks.md#6-the-bundled-files-through-the-scan-path)).
+Average precision, AP, summarises the full ranking. Through the package's scanning implementation at one window per tile, the bundled accessibility file matched evaluation AP to within 0.001 in cattle, sea anemone and *Candida*. The bundled promoter file did so in sea anemone and *Candida*; it was not checked in cattle. The bundled enhancer file did so in cattle, the only one of these three with an enhancer reference. The default overlapping-window scan writes merged calls; its accuracy remains unmeasured ([check 6](docs/checks.md#6-the-bundled-files-through-the-scan-path)).
 
 The annotation combiner is refitted without each cross-validation species, or on all eight for the other six species. Its ranks are computed over the test lattice, the evaluated collection of tiles, rather than a whole assembly. See the [scoring protocol](docs/protocol.md#blocks-tiles-and-lattices) for construction and pre-training provenance.
 
@@ -88,7 +90,7 @@ The start-site figure shows ranking above random in all fourteen tested species,
 Start-site detector shares are about 4 to 350 times the random share. The weakest are green alga at 30% against random 2.3%, and nematode worm at 34% against random 3.6%.
 
 - **A curated annotation often improves ranking.** Its combiner raises top-ranked share in eleven of fourteen species, including sea anemone from 54% to 65% and green alga from 30% to 43%. In *Arabidopsis* and the two yeasts it lowers that share by at most 2.4 percentage points. It exceeds ranking by distance to an annotated start in thirteen species; that baseline gives 22% in cattle and 14% in the worm.
-- **Predicted gene models help less consistently.** Helixer-based combinations raise top-ranked share by about 7 points in fruit fly and green alga and lower it by about 3 in the two yeasts. Their mean AP gain is unresolved across cattle, sea anemone and *Candida*, but resolved across annelid, tunicate and alga. Here, “resolved” means the 95% interval excludes zero ([comparison](docs/results.md#3-gene-models-and-annotations)).
+- **Predicted gene models help less consistently.** Helixer-based combinations raise top-ranked share by about 7 points in fruit fly and green alga and lower it by about 3 in the two yeasts. Average precision, AP, summarises the full ranking. Their mean AP gain is unresolved across cattle, sea anemone and *Candida*, but resolved across annelid, tunicate and alga. Here, “resolved” means the 95% interval excludes zero ([comparison](docs/results.md#3-gene-models-and-annotations)).
 
 The distal-element figure shows how ranking depends on species and target, comparing each detector with G+C content and random ranking.
 
@@ -96,8 +98,8 @@ The distal-element figure shows how ranking depends on species and target, compa
 
 Accessible-chromatin detector shares are about 3 to 62 times random in twelve of thirteen species with data. These comparisons measure ranking variation, not its cause.
 
-- **Other reference labels do not validate the target label.** In human, 32% of the selected accessibility tiles match the accessibility reference. Counting accessibility, start-site or enhancer-candidate labels gives 57%; the extra labels do not establish accessibility, and the remaining tiles' biological status is unknown.
-- **Rat enhancer recovery is higher for labels seen in more assayed contexts.** The detector recovers 23% of enhancer-candidate tiles recorded in two tissues or cell types, compared with 70% of those recorded in five or more. This association does not explain every missed element. A tile's single score cannot identify its active tissue.
+- **Count each predicted target against its own reference.** In human, 32% of the selected accessibility tiles match the accessibility reference. Counting accessibility, start-site or enhancer-candidate labels gives 57%; the extra labels do not establish accessibility, and the remaining tiles' biological status is unknown.
+- **Rat enhancer recovery is higher for labels seen in more assayed contexts.** The detector recovers 23% of enhancer-candidate tiles recorded in two tissues or cell types, compared with 70% of those recorded in five or more. The causes of missed elements remain incompletely explained, and each tile has a single score shared across tissues rather than a tissue-specific activity prediction.
 - **Use the fine-tuned files before the bundled Borzoi alternatives.** In cattle, accessibility top-ranked shares are 26% for `open_chromatin-generator-borzoi` and 33% for `open_chromatin-generator-ft`; enhancer shares are 25% and 28%, respectively. Both AP differences are resolved. The Borzoi accessibility file is lower over all sea-anemone tiles, unresolved on its distal tiles, and unresolved against the fine-tuned file in *Candida* ([check 6](docs/checks.md#6-the-bundled-files-through-the-scan-path)).
 - **Accessibility needs particular care in sea anemone, *Candida* and tunicate.** Sea anemone gives 2.2% against random 2.2%. G+C content outperforms the detector in *Candida*, 60% against 43%, and tunicate, 31% against 27%.
 
@@ -112,17 +114,17 @@ Every result with its 95% interval, the comparisons behind these statements, and
 
 ## Which detector for which genome
 
-Start with the fine-tuned detector for your element and use the evidence column to judge how closely the measurements match your genome.
+If you have no GPU, use the CPU-only row. Otherwise, start with the fine-tuned detector for your element and use the evidence column to judge how closely the measurements match your genome.
 
 | Your situation | Action | Evidence scope |
 | --- | --- | --- |
 | human, mouse, rat or cattle | Run the fine-tuned scan commands below for the element you need | Named-species tile rankings above; other mammals have no measured target-species accuracy |
 | zebrafish, fruit fly, nematode worm or *Arabidopsis* | Run the fine-tuned scan commands below | Named-species tile rankings; other fish or clades are untested |
 | tested yeasts, sea anemone, marine annelid, tunicate or green alga | Start with `promoter-generator-ft`; inspect the accessibility results before trying `open_chromatin-generator-ft` | Enhancer ranking is not measured; accessibility has the failures and missing references shown above |
-| any untested genome, including an unlisted mammal or fish | Try the fine-tuned detectors as transfer candidates and retain the chosen cutoff with the output | Accuracy in your genome is not measured |
+| any untested genome, including an unlisted mammal or fish | Try the fine-tuned detectors as transfer candidates | Accuracy in your genome is not measured |
 | CPU only | Use `promoter-kmer`, `open_chromatin-kmer` or `enhancer-kmer` for the corresponding element | Composition baselines run without a GPU; accuracy in an arbitrary new genome is not measured |
 
-An annotation-based combiner improved start-site ranking in eleven of the fourteen species. The bundled `*-generator-borzoi` detectors are not recommended: the direct bundled-file comparison found lower accessibility and enhancer AP in cattle and no improvement elsewhere in sea anemone or *Candida*.
+An annotation-based combiner improved start-site ranking in eleven of the fourteen species. Start with the fine-tuned files rather than the bundled `*-generator-borzoi` alternatives: the direct bundled-file comparison found lower accessibility and enhancer AP in cattle, lower all-tile accessibility AP in sea anemone, and no resolved improvement in the other sea-anemone or *Candida* comparisons.
 
 `bridge detectors` lists all 25 detectors. The [detector catalogue](docs/reference-detectors.md#which-detector-for-which-genome) separates these starting choices from other experiments.
 
@@ -147,13 +149,13 @@ bridge scan --model enhancer-generator-ft       --fasta genome.fa --out calls/en
 
 For a CPU-only run, replace the model name with the corresponding `-kmer` name from the choice table.
 
-**Read `calls/promoter.tsv` first for start-site candidates; load `calls/promoter.bed` and the label-specific bedGraph track into a genome browser for this assembly.** The TSV lists coordinates and scores; BED holds called intervals; `--bedgraph` requests the per-bin score track. High scores rank candidates but do not establish precision in your species. See [output columns and score meaning](docs/usage.md#output-files).
+**Read `calls/promoter.tsv` first for start-site candidates; load `calls/promoter.bed` and `calls/promoter.<label>.bedgraph` into a genome browser for this assembly, replacing `<label>` with the predicted class name.** The TSV lists coordinates and scores; BED holds called intervals; `--bedgraph` requests a score track for the small genomic bins used by the scan. Precision is the share of called intervals matching a reference; high scores rank candidates rather than establishing that share in your species. See [output columns and score meaning](docs/usage.md#output-files).
 
-`--call-fraction` selects roughly that fraction of sampled windows by score, subject to ties and class competition. It specifies neither precision nor final base coverage. The example fractions are starting cutoffs, not measured optima for your genome. Inspect `called_fraction` in the JSON output even when no warning appears ([choosing thresholds](docs/usage.md#choose-thresholds)).
+`--call-fraction` selects roughly that fraction of sampled windows by score. Ties can increase the passing fraction; when positive classes are mutually exclusive, each window can receive only one class. The option specifies neither precision nor final base coverage. The example fractions are starting cutoffs, not measured optima for your genome. Open the scan's JSON file, for example `calls/promoter.json`, and inspect `called_fraction`, the share of scanned bases covered by final calls, even when no warning appears ([choosing thresholds](docs/usage.md#choose-thresholds)).
 
 ### Optional: add gene information for start sites
 
-**Use `--annotation` for a curated annotation, or `--genes` for sequence-predicted gene models.** No annotation is needed for the scans above. Predicted models, for example from [Helixer](https://github.com/weberlab-hhu/Helixer), gave no resolved mean AP gain in the three independent test species. Comparing two output sets without reference labels cannot establish which is more accurate.
+**Use `--annotation` for a curated annotation, or `--genes` for sequence-predicted gene models.** The scans above need no annotation. Predicted models, for example from [Helixer](https://github.com/weberlab-hhu/Helixer), gave no resolved mean AP gain in the three independent test species. Reference labels are needed to measure which of two output sets is more accurate.
 
 ```bash
 bridge combine --fasta genome.fa --annotation genes.gff3   --out calls/tss
@@ -181,7 +183,7 @@ bridge finetune --encoder generator-v2-1.2b --encoder-option layer=13 --encoder-
     --data elements.tsv --val-species sorghum --test-species maize --prevalence 0.01 --out models/mine
 ```
 
-`--prevalence 0.01` sets calling thresholds assuming 1% of windows hold the element; it is not a target accuracy or final base coverage.
+`--prevalence 0.01` chooses calling thresholds from the validation curve assuming that 1% of windows hold the element. The 1% is an assumed positive-window share, not a target accuracy or final base coverage.
 
 All commands, options and file formats: [docs/usage.md](docs/usage.md).
 
@@ -206,18 +208,19 @@ The detector was trained without human and fruit fly, and the combiner without f
 3. Both methods give a low score to a mapped start inside a predicted gene, far from its predicted start.
 4. Both scores are high where a gene is predicted to begin without a reference start inside the tile. This tile is near a mapped start and is excluded from start-site evaluation, not counted as an error.
 
-Average precision, on a scale from zero to one with higher better, is 0.752 for the detector and 0.830 for the combiner among eligible tiles here, compared with 0.756 and 0.831 over all fruit fly test tiles. AP summarises the full ranking, not top-ranked share or call precision. This is an illustrative region whose original selection procedure is unknown; the fixed stretch in the figure script does not establish its representativeness.
+Average precision, on a scale from zero to one with higher better, is 0.752 for the detector and 0.830 for the combiner among eligible tiles here, compared with 0.756 and 0.831 over all fruit fly test tiles. AP summarises the full ranking, not top-ranked share or call precision. The figure illustrates a fixed region whose original selection procedure is unknown, so its representativeness is not established.
 
 Additional mammalian detectors include Borzoi, a model trained on human and mouse assay tracks. See [how the components work](docs/methodology.md).
 
 <a id="what-it-cannot-do"></a>
+
 ## How to interpret candidates
 
 - **Enhancer output prioritises chromatin-labelled candidates.** Activity was tested separately on human and mouse sequences in transgenic mouse embryos: species-excluded enhancer refits achieved AUROC 0.619 and 0.638, respectively. AUROC measures ranking, with random at 0.5 and perfect at 1; these are not measurements of the bundled enhancer file ([results](docs/results.md#7-enhancer-activity)).
 - **Each window has one score across cell types.** The score does not identify the tissue in which an element is active.
 - **Transfer evidence covers the named species and settings.** Check the [training data](docs/reference-detectors.md#training-data), especially for accessibility; distance from training species alone does not explain every outcome.
 - **Accuracy measures reference agreement.** A genuine element absent from the stated references can count as an error.
-- **Start sites are the only target measured in all three additional test species.** Accessibility data exist for annelid and tunicate, with top-ranked shares of 12% and 27%; enhancer candidates were not measured in any of the three ([test coverage](docs/results.md#1-what-was-tested)).
+- **Start sites are the only target measured in all three additional test species.** Accessibility data exist for annelid and tunicate, with top-ranked shares of 12% and 27%; none of the three has an enhancer-candidate reference ([test coverage](docs/results.md#1-what-was-tested)).
 
 ## Documentation
 

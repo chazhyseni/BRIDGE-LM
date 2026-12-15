@@ -77,7 +77,7 @@ Scoring units and surrounding context have separate roles.
 
 <a id="flank"></a>**Flank.** A flank is sequence read on either side of a scored window to supply context. See [flank configuration](usage.md#fine-tune-a-detector).
 
-<a id="bin"></a>**Bin.** A bin is an interval assigned one vector by a dense encoder. Neighbouring bin vectors can be pooled before scoring. See [dense geometry](methodology.md#representations).
+<a id="bin"></a>**Bin.** A bin is a small genomic interval assigned an output score. A window-detector scan uses bins one stride wide and combines scores from covering windows; a dense encoder supplies one vector per output bin, with neighbouring vectors optionally pooled before scoring. See [scan bins](usage.md#control-how-calls-are-built) and [dense geometry](methodology.md#representations).
 
 <a id="core"></a>**Core.** The core is the central part of a dense encoder's input for which it returns bin vectors. Surrounding sequence supplies context. See [dense geometry](methodology.md#representations).
 
@@ -106,6 +106,7 @@ Scoring units and surrounding context have separate roles.
 <a id="screen"></a>**Screen.** A screen is a cheap first-pass window detector that filters the windows reaching the main detector. See [sequence selection](usage.md#choose-what-to-scan).
 
 <a id="training-and-evaluation-vocabulary"></a>
+
 ## Data splits and species groups
 
 These definitions name the step from which data were excluded.

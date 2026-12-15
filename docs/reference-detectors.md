@@ -16,7 +16,7 @@ Fine-tuned detectors learn labels on genome-wide tiles, each a 500 bp scored win
 
 ## Which detector for which genome
 
-Start with the target's fine-tuned detector where the tile tests support it; use the catalogue to find optional probe comparisons and CPU baselines. “Recommended” below means a starting point within the linked measurements, “alternative” means another supported input mode or a CPU baseline, and “comparison only” means that the evidence does not establish a deployment preference. A poor transfer result is marked “not recommended” for that species only.
+Start with the target's fine-tuned detector where the tile tests support it; use the catalogue to find optional probe comparisons and CPU baselines. “Recommended” below means a starting point within the linked measurements, “alternative” means another supported input mode or a CPU baseline, and “comparison only” means that the evidence does not establish a deployment preference.
 
 The choices below separate tile-ranking evidence from historical chromosome scans.
 
@@ -24,7 +24,7 @@ The choices below separate tile-ranking evidence from historical chromosome scan
 | --- | --- | --- |
 | Start sites, species in [the tile results](results.md#2-transcription-start-sites) | `promoter-generator-ft` | recommended starting point; per-species AP, using refits for cross-validation; compare gene inputs with [combiner AP differences](results.md#3-gene-models-and-annotations) |
 | Accessible chromatin, mouse | `open_chromatin-generator-borzoi` | comparison only; [historical chromosome-scan precision and recall](probe-results.md#scans-of-a-held-out-chromosome), with mouse excluded from probe fitting but included in Borzoi assay training |
-| Accessible chromatin, measured non-mammalian species | `open_chromatin-generator-ft` | recommended starting point in zebrafish, fruit fly, nematode worm *C. elegans*, thale cress *Arabidopsis* and budding yeast; [distal-tile AP](results.md#4-accessible-chromatin-away-from-genes); not recommended for the poor independent Candida result |
+| Accessible chromatin, measured non-mammalian species | `open_chromatin-generator-ft` | recommended starting point in zebrafish, fruit fly, nematode worm *C. elegans*, thale cress *Arabidopsis* and budding yeast; [distal-tile AP](results.md#4-accessible-chromatin-away-from-genes); the independent Candida result is poor |
 | Enhancer candidates, rat or cattle | `enhancer-generator-borzoi` | comparison only; the [historical candidate-AP comparison](results.md#5-enhancer-candidates) establishes no bundled winner because its encoder reading and head differ; see the [direct bundled-file check](checks.md#6-the-bundled-files-through-the-scan-path) |
 | Enhancer candidates, other measured species | `enhancer-generator-ft` | recommended starting point within the [per-species candidate AP](results.md#5-enhancer-candidates); rankings vary by species |
 | Any target, without a GPU | `promoter-kmer`, `open_chromatin-kmer`, `enhancer-kmer` | alternative CPU composition baselines; [probe measurements](probe-results.md#accuracy-on-held-out-species) use different training tables and do not measure an arbitrary genome |
@@ -41,7 +41,7 @@ The evidence families use the following configurations.
 
 Bundled probes have separate [ranking and chromosome-scan evidence](probe-results.md#accuracy-on-held-out-species), with any refitting or training-table changes identified there. Independent-test-species measurements exist for fine-tuned detectors and combiners; historical probe scores describe only their stated fitted models.
 
-For a phylum absent from the training panel, the sea-anemone results support start-site detection and comparison with a gene-model combiner. Accessible-chromatin transfer is poor there, and enhancer candidates were not measured; see [start sites](results.md#2-transcription-start-sites), [accessibility](results.md#4-accessible-chromatin-away-from-genes) and [enhancer candidates](results.md#5-enhancer-candidates).
+In the tested sea anemone, whose phylum is absent from the training panel, the results support start-site detection and comparison with a gene-model combiner. Accessible-chromatin transfer is poor there, and enhancer candidates were not measured. Accuracy in another unlisted phylum remains unmeasured; see [start sites](results.md#2-transcription-start-sites), [accessibility](results.md#4-accessible-chromatin-away-from-genes) and [enhancer candidates](results.md#5-enhancer-candidates).
 
 For threshold calibration, masking and adaptation, use the [scan recipes](usage.md#scan-a-genome) and [adaptation recipe](usage.md#adapt-a-detector).
 
@@ -58,7 +58,7 @@ These detectors read GENERator-v2 1.2B at layer 13 with last-token pooling, a ra
 | Loadable name | Element | Encoder and reading | Trained on | Measured where and by what | Status |
 | --- | --- | --- | --- | --- | --- |
 | `promoter-generator-ft` | start sites | fine-tuned GENERator, as above | tile-panel start-site labels | [transfer AP by species](results.md#2-transcription-start-sites); [scan-path check](checks.md#6-the-bundled-files-through-the-scan-path) in sea anemone and Candida; cattle scan path not measured | recommended starting point |
-| `open_chromatin-generator-ft` | accessible chromatin | fine-tuned GENERator, as above | tile-panel accessibility labels | [distal transfer AP](results.md#4-accessible-chromatin-away-from-genes); scan-path check in cattle, sea anemone and Candida | recommended starting point in the measured non-mammalian cross-validation species; not recommended for Candida transfer |
+| `open_chromatin-generator-ft` | accessible chromatin | fine-tuned GENERator, as above | tile-panel accessibility labels | [distal transfer AP](results.md#4-accessible-chromatin-away-from-genes); scan-path check in cattle, sea anemone and Candida | recommended starting point in the measured non-mammalian cross-validation species; the independent Candida result is poor |
 | `enhancer-generator-ft` | enhancer candidates | fine-tuned GENERator, as above | tile-panel candidate labels | [distal candidate AP](results.md#5-enhancer-candidates); scan-path AP in cattle; sea anemone and Candida have no reference | recommended starting point within per-species evidence |
 
 ### GENERator–Borzoi probes
@@ -266,4 +266,3 @@ Rebuild fine-tuned detector and combiner inputs with [the protocol scripts](prot
 python scripts/reference/build.py   --cache CACHE --out TABLES     # reference tables: downloads 22 GB of genomes
 python scripts/reference/regions.py --cache CACHE --out BENCH      # region benchmark
 ```
-

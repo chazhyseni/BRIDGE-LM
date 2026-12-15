@@ -192,7 +192,7 @@ def evaluation():
          "Random AP is close to the positive share. Equal scores share one threshold.", size=9)
     note(ax, 1, 10,
          "Most chromosome assemblies: 20 or 45 sampled 1 Mb blocks. Both yeasts: whole genomes.\n"
-         "Additional scaffold assemblies: qualifying sequences. Sampling schematic is not to scale.\n"
+         "Additional scaffold assemblies: every sequence of at least 100 kb.\n"
          "Top-ranked share is a different measure: labelled share among the N highest-scoring tiles,\n"
          "where N is the number of reference-positive tiles. Neither measure is merged BED-call precision.", size=9)
     note(ax, 1, 2,

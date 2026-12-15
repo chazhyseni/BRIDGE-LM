@@ -27,7 +27,7 @@ The bundled workflow separates sequence scoring, threshold selection and element
 
 | Step | What it does | Why it is used | Supporting evidence |
 | --- | --- | --- | --- |
-| Read sequence | Fine-tuned GENERator-v2 encoder and linear output model | Learn sequence features associated with each element's labels | [Read-out comparison](design-evidence.md#which-layer-and-pooling) |
+| Read sequence | Fine-tuned GENERator-v2 encoder and linear output model | Learn sequence features associated with each element's labels | [Read-out comparison](design-evidence-encoders.md#which-layer-and-pooling) |
 | Include flanks | Read sequence on either side of the scored tile | Supply context while keeping the scored coordinates fixed | [Flank comparison](design-evidence.md#how-much-flanking-sequence) |
 | Learn from genome tiles | Fit tiled labels with uniformly sampled negatives and a feature-specific species panel | Train on the window geometry encountered across a genome | [Training-table comparison](results.md#2-transcription-start-sites) |
 | Add gene information | Combine detector scores, sequence descriptors and gene positions | Use complementary evidence for start sites | [Combiner comparison](results.md#3-gene-models-and-annotations) |
@@ -43,7 +43,7 @@ The frozen centred-window read-out experiment improves mean start-site AP with t
 | Final layer, mean pooling | 0.32 |
 | Layer 13 with last-token pooling | 0.46 |
 
-The [three-species pilot](design-evidence.md#which-layer-and-pooling) tests fine-tuned read-outs separately. Frozen joined probes, including GENERator-v2 with Borzoi, were also tested. Their layer-13 last-token GENERator read-out and fitting recipe differ from bundled `*-generator-borzoi` probes, which use final-layer mean pooling. The threshold-transfer experiment used centred-window detectors. Each experiment's object and exclusions are recorded in the [protocol](protocol.md#training-and-selection).
+The [three-species pilot](design-evidence-encoders.md#which-layer-and-pooling) tests fine-tuned read-outs separately. Frozen joined probes, including GENERator-v2 with Borzoi, were also tested. Their layer-13 last-token GENERator read-out and fitting recipe differ from bundled `*-generator-borzoi` probes, which use final-layer mean pooling. The threshold-transfer experiment used centred-window detectors. Each experiment's object and exclusions are recorded in the [protocol](protocol.md#training-and-selection).
 
 ## Scope, inputs and outputs
 
@@ -80,6 +80,7 @@ Training sampling excludes tiles overlapping padded evaluation blocks, except fo
 The N filter applies to the central tile, not the extended sequence. [`flank=500`](results.md#2-transcription-start-sites) records the bundled context setting. The [detector catalogue](reference-detectors.md#training-data) lists species and label sources and gives sampling details.
 
 <a id="positives-and-background"></a>
+
 ### Building custom training tables
 
 `bridge make-dataset` extracts labelled windows and background from a genome and BED files. Its defaults serve custom centred-window training; they differ from the bundled tiled construction.
@@ -117,8 +118,8 @@ Dense models separate input length from output-bin width.
 
 | Dense geometry | Value | Unit or scope |
 | --- | ---: | --- |
-| Bin-width option | 32 | bp |
-| Bin-width option | 128 | bp |
+| Borzoi output-bin width | 32 | bp |
+| Enformer, AlphaGenome and default kmer-bins output-bin width | 128 | bp |
 | Input-length lower end | 131 | kb across Enformer, Borzoi and AlphaGenome |
 | Input-length upper end | 524 | kb across Enformer, Borzoi and AlphaGenome |
 
@@ -138,7 +139,7 @@ The bundled fine-tuned settings use an intermediate layer with last-token poolin
 | Read-out layer | 13 |
 | Pooling | Last token |
 
-The [read-out experiment](design-evidence.md#which-layer-and-pooling) supplies the supporting comparisons.
+The [read-out experiment](design-evidence-encoders.md#which-layer-and-pooling) supplies the supporting comparisons.
 
 ### Strands, ambiguous bases and pinned weights
 
@@ -156,11 +157,11 @@ Three fitting routes change different parts of the detector: a probe fits only t
 
 ### A probe on a frozen encoder
 
-`bridge train` fits a regularised linear model on fixed encoder features. Classification uses logistic regression and quantitative targets use ridge regression. Features are standardised with the training mean and standard deviation.
+`bridge train` fits a regularised linear model on fixed encoder features. Classification uses L2-regularised logistic regression and quantitative targets use ridge regression. Features are standardised with the training mean and standard deviation.
 
-Classification selects the regularisation strength by validation log loss, without class re-weighting; validation also supplies thresholds.
+Classification selects regularisation by validation log loss, without class re-weighting; validation also supplies thresholds. The candidates below use `C`, the inverse regularisation strength, so smaller values impose a stronger penalty.
 
-| Logistic-regression candidate | C |
+| Logistic-regression candidate | Inverse regularisation strength, C |
 | --- | ---: |
 | Candidate strength | 0.01 |
 | Candidate strength | 0.1 |
@@ -213,6 +214,7 @@ A classification detector returns a probability score per window; a scan compare
 Prevalence π is the share of windows carrying the feature. `--prevalence π` uses the stored validation curve to choose the threshold with highest expected F1 at that assumed prevalence. [Threshold evidence](design-evidence.md#how-should-scores-become-calls) describes the adjustment.
 
 <a id="calibration-on-the-target-genome"></a>
+
 ### Target-genome quantile thresholding
 
 `--call-fraction q` sets a score threshold from the requested share of sampled windows or bins, before support voting and merging. It uses the 1 − q score quantile from a uniform sample of the sequence about to be scanned.
@@ -251,6 +253,7 @@ Training-table sequences must include the scored window and both flanks. Flanks 
 For each stride-sized bin, the scan averages probabilities from windows covering it and separately counts **support**, the fraction reaching the class's `call` threshold. A bin is called when support reaches `min_support`, default 0.5. The mean probability is reported, but support determines the call.
 
 <a id="dense-bins-and-merged-elements"></a>
+
 ### Dense outputs and common element merging
 
 Dense cores partition the sequence. A dense bin is called when its most probable class reaches that class's threshold; multilabel calling applies independently to each class, as described below.
@@ -301,7 +304,7 @@ The same tree-size limits apply to each seeded classifier.
 | --- | ---: | --- |
 | Seeded classifiers averaged | 3 | classifiers |
 | Boosting iterations, maximum | 200 | iterations |
-| Leaves per tree | 15 | leaves |
+| Leaves per tree, maximum | 15 | leaves |
 
 Each training row receives detector scores from a fold excluding its species and its fold partner. Combiner cross-validation excludes the scored species from tree fitting but is non-nested: detectors scoring other training species can have used the eventual test species' labels. Independent test species and species absent from pre-training supply no labels at either fitting stage. The [protocol construction table](protocol.md#training-and-selection) defines these populations.
 

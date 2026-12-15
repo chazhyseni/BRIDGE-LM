@@ -2,24 +2,24 @@
 
 This page answers whether the main rankings change with training seed, reference definition, gene predictor, encoder setting or bundled-file scoring.
 
-**What was scored.** The checks compare average precision, AP, on 500 bp tiles. AP is 0 to 1, higher is better. Checks use tile-only detector refits, stored flanked-detector scores and separately fitted probes or combiners; only check 6 scores bundled files through the package scan path. The [results construction key](results.md) defines detector, probe, combiner and the three species groups. Parentheses contain only 95% intervals from resampling genome blocks; a difference is resolved when its interval excludes zero, not equivalent when unresolved. Distal means more than 1 kb from reference and annotated starts; see [protocol](protocol.md#measures-and-uncertainty).
+**What was scored.** The checks compare average precision, AP, on 500 bp tiles. AP is 0 to 1, higher is better. Checks use tile-only detector refits, stored flanked-detector scores and separately fitted probes or combiners; only check 6 scores bundled files through the package scan path. The [results construction key](results.md) defines detector, probe, combiner and the three species groups. Parentheses contain only 95% intervals from resampling genome blocks; a difference is resolved when its interval excludes zero; an unresolved difference leaves the methods' ordering uncertain rather than establishing equivalence. Distal means more than 1 kb from reference and annotated starts; see [protocol](protocol.md#measures-and-uncertainty).
 
 The six checks separate sensitivity to analysis choices from tile-score compatibility of bundled files.
 
 | Check | Question | Answer |
 | --- | --- | --- |
-| [Training seed](#1-training-seed) | Does a new training seed change tile-only AP? | Usually little variation; cattle start sites vary more. |
-| [Cattle reference](#2-the-cattle-reference) | Does another reference change the combiner loss? | The loss shrinks; no resolved gain. |
-| [Gene predictor](#3-gene-models-from-another-predictor) | Do AUGUSTUS features transfer to the Helixer-trained combiner? | AP drops in most species. |
-| [Borzoi regions](#4-borzoi-on-mouse-sequence-it-was-not-trained-on) | Does the probe lead persist outside training-tile coordinates? | Yes for accessibility in human and mouse. |
-| [AlphaGenome setting](#5-alphagenome-with-its-mouse-setting) | Does the mouse setting improve probe means? | No resolved mean gain. |
-| [Bundled files](#6-the-bundled-files-through-the-scan-path) | Do stored APs match scan-path APs, and does Borzoi help? | Close AP agreement; Borzoi loses in cattle and on all sea-anemone tiles. |
+| [Training seed](#1-training-seed) | Does a new training seed change tile-only AP? | Tile-only AP usually varies little across seeds; cattle start-site AP varies more. |
+| [Cattle reference](#2-the-cattle-reference) | Does another reference change the combiner loss? | The predicted-gene combiner's start-site AP loss against the detector shrinks; no gain is resolved. |
+| [Gene predictor](#3-gene-models-from-another-predictor) | Do AUGUSTUS features transfer to the Helixer-trained combiner? | With AUGUSTUS inputs, combiner start-site AP is below detector AP in most species. |
+| [Borzoi regions](#4-borzoi-on-mouse-sequence-it-was-not-trained-on) | Does the probe lead persist outside training-tile coordinates? | The Borzoi-joined reference probe retains its distal-accessibility AP lead over the detector in human and mouse. |
+| [AlphaGenome setting](#5-alphagenome-with-its-mouse-setting) | Does the mouse setting improve probe means? | No mean AP gain over the human setting is resolved. |
+| [Bundled files](#6-the-bundled-files-through-the-scan-path) | Do stored APs match scan-path APs, and does Borzoi help? | Fine-tuned scan-path and evaluation APs closely agree; bundled Borzoi files lose to fine-tuned files in cattle and for accessibility on all sea-anemone tiles. |
 
 ## 1. Training seed
 
 **Question:** Does a result depend on the random seed of training?
 
-**Answer:** Across five tile-only refits, AP standard deviation is below 0.01 in ten of eleven rows; cattle start sites have standard deviation 0.015.
+**Answer: Across five tile-only refits, AP standard deviation is below 0.01 in ten of eleven rows; cattle start sites have standard deviation 0.015.**
 
 Most tile-only seed standard deviations are below 0.01 AP; minima and maxima describe five runs, not a confidence interval.
 
@@ -47,13 +47,13 @@ The separate [combiner seed check](results.md#3-gene-models-and-annotations) hol
 
 **Question:** Does the cattle result change with another reference?
 
-**Answer:** With liver CAGE cluster midpoints, optionally filtered by cross-tissue overlap, the predicted-gene combiner loses under 0.01 AP and has no resolved gain.
+**Answer: With liver CAGE cluster midpoints, optionally filtered by cross-tissue overlap, the predicted-gene combiner loses under 0.01 AP and has no resolved gain.**
 
 Alternative liver-CAGE definitions shrink the combiner loss; none gives a resolved gain.
 
 | Cattle start-reference definition | Positive tiles, count | Detector AP | AP, predicted-gene combiner minus detector | 95% paired block interval |
 | --- | --- | --- | --- | --- |
-| liver reference | 166 | 0.70 | −0.047 | (−0.085 to −0.004) |
+| Primary liver RAMPAGE reference | 166 | 0.70 | −0.047 | (−0.085 to −0.004) |
 | liver CAGE midpoint, at least one tissue overlap | 3,150 | 0.28 | −0.003 | (−0.009 to +0.005) |
 | at least two tissue overlaps | 2,085 | 0.33 | −0.007 | (−0.015 to +0.001) |
 | at least three tissue overlaps | 1,640 | 0.36 | −0.009 | (−0.017 to −0.001) |
@@ -67,9 +67,9 @@ The smaller loss under these alternate definitions establishes reference sensiti
 
 **Question:** Does a Helixer-trained combiner work equally well with AUGUSTUS gene models?
 
-**Answer:** Supplying AUGUSTUS outputs without untranslated regions lowers the combiner below the detector in ten of fourteen species.
+**Answer: Supplying AUGUSTUS outputs without untranslated regions lowers the combiner below the detector in ten of fourteen species.**
 
-Substituting AUGUSTUS outputs lowers group-mean start-site AP relative to the detector; positive differences favour Method A. Absolute APs for both sides are not reported here, so the table shows the named operands and the measured differences.
+Substituting AUGUSTUS outputs lowers group-mean start-site AP relative to the detector. The table reports absolute AP differences between the named methods; positive values favour Method A.
 
 | Species group | Method A | Method B | Mean AP, A minus B | 95% paired block interval |
 | --- | --- | --- | --- | --- |
@@ -98,16 +98,17 @@ For species absent from pre-training, the AUGUSTUS-input combiner trails the det
 
 The AUGUSTUS substitution gives a resolved gain only in green alga, with AP difference +0.04. The difference is unresolved in rat, zebrafish and worm, and resolved downward in ten species, by 0.01 to 0.10.
 
-**Limits.** AUGUSTUS boundaries without untranslated regions need not coincide with transcript starts. This feature-substitution test does not separate the predictor and untranslated-region effects or establish gains for other predictors with untranslated regions. Refitting on AUGUSTUS and a controlled untranslated-region ablation were not measured.
+**Limits.** AUGUSTUS boundaries without untranslated regions can differ from transcript starts. This test changes both the predictor and untranslated-region coverage, so their effects remain combined and gains for other predictors with untranslated regions remain unestablished. Refitting on AUGUSTUS and a controlled untranslated-region ablation were not measured.
 
 Parameter sets used: `human` for human, mouse, rat and cattle; `zebrafish`; `fly`; `caenorhabditis`; `arabidopsis`; `saccharomyces_cerevisiae_S288C`; `candida_albicans`; `nematostella_vectensis`; `Argopecten_irradians`, a scallop, for marine annelid; `ciona` for tunicate; `Physcomitrium_patens`, a moss, for green alga.
 
 <a id="4-borzoi-on-mouse-sequence-it-was-not-trained-on"></a>
+
 ## 4. Borzoi on tiles outside training intervals
 
 **Question:** Does the reference probe with Borzoi retain its distal-accessibility lead on human and mouse tiles outside its training intervals?
 
-**Answer:** The lead persists after excluding overlapping tile coordinates in both species.
+**Answer: The lead persists after excluding overlapping tile coordinates in both species.**
 
 On checked mouse coordinates the reference probe leads for accessibility but trails for start sites; AP is 0 to 1, higher is better.
 
@@ -129,7 +130,7 @@ In marine annelid and tunicate the reference-table probe with Borzoi is below th
 
 **Question:** Does AlphaGenome's mouse setting improve these tile-trained probes on average?
 
-**Answer:** No mean improvement is resolved over the six cross-validation species; independent-test start-site and accessibility means are lower.
+**Answer: No mean improvement is resolved over the six cross-validation species; independent-test start-site and accessibility means are lower.**
 
 No cross-validation group-mean setting change is resolved; positive AP differences favour the mouse setting.
 
@@ -150,7 +151,7 @@ None of the three means over six cross-validation species is resolved; individua
 
 **Question:** Do bundled-file scan-path APs match stored evaluation APs, and do bundled Borzoi files improve on fine-tuned files?
 
-**Answer:** The fine-tuned files closely match stored APs wherever checked; Borzoi files are lower in cattle and for accessibility on all sea-anemone tiles, with unresolved distal sea-anemone and Candida differences.
+**Answer: The fine-tuned files closely match stored APs wherever checked; Borzoi files are lower in cattle and for accessibility on all sea-anemone tiles, with unresolved distal sea-anemone and Candida differences.**
 
 Fine-tuned scan-path APs closely match the evaluation job: accessibility in three species, start sites in sea anemone and Candida, and enhancer candidates in cattle. Accessibility and candidate APs use distal tiles; start-site AP uses all scored tiles. Cattle start-site scan-path AP was not measured.
 
