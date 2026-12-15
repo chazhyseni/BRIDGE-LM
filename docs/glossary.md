@@ -229,7 +229,7 @@ These terms distinguish transcript starts, chromatin-assay labels and activity t
 
 <a id="enhancer-candidate"></a>**Enhancer candidate.** An enhancer candidate is a sequence labelled enhancer-like from chromatin evidence, or predicted to carry that label. Activity remains untested unless a separate activity assay is stated. See [prediction targets](reference-detectors.md#what-is-predicted).
 
-<a id="distal"></a>**Distal.** Distal means away from transcription starts under an experiment's specified distance rule. Genome-tile evaluation uses more than 1 kb from every reference and annotated start ([tile rules](protocol.md#targets-and-label-rules)); probe enhancer-candidate labels use more than 2 kb from annotated starts, or 1 kb in fruit fly and nematode worm ([probe labels](reference-detectors.md#the-probe-detectors)).
+<a id="distal"></a>**Distal.** Distal means away from transcription starts under an experiment's specified distance rule. Genome-tile evaluation uses more than 1 kb from every reference and annotated start ([tile rules](protocol.md#targets-and-label-rules)); probe enhancer-candidate labels use more than 2 kb from every start in the combined EPDnew and available RefSeq start set, or 1 kb in fruit fly and nematode worm ([probe labels](reference-detectors.md#the-probe-detectors)).
 
 <a id="gene-models"></a>**Gene models.** Gene models describe predicted gene positions and exon structures, as produced by Helixer, AUGUSTUS and other tools. They use `--genes` in the combiner even if the file is named “annotation” ([gene inputs](usage.md#combine-detector-scores-with-gene-models)).
 

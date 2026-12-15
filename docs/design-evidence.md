@@ -413,7 +413,7 @@ Borzoi's dense trunk scanned the measured region faster than all-layer GENERator
 | Region benchmark embeddings | LucaOne; 84,611 distinct 500 bp windows | A10G | Estimated GPU hours, lower is better | six |
 | Fine-tuning about 25,000 windows, 3 epochs | Earlier layer-13 GENERator-v2 1.2B, centred windows, no flanks | A10G | Measured time, minutes, lower is better | 11 |
 
-LucaOne throughput is about an eighth of GENERator's. LucaOne was validated but not benchmarked for accuracy; the six GPU hours are an extrapolation.
+LucaOne throughput is about an eighth of GENERator's. LucaOne was not benchmarked for accuracy, and no validation result is retained for it ([verification](encoders.md#verification)); the six GPU hours are an extrapolation.
 <a id="open-questions"></a>
 
 ## What remains unexplained?

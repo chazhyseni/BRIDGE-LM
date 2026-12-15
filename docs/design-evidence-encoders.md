@@ -92,7 +92,7 @@ Joining Omni-DNA to layer-13 GENERator lowered mean promoter AP relative to GENE
 
 Other Sampled-ranking comparisons are narrower: GENERator-v2 3B promoter AP was 0.33 versus 1.2B's 0.32, with plant AP 0.31 versus 0.24 and no gain elsewhere. Evo 2 7B promoter AP was 0.25 alone; joining it to GENERator-3B changed AP from 0.33 to 0.32. GENERator joined with AlphaGenome reached mouse accessibility AP 0.79 versus 0.68 with Borzoi, with weak transfer outside amniotes and non-commercial AlphaGenome weights.
 
-Omni-DNA, GENA-LM, GENERator-v2 3B and [PlantCaduceus](design-evidence.md#taxon-matched-pre-training) are available without bundled detectors. LucaOne has 1.8B parameters and encodes nucleic acid and protein; it was validated but not benchmarked. Its [timing estimate](design-evidence.md#scan-cost) identifies the workload.
+Omni-DNA, GENA-LM, GENERator-v2 3B and [PlantCaduceus](design-evidence.md#taxon-matched-pre-training) are available without bundled detectors. LucaOne has 1.8B parameters and encodes nucleic acid and protein; its accuracy was not benchmarked. The retained record is a job submission on an A10G; no validation result is retained ([verification](encoders.md#verification)). Its [timing estimate](design-evidence.md#scan-cost) identifies the workload.
 
 ## Do Evo 2 and AlphaGenome help on genome tiles?
 
