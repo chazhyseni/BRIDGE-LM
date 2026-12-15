@@ -47,6 +47,7 @@ TRAINED = {
     ],
 }  # fmt: skip
 LEFT_OUT = ["human", "mouse", "rat", "zebrafish", "fruit fly", "nematode worm", "Arabidopsis", "budding yeast"]
+RETESTED = "tested after retraining without it and its fold partner"
 INDEPENDENT = {"cattle": 3, "sea anemone": 2, "Candida": 2}  # number of element kinds with test data, in row order
 ITALIC = {
     "Arabidopsis",
@@ -120,9 +121,9 @@ def species():
         x += 2.0
     for (lx, ly), kind, mark, text in (
         ((1, 3.4), "train", None, "in training"),
-        ((1, 0.6), "train", dot, "in training; also tested after removing the species and retraining"),
-        ((52, 3.4), "thresholds", None, "used only to set thresholds"),
-        ((52, 0.6), "none", diamond, "never in training; used only for testing"),
+        ((1, 0.6), "train", dot, "in training; also " + RETESTED),
+        ((52, 3.4), "thresholds", None, "sets thresholds only; " + RETESTED),
+        ((52, 0.6), "none", diamond, "no training labels; tested, and its scores informed the flank choice"),
     ):
         square(lx, ly, kind)
         if mark:
