@@ -71,7 +71,7 @@
   },
   "task": "regression",
   "thresholds": {},
-  "use_for": "any genome without a GPU: a ranking by sequence composition",
+  "use_for": "CPU-compatible sequence-composition baseline; accuracy in an arbitrary new genome is not measured",
   "validation_mse": {
     "openness": 0.019965223943270157
   },

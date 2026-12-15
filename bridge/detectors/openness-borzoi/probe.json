@@ -93,7 +93,7 @@
   },
   "task": "regression",
   "thresholds": {},
-  "use_for": "mammals: whole genomes, 4 s per megabase",
+  "use_for": "dense openness regression probe; transfer accuracy outside its stored evaluation is not measured",
   "validation_mse": {
     "openness": 0.011825541226138379
   },

@@ -88,7 +88,7 @@
   },
   "task": "regression",
   "thresholds": {},
-  "use_for": "outside mammals",
+  "use_for": "frozen final-layer mean-pooled openness regression probe; no measured recommendation for all non-mammalian genomes",
   "validation_mse": {
     "openness": 0.017998484716118746
   },

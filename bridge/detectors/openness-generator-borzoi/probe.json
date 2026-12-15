@@ -99,7 +99,7 @@
   },
   "task": "regression",
   "thresholds": {},
-  "use_for": "mammals: the most accurate",
+  "use_for": "experimental final-layer mean-pooled combined regression probe; no measured basis for a most-accurate mammalian claim",
   "validation_mse": {
     "openness": 0.015615428691945904
   },

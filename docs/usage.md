@@ -47,11 +47,11 @@ Use `bridge encoders` to list encoder modes, licences and requirements.
 
 ## Scan a genome
 
-Which detector should scan your genome? Choose a bundled detector for the genome's clade, then calibrate its threshold on the genome being scanned ([choices and evidence](reference-detectors.md#which-detector-for-which-genome)).
+Which detector should scan your genome? Start from the [species-specific evidence](../README.md#how-accurate-it-is), then choose a threshold on the genome being scanned. Measurements of refitted detectors or tile rankings do not establish the accuracy of the bundled file's merged scan calls.
 
 ```bash
 bridge detectors                                     # the bundled detectors, and what each is for
-bridge info --model promoter-generator-ft            # thresholds, training species, held-out metrics
+bridge info --model promoter-generator-ft            # metadata and stored split metrics, not unseen-species guarantees
 
 bridge scan --model promoter-generator-ft --fasta genome.fa --out calls/promoters \
     --call-fraction 0.01 --bedgraph
@@ -61,7 +61,7 @@ A bundled detector name works wherever a detector directory is accepted. See [ou
 
 ### Choose thresholds
 
-Which threshold should a scan use? Use `--call-fraction` when scanning a species unlike the validation species; stored thresholds were tuned on rat ([threshold calculation](methodology.md#from-scores-to-thresholds)).
+Which threshold should a scan use? `--call-fraction` uses the scanned genome's score distribution instead of transferring a stored validation threshold. The bundled fine-tuned detectors used rat for threshold selection; other detectors can have different validation data ([threshold calculation](methodology.md#from-scores-to-thresholds)).
 
 These options set classification thresholds, either from the scanned genome, from validation data, or by hand.
 
@@ -71,7 +71,7 @@ These options set classification thresholds, either from the scanned genome, fro
 | `--prevalence P` | Stored validation curve at positive share `P` |
 | `--threshold LABEL=P` | Manual threshold for one class |
 
-`--call-fraction Q` sets each class threshold so that a share `Q` of sampled windows or bins passes. Start near the share of the genome the feature covers, about 0.01 for promoters in a mammal-sized genome or 0.05–0.1 in a compact genome. `Q` is not a share of bases. Merging and length filters change the final coverage, reported as `called_fraction`.
+`--call-fraction Q` sets each class threshold at a quantile of sampled window or bin scores. Ties can make more than `Q` pass, and mutually exclusive positive classes compete with one another for each window or bin. `Q` is not a share of bases and is not a measured precision target. The 0.01 in the example is a starting choice, not an optimum established for every mammalian genome. Merging and length filters change the final coverage, reported as `called_fraction`.
 
 Use `--prevalence P` only for a genome that scores like the validation species. The command prints the recall and precision expected from that validation curve. `--prevalence` and `--call-fraction` are mutually exclusive; combining them is an error. `--threshold LABEL=P` overrides either calibration method for the named class. Classes without an explicit threshold use the selected calibration method, or their stored thresholds when neither method is requested.
 
@@ -107,7 +107,7 @@ These options control call construction and optional annotations or tracks.
 | `--genes annotation.gtf` | Annotate calls with gene information |
 | `--bedgraph` | Write per-bin probability tracks |
 
-A smaller stride is slower and gives sharper calls. See [scanning and element calling](methodology.md#scanning-and-element-calling) for the mechanism.
+A smaller stride scores more overlapping windows. It changes call boundaries, but improved boundary accuracy is not guaranteed. See [scanning and element calling](methodology.md#scanning-and-element-calling) for the mechanism.
 
 ## Combine detector scores with gene models
 
@@ -133,9 +133,9 @@ Which gene-file mode should you use? The rows distinguish the inputs and the bun
 Use `--genes` for predicted gene models and `--annotation` for a curated annotation. See [the combiner mechanism](methodology.md#gene-models-and-the-combiner) for how detector scores and gene features are joined.
 
 - **Match sequence names.** FASTA and gene files must use the same names. The run stops if none match and warns if only some match. Rows without a strand are ignored.
-- **Check gene-model provenance.** `--genes` reads GFF3 and GTF from Helixer, AUGUSTUS, BRAKER, NCBI and Ensembl. The bundled combiner was trained on Helixer output; AUGUSTUS without untranslated regions was also measured ([checks.md §3](checks.md#3-gene-models-from-another-predictor)). Accuracy with the other listed sources is not measured.
+- **Check gene-model provenance.** `--genes` accepts the supported GFF3 and GTF structures from Helixer, AUGUSTUS, BRAKER, NCBI and Ensembl. The bundled combiner was trained on Helixer output from padded test blocks. An AUGUSTUS comparison also used padded blocks, not full-assembly prediction ([checks.md §3](checks.md#3-gene-models-from-another-predictor)). Accuracy with the other listed sources is not measured.
 - **Check the selected transcript and gene features.** See [gene-model parsing and combiner features](methodology.md#gene-models-and-the-combiner).
-- **Compare with the detector alone.** Predicted gene models did not give a resolved mean gain on species outside training and reduced accuracy in cattle; an annotation gave a larger gain ([results.md §3](results.md#3-gene-models-and-annotations)). Without an annotation, compare with `promoter-generator-ft` alone.
+- **Compare with the detector alone.** In the test-lattice evaluations, predicted gene models did not give a resolved mean average-precision gain across cattle, sea anemone and *Candida*, and reduced average precision in cattle. Their mean gain was resolved across the annelid, tunicate and alga. An annotation gave a larger mean gain in both groups. The eight cross-validation species used detectors refitted without the species and its fold partner, and combiners refitted without the scored species. The other six used all-species fits. Ranks were computed over each test lattice, not a full assembly. These results do not measure merged calls from `bridge combine` on a whole genome ([results.md §3](results.md#3-gene-models-and-annotations)).
 
 Only complete 500 bp tiles with at most 10% N are scored. An absent tile was not scored; absence is not a negative prediction.
 
@@ -151,11 +151,11 @@ bridge scan --model promoter-generator-ft --fasta genome.fa --out calls/promoter
 bedtools window -v -w 1000 -a calls/enhancer.bed -b calls/promoter.bed > calls/distal_enhancer.bed
 ```
 
-The detector was trained on tiles more than 1 kb from gene starts. The last command removes calls near promoter calls. With an annotation, also remove calls near annotated start sites. Every detector here weakly separates active from inactive sequences in reporter assays ([results.md §7](results.md#7-enhancer-activity)).
+The bundled fine-tuned enhancer detector was trained on tiles more than 1 kb from available reference and annotated starts. The last command removes calls within 1 kb of promoter calls; it does not reproduce the evaluation's exclusion around all reference and annotated starts. With an annotation, also remove calls near annotated start sites. Accuracy of this exact call-filtering recipe is not measured. Reporter-assay measurements used species-excluded refits, not every bundled detector ([results.md §7](results.md#7-enhancer-activity)).
 
-In a mammal other than human and mouse, use `enhancer-generator-borzoi` in place of `enhancer-generator-ft`. The evidence is from probes refitted without the test species that read the language model at layer 13 rather than its final layer, and from Borzoi alone, not from measurements of the bundled file ([results.md §5](results.md#5-enhancer-candidates)).
+The bundled `enhancer-generator-borzoi` is an experimental alternative, not a measured improvement over `enhancer-generator-ft` in arbitrary mammals. The rat and cattle tile results used frozen layer-13, last-token GENERator plus Borzoi embeddings and standardised AdamW heads fitted without the scored species. Those Borzoi embeddings used padded blocks with block-relative cores; the bundled file uses final-layer mean pooling, a logistic head and whole-chromosome context. The two constructions are different ([results.md §5](results.md#5-enhancer-candidates), [context geometry](methodology.md#representations)).
 
-An alternative procedure evaluated with region-table probes takes accessible-chromatin calls and excludes promoter calls. It does not start from enhancer-detector calls or apply the proximity filter in the recipe above. For that procedure, scan with `open_chromatin-generator-borzoi` and `promoter-generator-borzoi`, then retain accessible-chromatin calls outside the promoter calls; the measured comparison and its limits are in [design evidence](design-evidence.md#do-enhancer-candidate-scores-distinguish-accessible-chromatin).
+Another experiment ranked accessible-chromatin and promoter reference windows with refitted probes; it did not measure enhancer scanning followed by the proximity filter above. Running `open_chromatin-generator-borzoi` and `promoter-generator-borzoi` and subtracting their BED calls is also not that experiment: the bundled read-outs, fitted heads, window placement, thresholds and interval calling differ. The measured comparison and its scope are in [design evidence](design-evidence.md#do-enhancer-candidate-scores-distinguish-accessible-chromatin).
 
 ## Prepare training inputs
 
@@ -184,7 +184,7 @@ For genome-based training, the rows distinguish labels and background; both mode
 | Dense classification | Genome and BED via `--elements` | Background sampled from genome |
 | Dense regression | Genome and track via `--signal` | Numeric targets; no class-based background |
 
-`make-dataset` writes `sequence,label,group,split,name`; `group` is the chromosome. Tables made elsewhere may also include `species`. Numeric labels `0` and `1` mean background and `--positive`. Separate files can be supplied through `--train`, `--val` and `--test`.
+`make-dataset` writes `sequence,label,group,split,name`; `group` is the chromosome, prefixed by the species when `--species` is given. Tables made elsewhere may also include `species`. Numeric labels `0` and `1` mean background and `--positive`. Separate files can be supplied through `--train`, `--val` and `--test`.
 
 - **Splits:** `split` values are `train`, `val` and `test`. Use chromosome splits or a `split` column for adaptation, as for other training. Whole-species splits use a `species` column with `--val-species` and `--test-species`. The test split reports performance on examples not used for training.
 - **Coordinates:** combined encoders require `name` as `CHROM:START-END` and `--genome`, because a window must be embedded where it lies. Chromosome names must match the FASTA. Starts count from 0 and ends are excluded.
@@ -196,24 +196,24 @@ Choose background windows to match the purpose of the experiment. These `make-da
 
 | Option | Background |
 | --- | --- |
-| `--negatives genomic` | Real windows away from elements, G+C-matched in 5%-wide bins; default |
+| `--negatives genomic` | Real windows away from elements, G+C-matched in 5%-wide bins where available; unmatched quotas are omitted; default |
 | `--negatives uniform` | Real windows drawn uniformly away from elements on the same chromosomes |
-| `--negatives shuffle` | Shuffled positives; a control only |
+| `--negatives shuffle` | Dinucleotide-shuffled positives; a control only |
 
-Use `genomic` to compare encoders with G+C content largely controlled. Other composition can still distinguish classes. Use `uniform` for a detector that will scan a genome, as for the bundled detectors. Do not use shuffled background for genome scanning.
+Use `genomic` when the comparison should control G+C content as far as the available background permits; the command reports matching shortfalls. Use `uniform` for a baseline intended to scan genomic background. The bundled fine-tuned detectors use uniformly sampled eligible genome tiles from `scripts/lattice/train_tiles.py`, not element-centred `make-dataset` tables. Do not treat shuffled-background performance as genome-scanning accuracy.
 
 ## Adapt a detector
 
-How do known elements improve an existing detector? `--start-from` adapts only its probe to target-genome elements and background windows, leaving the encoder and adapter unchanged ([adaptation mechanism](methodology.md#adapting-a-detector)).
+How do known elements adapt an existing detector? `--start-from` fits or recalibrates only its probe on target-genome elements and background windows, leaving the encoder and adapter unchanged. It can select an unchanged ranking, a shifted probe or a fresh probe; improvement is not guaranteed ([adaptation mechanism](methodology.md#adapting-a-detector)).
 
 ```bash
-bridge make-dataset --genome genome.fa --elements promoter=known_promoters.bed --window 500 \
+bridge make-dataset --genome genome.fa --elements promoter=known_promoters.bed --window 1500 \
     --negatives uniform --ratio 3 --val-chroms chr2 --test-chroms chr1 --out known.csv.gz
 bridge train --start-from promoter-generator-ft --data known.csv.gz --out models/promoter-adapted
 bridge scan --model models/promoter-adapted --fasta genome.fa --out calls/promoters --call-fraction 0.01
 ```
 
-`--ratio 3` draws three background windows per positive window. Keep the splits described in [training inputs](#prepare-training-inputs). Below about 30 known elements, the command warns that adaptation is unreliable. The measured benefits and limits are in [the adaptation evidence](design-evidence.md#can-a-few-target-species-labels-help).
+The 1500 bp inputs are required here: `promoter-generator-ft` reads a central 500 bp window and 500 bp on each side. A 500 bp training input leaves no central window and is rejected. For another starting detector, match its stored flank and window geometry. `--ratio 3` requests three background windows per positive window; deduplication and sampling shortfalls can reduce the final count. Keep the splits described in [training inputs](#prepare-training-inputs). The command warns below 30 positive training-plus-validation windows. The [few-label measurements](design-evidence.md#can-a-few-target-species-labels-help) adapted frozen reference-table probes, not the bundled fine-tuned detector or its 1500 bp inputs; a consistent gain for this recipe is not measured.
 
 ## Train a probe
 
@@ -225,7 +225,7 @@ bridge train --encoder generator-v2-1.2b --data windows.csv.gz --out models/gene
     --encoder-option layer=13 --encoder-option pooling=last
 ```
 
-The summary reports validation and test metrics per class. For learned encoders, `metrics.baseline` records the comparison with the k-mer probe. Encoder options use `--encoder-option KEY=VALUE`; unknown options are rejected ([encoder options](encoders.md#options)).
+The summary reports validation and test metrics per class. Unless `--no-baseline` is given, learned encoders also record the comparison with a k-mer probe in `metrics.baseline`. Encoder options use `--encoder-option KEY=VALUE`; unknown options are rejected ([encoder options](encoders.md#options)).
 
 For whole-species splits, supply a table with a `species` column.
 
@@ -258,9 +258,9 @@ bridge scan --model models/promoter-ft --fasta genome.fa --out calls/promoters -
 
 `--encoder-option flank=N` reads `N` bp on each side of every scanned window. The training table must contain the scored window plus both flanks. The bundled `*-generator-ft` detectors use `flank=500` ([flank evidence](design-evidence.md#why-fine-tune-and-with-how-much-context-and-data)).
 
-Use a GPU that holds the model for fine-tuning. Supported encoders are `generator-v2-*`, `nt-v2-*` and `gena-lm-large-t2t`; other encoders are refused. Fine-tuning accepts the same tables and split options as `bridge train`. It supports one positive class or `--multilabel`. Defaults are `--epochs` 3, `--batch-size` 32, `--rank` 16 and `--learning-rate` 2e-4; the three bundled `*-generator-ft` detectors use these settings with `--epochs 2`. The bundled fine-tuned detectors use `generator-v2-1.2b`; the [alternative-encoder measurements](design-evidence.md) also include fine-tuned Nucleotide Transformer. See [fine-tuning](methodology.md#fine-tuning-the-encoder) for the mechanism.
+Use a GPU that holds the model for fine-tuning. The implementation requires a padding-capable token language-model encoder with supported attention projections and no existing adapter; accepting an architecture is not evidence of its accuracy. Fine-tuning accepts the same tables and split options as `bridge train`. It supports one positive class or `--multilabel`. Defaults are `--epochs` 3, `--batch-size` 32, `--rank` 16 and `--learning-rate` 2e-4; the three bundled `*-generator-ft` detectors use these settings with `--epochs 2`, layer 13, last-token pooling and 500 bp flanks. They use `generator-v2-1.2b`; the example above retains the default three epochs and does not reproduce their training data. See [fine-tuning](methodology.md#fine-tuning-the-encoder) for the mechanism.
 
-Training saves before evaluation starts. If evaluation is interrupted after saving, repeating the command resumes evaluation. Keep the detector directory together, including `adapter.npz`.
+The adapter and output-layer training state are saved before evaluation. If evaluation is interrupted, repeating the same command with the same inputs and retained `finetune_state.npz` resumes evaluation without repeating training. After completion, keep the detector directory together, including `adapter.npz`.
 
 ## Train a dense detector or regression track
 
@@ -274,9 +274,9 @@ bridge train --encoder borzoi --genome genome.fa \
 bridge scan --model models/borzoi --fasta chr1.fa --out calls/chr1_borzoi
 ```
 
-A bin is positive if an element covers at least half of it and background if no element touches it. Partly covered bins and N-rich bins are excluded. Training samples 10 background bins per element bin by default. Validation and test retain every labelled bin to preserve genomic class balance. `--multilabel` allows overlapping classes.
+A classification bin is positive if the merged intervals of a class cover at least half of it, and background if no class touches it. Partly covered bins and N-rich bins are excluded. Per training chunk, the background quota is ten times the positive-bin count by default, with a minimum quota of 16; fewer bins are kept if fewer are available. Validation and test randomly retain each usable bin with probability `min(1, 2048 / bins_per_chunk)` within the selected chunks. They preserve class balance in expectation, not by retaining every bin. `--multilabel` allows overlapping classes.
 
-`--max-*-chunks` bounds the randomly chosen chunks embedded per split. `--pool-bp 500` pools neighbouring bins over about 500 bp, so a score describes a window rather than a single bin. The span uses whole bins, 16 × 32 bp = 512 bp for Borzoi. See [dense encoders](methodology.md#representations) for the geometry.
+`--max-*-chunks` bounds the randomly chosen chunks embedded per split. `--pool-bp 500` pools neighbouring bin embeddings across 16 × 32 bp = 512 bp for Borzoi, except at scored-core edges, where the averaging span is clipped. Scores remain assigned to each original bin; this does not change the bin labels or turn the detector into a 500 bp window detector. See [dense encoders](methodology.md#representations) for the geometry.
 
 For a regression track, replace `--elements` with `--signal NAME=FILE`. The input can be bigWig or bedGraph.
 
@@ -316,7 +316,7 @@ bridge finetune --encoder generator-v2-1.2b --encoder-option layer=13 --encoder-
 
 ### Measure called intervals
 
-How do you measure called intervals? Scan a test-split chromosome or a held-out species, then restrict the reference to the scanned sequence. A reference element outside the scanned sequence counts as missed. `bridge evaluate-calls` matches intervals sharing half the shorter one's length.
+How do you measure called intervals? Scan a test-split chromosome or a held-out species, then restrict the reference to the scanned sequence. A reference element outside the scanned sequence counts as missed. By default, `bridge evaluate-calls` matches intervals sharing at least half the shorter interval's length; `--min-overlap` changes that fraction.
 
 ```bash
 bridge evaluate-calls --pred calls/chr1.bed --truth reference.chr1.bed --label promoter \
@@ -337,7 +337,7 @@ What does a scan write? `bridge scan --out PREFIX` writes the files below.
 
 - `PREFIX.bed` is six-column BED, `chrom, start, end, label, score×1000, .`, with 0-based, half-open coordinates.
 - `PREFIX.narrowPeak` contains the same calls in ENCODE narrowPeak format. It adds peak probability and summit offset from the start. For the UCSC browser, add `track type=narrowPeak` as the first line.
-- `PREFIX.tsv` has columns `chrom, start, end, label, score, mean_score, summit, length, nearest_gene, tss_distance, motifs`. `score` is the highest score and `mean_score` the mean within the call. `summit` is the 0-based position of the highest score. With `--genes`, `tss_distance` is the distance in bp to the nearest annotated gene start, zero inside the call, negative upstream and positive downstream. With `--motifs`, `motifs` lists motifs found in the call.
+- `PREFIX.tsv` has columns `chrom, start, end, label, score, mean_score, summit, length, nearest_gene, tss_distance, motifs`. `score` is the highest finite bin score and `mean_score` the mean of finite bin scores within the call. `summit` is the midpoint of the leftmost highest-scoring bin or contiguous plateau, not necessarily an experimentally mapped base. With `--genes`, `tss_distance` is the distance in bp to the nearest annotated gene start, zero inside the call, negative upstream and positive downstream along the gene's strand; `--gene-feature` changes the feature type read. With `--motifs`, `motifs` lists motif counts in the call.
 - `PREFIX.json` contains calls, thresholds and how thresholds were set, including `called_fraction` per class. Scan statistics include bases, windows or chunks scored, elements and, when soft-mask filtering is set, the soft-masked share of the sequence. The file also records the encoder specification.
 - `PREFIX.<label>.bedgraph`, requested with `--bedgraph`, gives per-bin probability.
 
@@ -362,7 +362,7 @@ Which files must stay together? Keep each detector directory intact so scans can
 
 ## Compute requirements
 
-What compute does the start-site combiner need? It runs three detectors on a GPU. An A100 scored about 150 tiles per second per detector, or 40 seconds per megabase for the three detectors and eleven hours per gigabase.
+The bundled start-site combiners run three fine-tuned detectors. Stored A100 jobs processed 90,000 non-overlapping 500 bp tiles in roughly 600 seconds per detector, about 40 seconds per megabase for the three jobs' scoring sections together. These sections include sequence extraction and a full-precision check on 3,000 tiles, but exclude model loading, gene prediction, combiner feature preparation, rank calculation, tree prediction and final output writing. This is not a timing of the `bridge combine` command or of the default overlapping-window `bridge scan`; whole-command runtime is not measured by those jobs.
 
 ## HTTP API
 
