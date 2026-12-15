@@ -221,8 +221,8 @@ def encoders():
         0.02,
         "Each cell is the average precision of one model in one species; darker is higher, and the highest value of "
         "a row is bold. A probe is a linear model on the frozen encoder.\n* The track model was trained on assays of "
-        "this species. Rows below the gap are species never in detector training. Values are computed on the tiles scored "
-        "with Evo 2,\nso they differ slightly from those in docs/results.md.",
+        "this species. Rows below the gap are species never in detector training. Values are computed on the tiles "
+        "scored with Evo 2,\nso they differ slightly from those in docs/results.md.",
         ha="left",
         va="bottom",
         fontsize=8.5,
