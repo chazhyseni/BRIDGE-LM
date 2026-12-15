@@ -13,23 +13,23 @@ Which encoder should you configure? Start with the mode and genome recommendatio
 
 ## Choosing a mode and an encoder
 
-Train a `kmer` probe first, then choose a learned encoder for the feature and clade. The recommendations below apply to the three feature classes measured here; use `bridge crossval` on your own held-out data for another feature.
+Train a `kmer` probe first, then compare learned encoders on held-out data for the feature and species of interest. The evidence below covers the named benchmark panels, not every member of a clade.
 
-- **Fine-tuning:** use `generator-v2-1.2b` with `layer=13`, `pooling=last` for promoters and accessible chromatin outside mammals.
-- **Frozen window encoder:** use the same GENERator configuration, or try `plantcaduceus-l32` first for plants.
-- **Mammalian accessible chromatin and enhancer candidates:** use `generator-v2-1.2b+borzoi` or `borzoi`. Consider `alphagenome` only where its non-commercial terms permit the intended use.
-- **Whole-genome scans on a budget:** a dense trunk suits mammals, and birds for promoters. Otherwise restrict a window scan with `--regions` or `--screen`.
-- **Model size:** do not assume that a larger encoder or a second language model improves transfer.
+- **Fine-tuning:** the evaluated GENERator construction uses `layer=13`, `pooling=last` and a 500 bp flank. This is not the default encoder or the frozen GENERator probe; see the [detector fitting and evaluation scope](reference-detectors.md#training-data).
+- **Frozen window encoders:** compare the [region-benchmark configurations](encoder-benchmark.md#configurations-and-artifact-binding). GENERator's row uses the final layer, mean pooling and no flank, not the fine-tuned construction. The separate [plant comparison](design-evidence.md#taxon-matched-pre-training) covers its measured plant panel, not all plants.
+- **Mammalian accessible chromatin and enhancer candidates:** the region benchmark includes human, mouse and rat. Its dense-trunk rows are window-pooled probes, not measurements of bundled whole-genome scans. Human and mouse supplied functional training tracks to those trunks.
+- **Whole-genome scans:** dense encoders return many bins per input, but scan cost and biological accuracy are separate measurements. Consult the [measured scan timings](design-evidence.md#scan-cost) and [genome-tile results](results.md) before choosing; `--regions` and `--screen` restrict the work of a window scan.
+- **Model size:** compare the tested configurations rather than inferring transfer accuracy from parameter count.
 
 The [genome-specific recommendations](#which-encoder-for-which-genome) link each choice to its measured evidence.
 
 ## Compatibility and resources
 
-Which execution mode fits the task? Window encoders score one window at a time; dense encoders return bins across a long input; combined encoders join both representations. Input limits are the longest inputs accepted, not recommended window sizes.
+Which execution mode fits the task? Window encoders score one window at a time; dense encoders return bins across a long input; combined encoders join both representations. Context descriptions are not recommended window sizes or guarantees that the maximum input was tested.
 
-Use windows about the size of the elements being detected, from a few hundred bp to a few kb. Pooling a long window dilutes a short element. A token is one base, a 6-letter word or a variable-length piece from byte-pair encoding (BPE); a BPE token limit has no fixed length in bases.
+The region benchmark compares 500 bp scored windows. Its window language models read no added flank; dense trunks read the longer inputs listed in the [benchmark configuration table](encoder-benchmark.md#configurations-and-artifact-binding). These measurements do not establish an optimal window length for another task.
 
-- `bridge finetune` supports `generator-v2-*`, `nt-v2-*` and `gena-lm-large-t2t`. Other encoders are refused; dense and combined encoders remain frozen.
+- `bridge finetune` requires a padded token-language-model encoder with named attention projections that the adapter can wrap. It rejects dense and combined encoders, unpadded loaders and models without those projections; it does not enforce an encoder-name whitelist. The biological fine-tuning comparisons linked here concern GENERator, not every eligible encoder.
 - PlantCaduceus cannot use the attention-projection adapters of `bridge finetune`, because its Mamba architecture has no attention projections. No bundled detector uses PlantCaduceus.
 - Combined encoders require genomic positions. Their training and evaluation restrictions are [below](#combined-encoders).
 - Caduceus, PlantCaduceus and Evo 2 require CUDA. AlphaGenome requires a CUDA GPU and runs through JAX. Other hardware checks are listed in [Verification](#verification).
@@ -52,19 +52,19 @@ The rows list dependency groups and their installation requirements, not benchma
 
 The `models` extra covers `nt-v2-*`, `generator-v2-*`, `mutbert`, `dnabert2`, `hyenadna-*`, `gena-lm-large-t2t`, `lucaone`, `enformer` and `borzoi`.
 
-Install a `mamba-ssm` build matching the installed PyTorch with `pip install --no-deps`, so it cannot replace PyTorch. The validated release wheel was `mamba-ssm` 2.2.4 for PyTorch 2.6 / CUDA 12.
+Install a `mamba-ssm` build matching the installed PyTorch with `pip install --no-deps`, so it cannot replace PyTorch. Exact wheel compatibility is not verified by a retained installation receipt in this release.
 
-Omni-DNA needs a separate environment because `ai2-olmo` 0.6.0 requires NumPy below version 2. The validated combination was `ai2-olmo` 0.6.0, `datasets` 3.6.0, `transformers` 4.56.2 and NumPy 1.26.4.
+Omni-DNA imports `ai2-olmo` and uses its model implementation. A separate environment avoids changing the core installation; an exact `ai2-olmo`, `datasets`, Transformers and NumPy version combination is not verified in this release.
 
 ### Weights, licences and local checkpoints
 
-Which weights can be loaded? Transformers and safetensors checkpoints are pinned to a Hub revision recorded in `probe.json`. Several loaders execute Hub model code with `trust_remote_code`; pinning fixes that code to the validated revision.
+Transformers and safetensors checkpoints default to Hub revisions recorded in `probe.json`. Several loaders execute Hub model code with `trust_remote_code`; pinning selects that revision. The [benchmark configuration table](encoder-benchmark.md#configurations-and-artifact-binding) records the revisions used for its cached embeddings; revision pinning is not a hardware-validation receipt.
 
 Evo 2 and AlphaGenome fetch unpinned weights through their own packages. Configure local weights with the [checkpoint options](#options).
 
 A detector records the local checkpoint path and a weight identifier, and refuses different weights. Checkpoint relocation is configured under [Options](#options).
 
-AlphaGenome's checkpoint is gated. Accept its terms on the Hugging Face Hub and provide `HF_TOKEN`. Its terms are non-commercial and restrict training models on its outputs; read the terms before building a detector. For combined encoders, both weight licences apply.
+AlphaGenome weights are gated. Accept the provider's [model terms](https://deepmind.google.com/science/alphagenome/model-terms) and configure Hugging Face authentication before loading them. The terms cover parameters, outputs and derivatives, limit use to eligible non-commercial users and purposes, restrict training other models and prohibit clinical use. Do not infer permission to train or distribute a probe from its benchmark inclusion. The checkpoint card was not publicly accessible during this release check; the provider's public terms were accessible. For combined encoders, both weight licences apply.
 
 ## Encoder catalogue
 
@@ -72,32 +72,32 @@ Which encoders are available? `bridge encoders` lists the 24 available encoders.
 
 ### Window encoders
 
-Which models return one vector per window? The rows identify window encoders and their weight licences; input geometry is listed separately below. Canonical k-mers count a word and its reverse complement together.
+The linked checkpoint cards state the weight licences below. A source-code licence alone does not establish a checkpoint's weight licence. Canonical k-mers count a word and its reverse complement together.
 
 | Encoder | Model | Weights licence |
 | --- | --- | --- |
 | `kmer` | canonical k-mer frequencies (default k = 6) | none |
-| `nt-v2-100m` | Nucleotide Transformer v2, multi-species, 100M | CC BY-NC-SA 4.0 |
-| `nt-v2-250m` | Nucleotide Transformer v2, multi-species, 250M | CC BY-NC-SA 4.0 |
-| `nt-v2-500m` | Nucleotide Transformer v2, multi-species, 500M | CC BY-NC-SA 4.0 |
-| `generator-v2-1.2b` | GENERator-v2 eukaryote, 1.2B | MIT |
-| `generator-v2-3b` | GENERator-v2 eukaryote, 3B | MIT |
-| `mutbert` | MutBERT, 86M | MIT |
-| `dnabert2` | DNABERT-2, 117M | Apache-2.0 (code repository; the checkpoint card states none) |
-| `hyenadna-tiny-1k` | HyenaDNA tiny | BSD-3-Clause |
-| `hyenadna-small-32k` | HyenaDNA small | BSD-3-Clause |
-| `hyenadna-medium-160k` | HyenaDNA medium | BSD-3-Clause |
-| `hyenadna-medium-450k` | HyenaDNA medium | BSD-3-Clause |
-| `hyenadna-large-1m` | HyenaDNA large | BSD-3-Clause |
-| `caduceus-ps-131k` | Caduceus-PS (reverse-complement equivariant) | Apache-2.0 |
-| `caduceus-ph-131k` | Caduceus-Ph | Apache-2.0 |
-| `evo2-7b` | Evo 2, 7B | Apache-2.0 |
-| `omni-dna-1b` | Omni-DNA 1B (multi-species) | MIT |
-| `gena-lm-large-t2t` | GENA-LM BERT-large, human T2T | none stated (code MIT) |
-| `lucaone` | LucaOne (nucleic acids and proteins, 169,861 species) | MIT |
-| `plantcaduceus-l32` | PlantCaduceus, 32 layers (16 angiosperms) | Apache-2.0 |
+| `nt-v2-100m` | Nucleotide Transformer v2, multi-species, 100M | [CC BY-NC-SA 4.0](https://huggingface.co/InstaDeepAI/nucleotide-transformer-v2-100m-multi-species/blob/main/README.md) |
+| `nt-v2-250m` | Nucleotide Transformer v2, multi-species, 250M | [CC BY-NC-SA 4.0](https://huggingface.co/InstaDeepAI/nucleotide-transformer-v2-250m-multi-species/blob/main/README.md) |
+| `nt-v2-500m` | Nucleotide Transformer v2, multi-species, 500M | [CC BY-NC-SA 4.0](https://huggingface.co/InstaDeepAI/nucleotide-transformer-v2-500m-multi-species/blob/main/README.md) |
+| `generator-v2-1.2b` | GENERator-v2 eukaryote, 1.2B | [MIT](https://huggingface.co/GenerTeam/GENERator-v2-eukaryote-1.2b-base/blob/main/README.md) |
+| `generator-v2-3b` | GENERator-v2 eukaryote, 3B | [MIT](https://huggingface.co/GenerTeam/GENERator-v2-eukaryote-3b-base/blob/main/README.md) |
+| `mutbert` | MutBERT, 86M | [MIT](https://huggingface.co/JadenLong/MutBERT/blob/main/README.md) |
+| `dnabert2` | DNABERT-2, 117M | Weight licence not stated in the [checkpoint card](https://huggingface.co/zhihan1996/DNABERT-2-117M/blob/main/README.md); [code Apache-2.0](https://github.com/MAGICS-LAB/DNABERT_2/blob/main/LICENSE) |
+| `hyenadna-tiny-1k` | HyenaDNA tiny | [BSD-3-Clause](https://huggingface.co/LongSafari/hyenadna-tiny-1k-seqlen-hf/blob/main/README.md) |
+| `hyenadna-small-32k` | HyenaDNA small | [BSD-3-Clause](https://huggingface.co/LongSafari/hyenadna-small-32k-seqlen-hf/blob/main/README.md) |
+| `hyenadna-medium-160k` | HyenaDNA medium | [BSD-3-Clause](https://huggingface.co/LongSafari/hyenadna-medium-160k-seqlen-hf/blob/main/README.md) |
+| `hyenadna-medium-450k` | HyenaDNA medium | [BSD-3-Clause](https://huggingface.co/LongSafari/hyenadna-medium-450k-seqlen-hf/blob/main/README.md) |
+| `hyenadna-large-1m` | HyenaDNA large | [BSD-3-Clause](https://huggingface.co/LongSafari/hyenadna-large-1m-seqlen-hf/blob/main/README.md) |
+| `caduceus-ps-131k` | Caduceus-PS (reverse-complement equivariant) | [Apache-2.0](https://huggingface.co/kuleshov-group/caduceus-ps_seqlen-131k_d_model-256_n_layer-16/blob/main/README.md) |
+| `caduceus-ph-131k` | Caduceus-Ph | [Apache-2.0](https://huggingface.co/kuleshov-group/caduceus-ph_seqlen-131k_d_model-256_n_layer-16/blob/main/README.md) |
+| `evo2-7b` | Evo 2, 7B | [Apache-2.0](https://huggingface.co/arcinstitute/evo2_7b/blob/main/README.md) |
+| `omni-dna-1b` | Omni-DNA 1B (multi-species) | [MIT](https://huggingface.co/zehui127/Omni-DNA-1B/blob/main/README.md) |
+| `gena-lm-large-t2t` | GENA-LM BERT-large, human T2T | Not stated in the [checkpoint card](https://huggingface.co/AIRI-Institute/gena-lm-bert-large-t2t/blob/main/README.md); [code MIT](https://github.com/AIRI-Institute/GENA_LM/blob/main/LICENSE) |
+| `lucaone` | LucaOne (nucleic acids and proteins) | [MIT](https://huggingface.co/LucaGroup/LucaOne-default-step36M/blob/main/README.md) |
+| `plantcaduceus-l32` | PlantCaduceus, 32 layers (16 angiosperms) | [Apache-2.0](https://huggingface.co/kuleshov-group/PlantCaduceus_l32/blob/main/README.md) |
 
-The rows give tokenization, BRIDGE-LM input limits and vector size for each window encoder; these are configuration limits, not measured accuracy. For the Caduceus models and Evo 2 the value is the model's own context length, which BRIDGE-LM does not enforce.
+The rows give tokenization, approximate context limits and vector size for each window encoder; these are configuration descriptions, not measured accuracy or maximum-length hardware tests. Token limits include special tokens where the tokenizer adds them. BRIDGE-LM enforces the loaded token limit where one is set; the Caduceus context and Evo 2 context below describe the upstream models rather than an enforced BRIDGE-LM maximum.
 
 | Encoder | Token | Longest input | Vector size |
 | --- | --- | --- | --- |
@@ -120,21 +120,21 @@ The rows give tokenization, BRIDGE-LM input limits and vector size for each wind
 | `omni-dna-1b` | BPE | 250 tokens | 2,048 |
 | `gena-lm-large-t2t` | BPE | 512 tokens | 1,024 |
 | `lucaone` | 1 bp | 4,096 tokens | 2,560 |
-| `plantcaduceus-l32` | 1 bp | 512 bp | 1,024 |
+| `plantcaduceus-l32` | 1 bp | 512 tokens | 1,024 |
 
 Choose a window length for the element, not for the encoder's maximum input. Loader and pre-training details constrain how those vectors should be interpreted.
 
-- **Nucleotide Transformer v2** is bidirectional and was pre-trained on 850 genomes, with no plants. Around `N`, tokenization falls back to single bases.
-- **GENERator-v2** is a causal decoder pre-trained on gene regions selected using reference annotations of eukaryotic genomes. Input is trimmed on the left to a multiple of six bases, following its authors; up to five leading bases are unseen.
-- **MutBERT** was pre-trained on the human reference genome and consumes base probabilities at each position. BRIDGE-LM supplies one-hot vectors for reference sequence.
+- **Nucleotide Transformer v2** is bidirectional and was pre-trained on 850 genomes, excluding plants and viruses, according to its [training-data description](https://huggingface.co/InstaDeepAI/nucleotide-transformer-v2-500m-multi-species#training-data). Around `N`, tokenization falls back to single bases.
+- **GENERator-v2** is a causal decoder whose eukaryotic pre-training selected gene-centric regions using RefSeq annotations, as described in [sections 3.2 and 4.4 of its report](https://www.biorxiv.org/content/10.64898/2026.01.27.702015v1.full). Input is trimmed on the left to a multiple of six bases, following its authors; up to five leading bases are unseen.
+- **MutBERT** was pre-trained on human sequence with mutation data, not only the unmodified human reference, according to its [checkpoint card](https://huggingface.co/JadenLong/MutBERT). It consumes base probabilities at each position; BRIDGE-LM supplies one-hot vectors for reference sequence.
 - **DNABERT-2** uses plain-PyTorch attention. Its optional Triton kernel targets an old release and is not used.
-- **HyenaDNA** is causal and was pre-trained only on the human reference genome. It has no padding mask; batches group windows of equal length.
-- **Caduceus** was pre-trained on the human reference genome. The PS variant is reverse-complement equivariant; BRIDGE-LM folds its two strand channels into a strand-invariant embedding.
-- **Evo 2** exposes its embedding layer under [Options](#options).
-- **Omni-DNA** is causal. Exceeding its 250-token limit raises an error rather than truncating the window.
-- **GENA-LM large T2T** is bidirectional and human-trained. GENEB's multi-species grouping does not describe its pre-training data.
-- **LucaOne** is used on nucleotides only.
-- **PlantCaduceus** is reverse-complement equivariant like Caduceus-PS. It was pre-trained on 512 bp windows from 16 flowering plants.
+- **HyenaDNA** is causal and was pre-trained on the human reference genome, according to its [model and training overview](https://huggingface.co/LongSafari/hyenadna-tiny-1k-seqlen-hf#model--training-overview). It has no padding mask; batches group windows of equal length.
+- **Caduceus** was pre-trained on the human reference genome, according to the [PS](https://huggingface.co/kuleshov-group/caduceus-ps_seqlen-131k_d_model-256_n_layer-16#model-details) and [Ph](https://huggingface.co/kuleshov-group/caduceus-ph_seqlen-131k_d_model-256_n_layer-16#model-details) cards. The PS variant is reverse-complement equivariant; BRIDGE-LM folds its two strand channels into a strand-invariant embedding.
+- **Evo 2** exposes its embedding layer under [Options](#options); the region benchmark uses `blocks.28.mlp.l3` with mean pooling, not the alternative layer 26 used in the genome-tile comparison.
+- **Omni-DNA** is causal and its [card](https://huggingface.co/zehui127/Omni-DNA-1B) reports multi-species pre-training. Exceeding its loaded 250-token limit raises an error rather than truncating the window.
+- **GENA-LM large T2T** is bidirectional. Its [card](https://huggingface.co/AIRI-Institute/gena-lm-bert-large-t2t#model-description) specifies human T2T pre-training augmented with sampled human variants, not multi-species pre-training.
+- **LucaOne** is used on nucleotides only; its [card](https://huggingface.co/LucaGroup/LucaOne-default-step36M) describes both nucleotide and protein inputs. The number of pre-training species for this exact checkpoint is not verified here.
+- **PlantCaduceus** is reverse-complement equivariant like Caduceus-PS. Its [card](https://huggingface.co/kuleshov-group/PlantCaduceus_l32) specifies 16 angiosperm genomes; its [source repository](https://github.com/kuleshov-group/PlantCaduceus#model-summary) specifies a 512 bp context.
 
 ### Dense encoders
 
@@ -147,16 +147,16 @@ Which encoders score many bins per run? Dense encoders return vectors for bins a
 | `borzoi` | 524,288 bp | 196,608 bp | 32 bp | 1,536 |
 | `alphagenome` | 131,072 bp (configurable up to 1,048,576) | central half | 128 bp | 3,072 |
 
-`kmer-bins` computes canonical k-mer frequencies for each bin ± 64 bp. Enformer and Borzoi return trunk outputs before the species-specific track heads; both were trained on human and mouse functional-genomics tracks. Borzoi uses the authors' replicate-0 weights from the PyTorch port `johahi/borzoi-replicate-0`.
+`kmer-bins` computes canonical k-mer frequencies for each bin ± 64 bp. Enformer and Borzoi return trunk outputs before the species-specific track heads. Their upstream training used human and mouse functional-genomics tracks, as described by the [Enformer source](https://github.com/google-deepmind/deepmind-research/tree/master/enformer#outputs) and [Borzoi source](https://github.com/calico/borzoi). Borzoi uses replicate-0 weights from the PyTorch port `johahi/borzoi-replicate-0`. The [region-benchmark rows](encoder-benchmark.md#configurations-and-artifact-binding) average bins overlapping each 500 bp window. Bundled Borzoi detectors instead emit a score every 32 bp after averaging 16 neighboring bins, with fewer bins at core edges; the pooling alignment and scan output differ.
 
 The rows below separate weight licensing from geometry.
 
 | Encoder | Weights licence |
 | --- | --- |
 | `kmer-bins` | none |
-| `enformer` | CC BY 4.0 |
-| `borzoi` | CC BY 4.0 |
-| `alphagenome` | AlphaGenome terms; see [Requirements](#requirements) |
+| `enformer` | [CC BY 4.0 checkpoint card](https://huggingface.co/EleutherAI/enformer-official-rough/blob/main/README.md) |
+| `borzoi` | [CC BY 4.0 checkpoint card](https://huggingface.co/johahi/borzoi-replicate-0/blob/main/README.md) |
+| `alphagenome` | [AlphaGenome model terms](https://deepmind.google.com/science/alphagenome/model-terms); see [Requirements](#requirements) |
 
 AlphaGenome uses 128 bp trunk embeddings through `alphagenome_research`. Check its access and use restrictions before choosing it.
 
@@ -189,7 +189,7 @@ The rows list encoder keys accepted by the registry, their scope and their defau
 | `layer=N` | `generator-v2-*` | Output of layer `N`; higher layers are not computed; default all layers, 26 for 1.2B |
 | `layer=NAME` | `evo2-7b` | Named embedding layer; default `blocks.28.mlp.l3`; `blocks.26.mlp.l3` is the measured alternative |
 | `pooling=mean\|last` | `generator-v2-*` | Token mean (default) or last-token vector |
-| `flank=N` | Padded window language-model encoders | Read `N` bp on either side of the scored window; default 0; unsupported by unpadded HyenaDNA and Caduceus loaders |
+| `flank=N` | Padded window language-model encoders | Read `N` bp on either side of the scored window; default 0; unsupported by unpadded MutBERT, HyenaDNA and Caduceus loaders |
 | `k=K` | `kmer`, `kmer-bins` | k-mer length; default 6 |
 | `bin_size=N` | `kmer-bins` | Bin length; default 128 bp |
 | `context=N` | `kmer-bins` | Sequence on each side of a bin; default 64 bp |
@@ -199,7 +199,7 @@ The rows list encoder keys accepted by the registry, their scope and their defau
 | `adapter`, `adapter_sha256` | Fine-tuned window encoders | Adapter path and fingerprint written by `bridge finetune`, not set by hand |
 | `parts` | Combined encoders | Saved component encoder specifications; component names must match `WINDOW+DENSE` |
 
-The bundled fine-tuned detectors use the [selected read-out and flank settings](reference-detectors.md#catalogue). Last-token pooling reads the only token that has seen the full causal window; see the [read-out evidence](design-evidence.md#which-layer-and-pooling) and [Evo 2 layer comparison](design-evidence.md#do-evo-2-and-alphagenome-help-on-genome-tiles). Training input must contain the scored window and both flanks; use the complete [flank-aware fine-tuning recipe](usage.md#fine-tune-a-detector).
+Bundled fine-tuned GENERator detectors use layer 13, last-token pooling and a 500 bp flank; bundled frozen GENERator and GENERator–Borzoi probes instead use the final layer, mean pooling and no GENERator flank. These are different constructions. Last-token pooling reads the trailing separator after the causal input; see the [read-out evidence](design-evidence.md#which-layer-and-pooling) and [Evo 2 layer comparison](design-evidence.md#do-evo-2-and-alphagenome-help-on-genome-tiles). Training input must contain the scored window and both flanks; use the complete [flank-aware fine-tuning recipe](usage.md#fine-tune-a-detector).
 
 `BRIDGE_EVO2_CHECKPOINT` and `BRIDGE_ALPHAGENOME_CHECKPOINT` relocate a stored local checkpoint on another machine without changing its recorded weight identity.
 
@@ -211,66 +211,48 @@ Without either flag, language-model encoders average both strands and dense trun
 
 ## Verification
 
-How can integration be checked? `bridge validate <encoder>` loads an encoder and checks it on synthetic sequences: output shape, finite values, determinism, independence from batch composition, strand invariance, tolerance of `N`, and that a probe trained on its embeddings recovers planted elements. For a combined encoder the contract is that windows are embedded alike in any order and that the vector joins those of its two parts. This verifies the integration, not the biological accuracy of any model. The table records the hardware on which checks passed, were not run or did not complete.
+`bridge validate <encoder>` loads an encoder and checks synthetic inputs, including output shape, finite values, determinism, batch independence, strand behavior, `N` handling and recovery of planted elements. Combined encoders additionally check positional ordering and agreement with their components. These are integration checks, not biological-accuracy tests.
 
-The rows distinguish GPU checks from CPU checks for this release.
+The table distinguishes retained execution evidence from a validation pass. “Not verified” means not verified in this release, not a failed run or proof that a run never occurred. GPU names in embedding receipts establish only that the cached benchmark embeddings were produced there. The slow test marker in `tests/test_real_encoders.py` defines checks but is not an execution receipt.
 
-| Encoder | GPU | CPU |
+| Encoder | GPU evidence | CPU validation evidence |
 | --- | --- | --- |
-| `kmer` | not applicable | passed |
-| `kmer-bins` | not applicable | passed |
-| `kmer+kmer-bins` | not applicable | passed |
-| `nt-v2-100m` | NVIDIA A10G (24 GB) | passed |
-| `generator-v2-1.2b` | NVIDIA A10G (24 GB) | passed |
-| `mutbert` | NVIDIA A10G (24 GB) | passed |
-| `hyenadna-tiny-1k` | NVIDIA A10G (24 GB) | passed |
-| `hyenadna-medium-450k` | NVIDIA A10G (24 GB) | passed |
-| `enformer` | NVIDIA A10G (24 GB) | passed |
-| `borzoi` | NVIDIA A10G (24 GB) | passed |
-| `nt-v2-250m` | NVIDIA A10G (24 GB) | not run |
-| `nt-v2-500m` | NVIDIA A10G (24 GB) | not run |
-| `generator-v2-3b` | NVIDIA A10G (24 GB) | not run |
-| `hyenadna-small-32k` | NVIDIA A10G (24 GB) | not run |
-| `hyenadna-medium-160k` | NVIDIA A10G (24 GB) | not run |
-| `hyenadna-large-1m` | NVIDIA A10G (24 GB) | not run |
-| `dnabert2` | NVIDIA A10G (24 GB), NVIDIA A100 (80 GB) | passed |
-| `caduceus-ps-131k` | NVIDIA L4 (24 GB) | not supported |
-| `caduceus-ph-131k` | NVIDIA L4 (24 GB) | not supported |
-| `plantcaduceus-l32` | NVIDIA A10G (24 GB) | not supported |
-| `omni-dna-1b` | NVIDIA A10G (24 GB) | passed (separate environment) |
-| `gena-lm-large-t2t` | NVIDIA L4 (24 GB) | passed |
-| `lucaone` | NVIDIA A10G (24 GB) | not completed (stopped after an hour) |
-| `evo2-7b` | NVIDIA L40S (48 GB) | not supported |
-| `alphagenome` | NVIDIA A100 (80 GB), 131,072 bp input | not run |
-| `generator-v2-1.2b+borzoi` | not run (a scan ran on an NVIDIA A10G, 24 GB) | passed |
+| `kmer` | not applicable | not verified |
+| `kmer-bins` | not applicable | not verified |
+| `kmer+kmer-bins` | not applicable | not verified |
+| `nt-v2-100m` | benchmark embeddings: NVIDIA A10G; validation not verified | not verified |
+| `generator-v2-1.2b` | benchmark embeddings: NVIDIA A10G; validation not verified | not verified |
+| `mutbert` | benchmark embeddings: NVIDIA A10G; validation not verified | not verified |
+| `hyenadna-tiny-1k` | benchmark embeddings: NVIDIA A10G; validation not verified | not verified |
+| `hyenadna-medium-450k` | benchmark embeddings: NVIDIA A10G; validation not verified | not verified |
+| `enformer` | benchmark embeddings: NVIDIA A10G; validation not verified | not verified |
+| `borzoi` | benchmark embeddings: NVIDIA A10G; validation not verified | not verified |
+| `nt-v2-250m` | benchmark embeddings: NVIDIA A10G; validation not verified | not verified |
+| `nt-v2-500m` | benchmark embeddings: NVIDIA A10G; validation not verified | not verified |
+| `generator-v2-3b` | benchmark embeddings: NVIDIA A100 (80 GB); A10G validation not verified | not verified |
+| `hyenadna-small-32k` | benchmark embeddings: NVIDIA A10G; validation not verified | not verified |
+| `hyenadna-medium-160k` | benchmark embeddings: NVIDIA A10G; validation not verified | not verified |
+| `hyenadna-large-1m` | benchmark embeddings: NVIDIA A10G; validation not verified | not verified |
+| `dnabert2` | benchmark embeddings: NVIDIA A10G; A10G/A100 validation not verified | not verified |
+| `caduceus-ps-131k` | benchmark embeddings: NVIDIA L4; validation not verified | CUDA required by registry; CPU validation not verified |
+| `caduceus-ph-131k` | benchmark embeddings: NVIDIA L4; validation not verified | CUDA required by registry; CPU validation not verified |
+| `plantcaduceus-l32` | job submission on A10G; validation not verified | CUDA required by registry; CPU validation not verified |
+| `omni-dna-1b` | job submission on A10G; validation not verified | not verified |
+| `gena-lm-large-t2t` | job submission on L4; validation not verified | not verified |
+| `lucaone` | job submission on A10G; validation not verified | completion and reported one-hour stop not verified |
+| `evo2-7b` | benchmark embeddings: NVIDIA L40S and A100 (80 GB); validation not verified | CUDA required by loader |
+| `alphagenome` | benchmark embeddings: NVIDIA A100 (80 GB), 262,144 bp input; 131,072 bp validation not verified | unsupported device selection in loader |
+| `generator-v2-1.2b+borzoi` | scan job submission on A10G; validation not verified | saved report labelled CPU: passed; device not recorded in report |
 
-Software used: PyTorch 2.6.0 with CUDA 12.4 on the A10G, L4 and (for DNABERT-2) the A100 (Caduceus with the `mamba-ssm` 2.2.4 wheel built for that PyTorch); PyTorch 2.7.1 with CUDA 12.6, `flash-attn` 2.8.0.post2 and `evo2` for Evo 2; JAX with CUDA 12 and `alphagenome_research` at commit `3eecf48` for AlphaGenome; PyTorch on an x86-64 CPU for the CPU column.
-
-LucaOne CPU validation did not complete; the combined GENERator–Borzoi encoder had a GPU scan but no GPU validation run.
+The cached window-embedding receipts record PyTorch 2.6.0 with CUDA 12.4, except Evo 2, which records PyTorch 2.7.1 with CUDA 12.6. Exact `mamba-ssm`, `flash-attn`, Evo 2 and JAX package versions are not verified by those receipts. The saved combined-encoder report records a synthetic validation pass, but does not identify the source commit, hardware or dependency versions; it does not certify the current release on a particular CPU.
 
 ## Which encoder for which genome
 
-Use fine-tuned GENERator for promoters and non-mammalian accessible chromatin, and consider track-model probes for mammalian chromatin and bird promoters. The [assay-training comparison](design-evidence.md#what-does-assay-pre-training-contribute), [plant comparison](design-evidence.md#taxon-matched-pre-training) and [frozen encoder benchmark](design-evidence.md#region-benchmark), with its [per-encoder tables](encoder-benchmark.md), support these choices. Larger models do not provide a general transfer advantage; see [alternative encoders](design-evidence.md#do-larger-or-alternative-encoders-help) and [genome-tile comparisons](design-evidence.md#do-evo-2-and-alphagenome-help-on-genome-tiles).
+The [frozen region benchmark](encoder-benchmark.md) compares 15 promoter species, 8 accessible-chromatin species and 6 enhancer-candidate species using the configurations stated there. The separate [plant comparison](design-evidence.md#taxon-matched-pre-training), [assay-training comparison](design-evidence.md#what-does-assay-pre-training-contribute) and [genome-tile comparisons](design-evidence.md#do-evo-2-and-alphagenome-help-on-genome-tiles) concern their own probe or detector constructions, not every encoder at its default settings. None establishes a recommendation for every genome outside mammals or for an entire untested clade.
 
-Bundled fine-tuned detectors use every species of their feature except rat; bundled probes exclude rat and mouse, as specified in the [fitting exclusions](reference-detectors.md#training-data). The [test-species inventory](results.md#1-what-was-tested) distinguishes detector-fitting exclusions from exposure during encoder pre-training. Dense encoders reduce scan cost; see [timings](design-evidence.md#scan-cost).
+Bundled fine-tuned detectors exclude rat from coefficient fitting; bundled frozen probes exclude rat and mouse from coefficient fitting. Rat supplies validation data, and the frozen files record mouse as their test species; these are not all-pipeline species exclusions. See the [fitting metadata](reference-detectors.md#training-data). These exclusions do not imply absence from encoder pre-training. Region-benchmark probes were refitted separately for each left-out species; their measurements are not scores of the bundled files. Use the [test-species inventory](results.md#1-what-was-tested) and [scan timings](design-evidence.md#scan-cost) with those distinctions in mind.
 
 ## References
 
-* Avsec Ž et al. Effective gene expression prediction from sequence by integrating long-range interactions. *Nature Methods* 2021. (Enformer)
-* Avsec Ž et al. Advancing regulatory variant effect prediction with AlphaGenome. *Nature* 649 (2026). doi:10.1038/s41586-025-10014-0
-* Brixi G et al. Genome modelling and design across all domains of life with Evo 2. *Nature* 2026.
-* Dalla-Torre H et al. Nucleotide Transformer: building and evaluating robust foundation models for human genomics. *Nature Methods* 2025.
-* Ledneva et al. GENEB: Why Genomic Models Are Hard to Compare. ICML 2026. arXiv:2606.04525.
-* Linder J et al. Predicting RNA-seq coverage from DNA sequence as a unifying model of gene regulation. *Nature Genetics* 2025. (Borzoi)
-* Long W et al. MutBERT: probabilistic genome representation improves genomics foundation models. *bioRxiv* 2025.
-* Nguyen E et al. HyenaDNA: long-range genomic sequence modeling at single nucleotide resolution. NeurIPS 2023.
-* Schiff Y et al. Caduceus: bi-directional equivariant long-range DNA sequence modeling. ICML 2024.
-* Civale, Bagdanov, Magi. What DNA Foundation Models Learn Beyond Sequence Composition. arXiv:2610.15711 (2026).
-* Fishman V et al. GENA-LM: a family of open-source foundational DNA language models for long sequences. *Nucleic Acids Research* 2025.
-* He Y et al. Generalized biological foundation model with unified nucleic acid and protein language. *Nature Machine Intelligence* 2025. (LucaOne)
-* Li Z et al. Omni-DNA: a unified genomic foundation model for cross-modal and multi-task learning. arXiv:2502.03499 (2025).
-* Zhai J et al. Cross-species modeling of plant genomes at single-nucleotide resolution using a pretrained DNA language model. *PNAS* 2025. (PlantCaduceus)
-* Wu W et al. GENERator: a long-context generative genomic foundation model. arXiv:2502.07272 (2025).
-* Li Q et al. GENERator-v2: reconciling coarse tokenization with single-nucleotide resolution in genomic language modeling. bioRxiv (2026). doi:10.64898/2026.01.27.702015
-* Zhou Z et al. DNABERT-2: efficient foundation model and benchmark for multi-species genome. ICLR 2024.
+Model-specific checkpoint cards and source repositories are linked at the corresponding catalogue rows and training-data statements above. They establish upstream licensing and training scope, not BRIDGE-LM accuracy. BRIDGE-LM measurements are linked separately to their [region-benchmark configurations](encoder-benchmark.md#configurations-and-artifact-binding), [genome-tile evaluation](results.md) and [detector fitting metadata](reference-detectors.md#training-data).
 
