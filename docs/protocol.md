@@ -37,40 +37,41 @@ T0 probes are linear models fitted to fixed numerical representations: either 6-
 
 Why distinguish species groups? The fourteen test species differ in exposure to training and design choices. A species held out of detector training is not necessarily absent from encoder pre-training or gene-predictor development.
 
-### Leave-one-out species
+<a id="leave-one-out-species"></a>
+### Cross-validation species
 
-What does leave-one-out mean? Each test excludes that species from detector and combiner fitting, but the eight species informed the tool's design. Their results selected models, settings and combinations, so they can be optimistic.
+What does cross-validation mean here? The eight [cross-validation species](glossary.md#leave-one-out-species) informed model, setting and combination choices. Fine-tuned detector scores exclude the scored species and its fold partner from weight fitting, rather than leaving one species out at a time. Frozen probes leave the scored species out singly. Combiner cross-fitting is not nested, as detailed under [training and selection](#training-and-selection).
 
-The leave-one-out species are human, mouse, rat, zebrafish, fly, the nematode *C. elegans*, *Arabidopsis* and budding yeast. Each has reference start sites and accessible chromatin on one assembly.
+The eight species are human, mouse, rat, zebrafish, fly, the nematode *C. elegans*, *Arabidopsis* and budding yeast. Each has reference start sites and accessible-chromatin labels on one assembly.
 
 ### Independent test species
 
-What is independent about the independent test species? They supplied no detector or combiner training labels and did not select the design, except for the flank choice. The 500 bp flanks were adopted after these species and the species absent from pre-training had been scored.
+What is independent about the independent test species? They supplied no detector or combiner fitting labels. They are not a blind design-selection set: the 500 bp flanks were adopted after they and the species absent from pre-training had been scored, and cattle also appears in later recipe comparisons.
 
-The independent test species are cattle, the sea anemone *Nematostella vectensis* and the yeast *Candida albicans*. They are scored with the bundled detectors and bundled combiners.
+The independent test species are cattle, the sea anemone *Nematostella vectensis* and the yeast *Candida albicans*. Their tile scores use the bundled detector and combiner weights, through the [benchmark procedure rather than merged package scans](#tile-scores-are-not-scan-calls).
 
 No plant qualifies as an independent test species in this test. Barley's EPDnew start sites use assembly MorexV3, whereas its accessible regions in GEO series GSE128434 use IBSC_v2. Chicken and pig are in training and cannot serve as independent test species.
 
 ### Species absent from pre-training
 
-What is absent from pre-training in this group? Its test nuclear genomes are absent from GENERator-v2's pre-training corpus, and the species appear in neither Helixer's training nor model-selection lists. They supplied no BRIDGE-LM training data, but their results informed the flank choice too.
+What is absent from pre-training in this group? “Species absent from pre-training” denotes nuclear-genome absence inferred from a stored genus-level inventory of the published GENERator-v2 corpus, not independently established by a complete audit of pre-training sequences. The species appear in neither Helixer's published training nor model-selection lists. They supplied no BRIDGE-LM fitting labels, but their results informed the flank choice too.
 
-The species absent from pre-training are the annelid *Dimorphilus gyrociliatus*, the tunicate *Oikopleura dioica* and the alga *Klebsormidium nitens*. The corpus contains neither the genus *Dimorphilus* nor the genus *Oikopleura*. It contains plastid genomes of *Klebsormidium*, but no nuclear sequence. These species are scored with the bundled detectors and bundled combiners.
+The group comprises the annelid *Dimorphilus gyrociliatus*, the tunicate *Oikopleura dioica* and the alga *Klebsormidium nitens*. The inventory has no *Dimorphilus*, its former name *Dinophilus*, or *Oikopleura* entry. Its seven *Klebsormidium* accessions are chloroplast or plastid genomes in their GenBank records. This does not independently establish complete nuclear-sequence absence. These species use the bundled detector and combiner weights in the [tile-scoring procedure](#tile-scores-are-not-scan-calls).
 
 ### Exposure of the encoders and gene predictor
 
-Which underlying models had prior exposure? The eleven leave-one-out and independent test species occur in GENERator-v2's published pre-training corpus and in Helixer's development lists. Borzoi and Helixer therefore require separate qualifications from BRIDGE-LM's detector and combiner splits.
+Which underlying models had prior exposure? The eleven cross-validation and independent test species belong to genera present in the stored inventory of GENERator-v2's published pre-training corpus; exact species-level exposure has not been established here from complete training records. Their exact species occur in Helixer's published development lists. Borzoi and Helixer therefore require separate qualifications from BRIDGE-LM's detector and combiner splits.
 
 The table records prior exposure of the models used in the genome test.
 
 | Model | Training data | Test-species exposure |
 | --- | --- | --- |
-| GENERator-v2 | Gene regions of annotated eukaryotic genomes, without regulatory labels | The eleven leave-one-out and independent test species |
+| GENERator-v2 | Gene-centric regions of annotated eukaryotic genomes, without regulatory labels | Matching genera for the eleven cross-validation and independent test species in the stored inventory; exact species-level exposure not independently established |
 | Borzoi | Human and mouse assay tracks | Human and mouse |
 | Helixer | Published annotations | Fly, *C. elegans*, *Arabidopsis* and budding yeast in training |
 | Helixer model selection | Published annotations used to select released models | Human, mouse, rat, zebrafish, cattle, *Nematostella* and *Candida* |
 
-A result using Borzoi or Helixer does not establish performance on a species new to that model when the species appears in the relevant training or selection data. [Results.md §1](results.md#1-what-was-tested) summarises that qualification.
+A result using Borzoi or Helixer does not establish performance on a species new to that model when the species appears in its training or selection data. Helixer's [released-model overview](https://github.com/usadellab/Helixer/blob/main/docs/model_overview.md) separates those lists. The [GENERator-v2 report](https://doi.org/10.64898/2026.01.27.702015) describes gene-centric pre-training; the exposure assignments above retain the limits of the stored inventory. [Results.md §1](results.md#1-what-was-tested) summarises that qualification.
 
 Detector training also includes relatives of test species. Pig is a relative of cattle, and *Eutrema* is a relative of *Arabidopsis*. Budding yeast and four yeasts of its subphylum are relatives of *Candida*. No training species is closer to *Nematostella* than another animal phylum.
 
@@ -84,7 +85,13 @@ Blocks of 1 Mb are placed at random on assembled chromosomes without overlap, us
 
 The assemblies of the species absent from pre-training consist of scaffolds. Every sequence of at least 100 kb is tiled whole. Blocks are the units of resampling for chromosome-based lattices, and sequences are the units for these scaffold-based lattices.
 
-Tiles with more than 10% N are left out. Target-specific exclusions below remove additional tiles from scoring.
+Tiles with more than 10% N in the central 500 bp are left out. Target-specific exclusions below remove additional tiles from scoring. Training-table construction applies this N filter before adding flanks; it does not filter the N fraction of the extended input.
+
+### Tile scores are not scan calls
+
+How do benchmark scores differ from `bridge scan`? [`ft2_job.py`](../scripts/lattice/ft2_job.py) extracts each central tile and up to 500 bp on each side from its padded evaluation block, embeds that substring under CUDA bfloat16 autocast, and applies the detector's output model directly. It ranks non-overlapping tiles. It does not run the package's overlapping-window scan, threshold calibration, window-support vote or element merging. The independent-species scores use the `all` fit; its stored adapter and output weights match the bundled fine-tuned files, but these tile-ranking measurements do not measure merged scan calls.
+
+Frozen dense-model features have another geometry difference. [`lattice_job.py`](../scripts/lattice/lattice_job.py) lays Borzoi and AlphaGenome cores from the start of each padded block, then averages bins overlapping each tile. The package context encoder instead anchors cores to the chromosome and reads chromosome context. Identical encoder weights therefore do not make block-based benchmark embeddings identical to package scan embeddings. Genome-tile probes also differ from bundled probes in their GENERator read-out and fitting recipe, as specified under [training and selection](#training-and-selection).
 
 ## Targets and label rules
 
@@ -102,9 +109,15 @@ The table gives mutually exclusive rules within each target's scoring set; its c
 
 Accessible-chromatin support is counted per base across experiments before covered bases are summed within the tile. Enhancer-candidate coverage is instead computed separately for each context from the union of its eligible intervals. The qualifying bases need not coincide between contexts. Candidate labels share assays with accessible-chromatin labels, so the targets are not independent.
 
+### Accessibility experiment panels
+
+How were accessibility experiments chosen? For the ChIP-Atlas species, [`sources.py`](../scripts/reference/sources.py) requires at least 60% mapped reads and assembly-specific minimum peak counts, removes descriptions containing spike-in evidence, and tries experiments until up to 24 usable ATAC-seq files have been obtained. Cell-type classes and the cell types within them are visited in sorted order and interleaved; experiment IDs within each cell type are shuffled with a fixed seed. This is not a random sample of tissues. Download failures or too few peaks can skip an experiment. The pinned IDs are in [`panels.json`](../scripts/reference/panels.json); zebrafish, plants and the independent species use the separate sources described here and in the detector catalogue.
+
+The human panel's 24 IDs include 11 contexts explicitly described as tumours or with a tumour diagnosis, including A2780, AU565, 143B, 1205Lu, 697, AN3 CA, 22Rv1, A549, AGS, epithelioid sarcoma and 93T449. It also includes cell lines such as 293 and 16HBE14o-, organoids, differentiated stem cells and some tissue samples. These labels measure that panel's support, not accessibility in every human tissue or condition.
+
 ### Reference start sites
 
-Which coordinate represents a reference start? Leave-one-out species use [EPDnew](https://epd.expasy.org/epd/) promoters, with one start per gene promoter chosen from mapped transcript 5′ ends. Other species use measured start clusters, groups of nearby transcript 5′ ends. Cap analysis of gene expression (CAGE) is one assay that measures those ends.
+Which coordinate represents a reference start? Cross-validation species use [EPDnew](https://epd.expasy.org/epd/) promoters, chosen from mapped transcript 5′ ends. Other species use measured start clusters, groups of nearby transcript 5′ ends. Cap analysis of gene expression (CAGE) is one assay that measures those ends.
 
 Each cluster is represented by its dominant start position (in cattle, where the source gives cluster spans only, by the 5′ end of the cluster on its strand), stored as the BED start coordinate of a one-base interval, not by the midpoint of its original span. For each annotated transcript start, eligible clusters must be on the same strand. The search extends from 1,000 bp upstream to 100 bp downstream. The highest-expression eligible cluster becomes the reference start if it has at least 1 tag per million. Where the source lists samples, at least two samples must support it.
 
@@ -118,7 +131,7 @@ The table defines the second start-site label for independent test species after
 
 #### Reference-start agreement
 
-What did checking the start references against annotation find? Agreement within 250 bp was lower in cattle and *Nematostella* than in seven leave-one-out species. The table counts starts in the reference-start BED files before lattice sampling; agreement is the share of lattice tiles containing an annotated transcript start that have a reference start within 250 bp.
+What did checking the start references against annotation find? Agreement within 250 bp was lower in cattle and *Nematostella* than in seven cross-validation species. The table counts starts in the reference-start BED files before lattice sampling; agreement is the share of lattice tiles containing an annotated transcript start that have a reference start within 250 bp.
 
 | Species | Reference starts before lattice sampling | Agreement on lattice tiles |
 | --- | ---: | ---: |
@@ -126,7 +139,7 @@ What did checking the start references against annotation find? Agreement within
 | *Nematostella* | 8,127 | 33% |
 | *Candida* | 5,176 | Not reported |
 
-The cattle start reference covers liver only. Agreement is 54–83% in seven leave-one-out species and 19% in *C. elegans*.
+The cattle start reference covers liver only. Agreement is 54–83% in seven cross-validation species and 19% in *C. elegans*.
 
 ### Enhancer-candidate rules
 
@@ -139,6 +152,8 @@ The atlas source is the per-context consensus of [EnhancerAtlas 3.0](http://sing
 - Those tiles must be accessible at least twice as often as all tiles with scored accessibility labels.
 - Intervals longer than 5 kb supply no positive support. A tile they touch is unscored unless eligible intervals in kept contexts independently make it positive.
 - A negative tile must overlap no interval from any context, including dropped contexts and long intervals.
+
+Context selection uses the scored accessibility labels of the same species' evaluation lattice, including cattle, before detector scores are examined. Thus atlas enhancer-candidate references are conditioned on accessibility enrichment in the evaluated regions. This is label construction, not evidence that enhancer candidates are independent of accessibility; gains against these labels do not establish gains on an independently selected enhancer reference.
 
 Human and mouse instead use version 4 of the ENCODE registry of candidate cis-regulatory elements. After the common N and distal exclusions, a tile is unscored if it overlaps any registry element but has less than 250 bp of distal enhancer-like coverage. A positive tile has at least 250 bp in the union of distal enhancer-like elements. A negative tile overlaps no registry element.
 
@@ -173,7 +188,7 @@ What checks motivated the enhancer rules? Checks of context accessibility, atlas
 
 What did checking atlas contexts find? Contexts differed in accessibility enrichment, and some failed both the enrichment and minimum-tile checks. The download contains 1,639 per-context files covering 26 species; the atlas states 1,627 biological contexts. The file count and the atlas's context count are different inventories, not interchangeable denominators.
 
-The table shows context filtering and candidate prevalence on the leave-one-out species' lattices. Rows are species; columns count files passing or failing each check and the share of tiles in two or more kept atlas contexts. A context can fail both checks. “Not enriched” means failing the accessibility-enrichment check, and “Too few” means fewer than 30 tiles. “Candidate tiles” uses atlas labels, not the replacement ENCODE labels used for human and mouse.
+The table shows context filtering and candidate prevalence on the cross-validation species' lattices. Rows are species; columns count files passing or failing each check and the share of non-N-excluded tiles in two or more kept atlas contexts. A context can fail both checks. “Not enriched” means failing the accessibility-enrichment check, and “Too few” means fewer than 30 tiles. “Candidate tiles” uses atlas labels, not the replacement ENCODE labels used for human and mouse.
 
 | Species | Contexts | Kept | Not enriched | Too few | Candidate tiles |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -216,7 +231,7 @@ The human registry draws on far more experiments than the accessible-chromatin r
 
 ### Reporter-tested sequences
 
-What establishes activity rather than candidate status? Reporter assays directly test whether a sequence raises transcription from a promoter at a distance, but only in the assayed cells and conditions. Both reporter sets include inactive sequences and are scored off the lattice by detectors trained without labels from the sequence's species.
+What establishes activity rather than candidate status? Reporter assays directly test activity in their assayed cells and conditions, separately from genomic candidate labels. Both reporter sets include inactive sequences. Fine-tuned scores use the fold excluding the sequence species and its fold partner; frozen probes exclude the sequence species from probe fitting.
 
 **[VISTA](https://enhancer.lbl.gov/)** contains human and mouse reference elements tested in mouse embryos at day 11.5. The test uses one entry per element and excludes four elements with contradictory experiments.
 
@@ -227,25 +242,27 @@ The table gives VISTA active and inactive counts by sequence species.
 | Human | 1,205 | 1,078 |
 | Mouse | 674 | 660 |
 
-An element's score is the highest score among its 500 bp windows, stepped by 250 bp. Evaluation uses area under the ROC curve and AP for active against inactive elements.
+An element's score is the highest score among windows up to 500 bp long, stepped by 250 bp with a final window anchored at the element's end. Fine-tuned detectors receive up to 500 bp of context on either side from within the assayed element, not from the surrounding genome. Evaluation uses area under the ROC curve and AP for active against inactive elements.
 
-**[DeepSTARR](https://doi.org/10.1038/s41588-022-01048-5)** contains 20,593 fly sequences of 249 bp from a held-out chromosome arm. Activity was measured in S2 cells with two core promoters. Evaluation uses rank correlation between the score and measured activity.
+**[DeepSTARR](https://doi.org/10.1038/s41588-022-01048-5)** contains 20,593 fly sequences of 249 bp from a held-out chromosome arm. Activity was measured in S2 cells with two core promoters. These 249 bp inputs provide neither a full 500 bp tile nor genomic flanks. Evaluation uses rank correlation between the score and measured activity.
 
 A gain on candidates without a gain on reporter-tested sequences means better agreement with candidate labels, not better prediction of enhancer activity, and is reported that way.
 
 ## Training and selection
 
-How are training and selection separated from testing? Every detector or combiner evaluated on a leave-one-out species is trained without any label from that species. Design choices and the inputs taken forward for independent testing are selected on the leave-one-out species, subject to the flank-choice qualification above.
+How are training and selection separated from testing? Fine-tuned genome-tile detectors exclude the scored cross-validation species and its fold partner from weight fitting. Mouse is the validation species when rat is held out; otherwise rat is. Validation sets thresholds but does not choose a checkpoint in the bundled 2-epoch recipe. Probe fits instead use centred 500 bp reference windows, different feature-specific species panels and a rotating validation species. They have no flanks, and their fixed AdamW recipe differs from package logistic regression. Probe-versus-detector comparisons therefore do not isolate fine-tuning.
 
-For each leave-one-out test:
+For each cross-validation species:
 
-- Retrain detectors without the test species.
-- Train the combiner on tiles from the other seven species.
-- Supply each combiner training tile with detector scores from a detector trained without that tile's species.
+- Score fine-tuned detectors using the fold excluding that species and its partner, as defined in the [glossary](glossary.md#leave-one-out-species).
+- Fit the combiner's trees on tiles from the other seven species.
+- Supply each combiner training tile with detector scores from the fixed fold excluding that tile's species and its partner.
 
-Independent test species use bundled detectors trained on all training species. Their bundled combiners are trained on tiles from the eight leave-one-out species. Species absent from pre-training use these bundled detectors and bundled combiners too.
+These combiner scores are non-nested: upstream detectors for the other seven species can have been fitted using labels from the final test species. Removing that species from tree fitting does not remove its labels from the whole pipeline.
 
-Probes use reference tables or lattice tiles from other species. Holding a species out of probe fitting does not remove the frozen encoder's prior exposure to that species.
+Independent test species and species absent from pre-training use the bundled fine-tuned detectors, whose weights exclude rat's validation labels and one internal chromosome test group, and bundled combiners trained on tiles from all eight cross-validation species. No labels from those six species fit detector weights or trees. They are not blind tests of the flank choice.
+
+Frozen probes use reference tables or lattice tiles from other species, with a single scored species excluded. Their GENERator read-out is layer 13 with last-token pooling. Bundled `*-generator` and `*-generator-borzoi` probes instead use final-layer mean pooling and package logistic regression, so those frozen-probe genome-tile results do not measure the bundled files or the same construction.
 
 ## Measures and uncertainty
 
@@ -284,7 +301,7 @@ Which scripts perform each evaluation task? The list runs from lattice construct
 - **Lattices and start labels:** `lattice_layout.py`, `lattice_build.py`, `tss_reference.py` place blocks, cut tiles, apply the reference-start rule and label accessible chromatin.
 - **Enhancer-candidate labels:** `enh_labels.py` applies the context check and candidate rules ([protocol.md](protocol.md#targets-and-label-rules)).
 - **Training tables:** `tilelab.py`, `train_tiles.py`, `flank_tables.py` label training tiles, sample tables and add 500 bp of genomic sequence on each side.
-- **Fine-tuned detectors:** `ft2_job.py` fine-tunes one detector per feature with a species left out or with all training species. The script scores lattice tiles with flanks. `FLANK=0` with `TABLES=train2/tables` uses the tile alone.
+- **Fine-tuned detectors:** `ft2_job.py` fine-tunes one detector per feature with a pair of species excluded, or the bundled fit with an internal chromosome test split and rat validation data. The launch settings for the bundled recipe use 2 epochs and no `SELECT_BEST`; the script's default is 3 epochs. The script scores lattice tiles with flanks. `FLANK=0` with `TABLES=train2/tables` uses the tile alone.
 - **Frozen encoders:** `lattice_job.py`, `kmer_embed.py` compute representations per tile.
 - **Gene models:** `genegeo.py` computes gene columns per tile through `bridge.genes`. `TOOL=augustus` reads another predictor's gene models. `lstack.py` with `GENES=augustus` supplies those models to the combiner.
 - **Probes:** `lprobe.py`, `ltrain.py` fit probes on reference tables and lattice tiles from other species.
