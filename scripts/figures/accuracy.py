@@ -166,8 +166,8 @@ def distal(res):
     ], loc="upper left", bbox_to_anchor=(-0.30, 1.08), ncol=2, fontsize=9)
     fig.text(
         0.02, 0.012,
-        "Enhancer candidates: budding yeast and the three additional species, not measured;\n"
-        "sea anemone and Candida yeast, no reference. Green-alga accessibility: not measured.",
+        "Enhancer candidates: budding yeast, not measured; sea anemone, Candida yeast, marine annelid,\n"
+        "tunicate and green alga, no reference. The green alga has no accessibility reference either.",
         fontsize=9, va="bottom", linespacing=1.4,
     )
     fig.subplots_adjust(top=0.84, left=0.22, right=0.88, bottom=0.07, hspace=0.45)
@@ -195,7 +195,8 @@ def encoders():
     )
     fig.text(
         0.02, 0.94,
-        "AP measures ranking quality, 0 to 1; higher is better. All columns score the same test tiles.\n"
+        "AP measures ranking quality, 0 to 1; higher is better. All columns score the same test tiles: those Evo 2\n"
+        "could score, so values differ slightly from docs/results.md.\n"
         "This is not a controlled comparison: training data, species left out and sequence context differ.\n"
         "Borzoi and AlphaGenome learned from human and mouse assays.",
         va="top", fontsize=9, linespacing=1.4,
