@@ -153,7 +153,7 @@ bedtools window -v -w 1000 -a calls/enhancer.bed -b calls/promoter.bed > calls/d
 
 The detector was trained on tiles more than 1 kb from gene starts. The last command removes calls near promoter calls. With an annotation, also remove calls near annotated start sites. Every detector here weakly separates active from inactive sequences in reporter assays ([results.md §7](results.md#7-enhancer-activity)).
 
-In a mammal other than human and mouse, use `enhancer-generator-borzoi` in place of `enhancer-generator-ft`. The evidence is from probes of the same construction refitted without the test species, not from measurements of the bundled file ([results.md §5](results.md#5-enhancer-candidates)).
+In a mammal other than human and mouse, use `enhancer-generator-borzoi` in place of `enhancer-generator-ft`. The evidence is from probes refitted without the test species that read the language model at layer 13 rather than its final layer, and from Borzoi alone, not from measurements of the bundled file ([results.md §5](results.md#5-enhancer-candidates)).
 
 An alternative procedure evaluated with region-table probes takes accessible-chromatin calls and excludes promoter calls. It does not start from enhancer-detector calls or apply the proximity filter in the recipe above. For that procedure, scan with `open_chromatin-generator-borzoi` and `promoter-generator-borzoi`, then retain accessible-chromatin calls outside the promoter calls; the measured comparison and its limits are in [design evidence](design-evidence.md#do-enhancer-candidate-scores-distinguish-accessible-chromatin).
 
