@@ -1,7 +1,7 @@
-"""An 80 kb stretch of fly chromosome X as the detector, the gene predictor and the combiner see it.
+"""An illustrative 80 kb stretch of fruit fly chromosome X, shown as benchmark tile scores.
 
-The window was chosen so that the average precision of the detector and of the combination inside it
-are close to their values over all test megabases of the species (0.76 and 0.83), not for its looks.
+The original selection procedure is unknown. Whole-fly detector and combiner AP values are 0.76 and 0.83;
+their proximity to the local values does not establish that the region is representative.
 
     BRIDGE_BENCH=<working directory> python scripts/figures/locus.py
 """
@@ -34,6 +34,7 @@ def load():
     combined = np.load(BENCH / "lattice" / SPECIES / "stack_tss.ft2+geo.npy")[index]
     start = np.array([int(rows[k]["start"]) for k in index])
     truth = np.array([rows[k]["tss"] == "pos" for k in index])
+    excluded = np.array([rows[k]["tss"] not in ("pos", "neg") for k in index])
     pad = next(
         int(r["pad_start"])
         for r in csv.DictReader(open(BENCH / "lattice" / SPECIES / "blocks.tsv"), delimiter="\t")
@@ -51,7 +52,7 @@ def load():
             genes.append((a, b, f[6]))
         elif f[2] in ("exon", "CDS"):
             parts.append((a, b, f[2]))
-    return rows[index[0]]["chrom"], start, truth, detector, combined, genes, parts
+    return rows[index[0]]["chrom"], start, truth, excluded, detector, combined, genes, parts
 
 
 def lanes(genes):
@@ -70,11 +71,12 @@ def lanes(genes):
 
 
 def draw():
-    chrom, start, truth, detector, combined, genes, parts = load()
+    chrom, start, truth, excluded, detector, combined, genes, parts = load()
     x0, x1 = start[0], start[-1] + 500
     mb = 1e6
     fig, axes = plt.subplots(
-        4, 1, figsize=(9.6, 5.4), sharex=True, gridspec_kw={"height_ratios": [0.42, 0.95, 1.25, 1.25], "hspace": 0.16}
+        5, 1, figsize=(9.6, 8.6), sharex=True,
+        gridspec_kw={"height_ratios": [0.42, 0.35, 0.95, 1.25, 1.25], "hspace": 0.23}
     )
     for ax in axes:
         for s in start[truth]:
@@ -84,11 +86,17 @@ def draw():
         ax.spines["bottom"].set_visible(False)
         ax.tick_params(axis="x", length=0)
         ax.set_yticks([])
-    top, gene_ax, det_ax, comb_ax = axes
+    top, excluded_ax, gene_ax, det_ax, comb_ax = axes
 
     top.plot((start[truth] + 250) / mb, np.full(truth.sum(), 0.45), "v", ms=8, color=S.TRUTH, clip_on=False)
     top.set_ylim(0, 1)
-    top.set_ylabel("start sites\nmapped by\nexperiment", rotation=0, ha="right", va="center", labelpad=8)
+    top.set_ylabel("Measured\nstart tiles", rotation=0, ha="right", va="center", labelpad=8)
+    for s in start[excluded]:
+        excluded_ax.add_patch(Rectangle((s / mb, 0.1), 500 / mb, 0.8,
+                                        fc=S.PAPER, ec=S.MUTED, hatch="////", lw=0.5))
+    excluded_ax.set_ylim(0, 1)
+    excluded_ax.set_ylabel("Excluded\ntiles", rotation=0, ha="right", va="center", labelpad=8)
+    excluded_ax.text((start[97] + 250) / mb, 1.05, "4", ha="center", fontsize=9, clip_on=False)
 
     placed, n_lanes = lanes(genes)
     for a, b, strand, lane in placed:
@@ -120,18 +128,18 @@ def draw():
             )
         )
     gene_ax.set_ylim(-n_lanes + 0.35, 0.8)
-    gene_ax.set_ylabel("genes predicted\nfrom the\nsequence", rotation=0, ha="right", va="center", labelpad=8)
+    gene_ax.set_ylabel("Helixer\ngenes", rotation=0, ha="right", va="center", labelpad=8)
 
     for ax, score, color, label in (
-        (det_ax, detector, S.DETECTOR, "sequence\ndetector"),
-        (comb_ax, combined, S.COMBINED, "detector joined\nwith the\ngene models"),
+        (det_ax, detector, S.DETECTOR, "Detector\nscore"),
+        (comb_ax, combined, S.COMBINED, "Combined\nscore"),
     ):
         ax.bar(start / mb, score, width=500 / mb, align="edge", color=color, lw=0, zorder=2)
         ax.set_ylim(0, 1.08)
         ax.axhline(0, color=S.LINE, lw=0.7, zorder=1)
         ax.set_ylabel(label, rotation=0, ha="right", va="center", labelpad=8)
         ax.set_yticks([0, 1])
-        ax.tick_params(axis="y", length=2, labelsize=7.5, colors=S.MUTED)
+        ax.tick_params(axis="y", length=2, labelsize=9, colors=S.MUTED)
     for tile, number in NOTES:
         x = (start[tile] + 250) / mb
         for ax, score in ((det_ax, detector), (comb_ax, combined)):
@@ -141,22 +149,38 @@ def draw():
                 number,
                 ha="center",
                 va="bottom",
-                fontsize=8,
+                fontsize=9,
                 fontweight="bold",
                 bbox={"boxstyle": "circle,pad=0.18", "fc": S.PAPER, "ec": S.INK, "lw": 0.7},
                 zorder=6,
             )
     comb_ax.tick_params(axis="x", length=3)
     comb_ax.spines["bottom"].set_visible(True)
-    comb_ax.set_xlabel(f"position on fruit fly chromosome {chrom[3:]} (Mb); each bar is one 500 bp window")
+    comb_ax.set_xlabel(f"Position on fruit fly chromosome {chrom[3:]}, Mb; one bar per 500 bp tile")
     fig.suptitle(
-        "The same 80 kb seen by the detector, the gene predictor and the combination",
-        x=0.125,
-        y=0.965,
-        ha="left",
-        fontsize=11.5,
-        fontweight="bold",
+        "Gene models raise some start-site scores and leave others low",
+        x=0.02, y=0.985, ha="left", fontsize=11, fontweight="normal",
     )
+    fig.text(
+        0.02, 0.94,
+        "Fruit fly test tiles: held-out detector refit + Helixer-based combiner; scores, not BED calls.\n"
+        "Model score: 0 to 1; higher ranks first. Scores rank reference labels, not expression or tissue activity.",
+        fontsize=10, va="top",
+    )
+    fig.text(
+        0.02, 0.02,
+        "Black triangle: reference-positive tile centre; orientation is only a marker. "
+        "Pale band: positive 500 bp tile.\n"
+        "Hatching: excluded from start-site evaluation, including case 4; no start inside, one within 250 bp.\n"
+        "Green box/line: predicted exon/intron; green arrow: transcription direction.\n"
+        "1  Gene input raises a low detector score.  2  Combiner lowers score away from a predicted start.\n"
+        "3  Both scores stay low inside a predicted gene.  4  High scores occur in an excluded tile.\n"
+        "Detector refit excludes fruit fly and its fold partner. Combiner excludes fly from tree fitting;\n"
+        "its other species' upstream detectors can include fly. Cross-fitting is not nested.\n"
+        "Illustrative 80 kb region: original selection unknown; this is not a representative-region sample.",
+        fontsize=9, va="bottom", linespacing=1.4,
+    )
+    fig.subplots_adjust(left=0.16, right=0.98, top=0.83, bottom=0.31)
     S.save(fig, "example-locus")
 
 

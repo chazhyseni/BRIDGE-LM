@@ -47,88 +47,63 @@ TRAINED = {
     ],
 }  # fmt: skip
 LEFT_OUT = ["human", "mouse", "rat", "zebrafish", "fruit fly", "nematode worm", "Arabidopsis", "budding yeast"]
-RETESTED = "tested after retraining without it and its fold partner"
-INDEPENDENT = {"cattle": 3, "sea anemone": 2, "Candida": 2}  # number of element kinds with test data, in row order
-ITALIC = {
-    "Arabidopsis",
-    "Eutrema",
-    "Setaria",
-    "Brachypodium",
-    "S. paradoxus",
-    "N. castellii",
-    "K. lactis",
-    "Candida",
-    "Y. lipolytica",
-    "S. japonicus",
-    "Plasmodium",
+INDEPENDENT = {"cattle": 3, "sea anemone": 2, "Candida": 2}
+ADDITIONAL = {
+    "marine annelid: Dimorphilus": 2,
+    "tunicate: Oikopleura": 2,
+    "green alga: Klebsormidium": 1,
 }
 
 
 def species():
-    fig, ax = canvas(96, 32)
-    heading(ax, 1, 29.5, "Which species the detectors learned from, and which they were tested on")
-    rows = list(TRAINED)
-    x, cell, side, y0 = 19.6, 2.2, 1.8, 20.6
-
-    def square(px, py, kind):
-        look = {
-            "train": dict(fc=S.DETECTOR, ec=S.DETECTOR),
-            "thresholds": dict(fc=S.PAPER, ec=S.DETECTOR, hatch="////"),
-            "none": dict(fc=S.PAPER, ec=S.LINE),
-        }
-        ax.add_patch(Rectangle((px, py), side, side, lw=1.0, **look[kind]))
-
-    def dot(px, py):
-        ax.plot(px + side / 2, py + side / 2, "o", ms=4.4, mfc=S.PAPER, mec=S.PAPER)
-
-    def diamond(px, py):
-        ax.plot(px + side / 2, py + side / 2, "D", ms=5.8, mfc=S.COMBINED, mec=S.COMBINED)
-
-    for r, row in enumerate(rows):
-        ax.text(x - 1.2, y0 - r * 2.7 + side / 2, row, ha="right", va="center", fontsize=9)
-    for group, members in GROUPS:
-        ax.text(
-            x + (len(members) * cell - (cell - side)) / 2,
-            y0 + 4.0,
-            group,
-            ha="center",
-            va="center",
-            fontsize=8.5,
-            color=S.MUTED,
-        )
-        ax.plot([x, x + len(members) * cell - (cell - side)], [y0 + 3.0] * 2, color=S.LINE, lw=1)
+    fig, ax = canvas(88, 160)
+    heading(ax, 1, 157, "Fine-tuned detectors: fitting labels and transfer tests by species")
+    note(ax, 1, 151,
+         "This records supervised detector fitting/testing, not encoder pre-training or gene-predictor exposure.\n"
+         "Each cell describes this species and target; a blank means no source labels in this panel.", size=9)
+    columns = [(38, "Start sites"), (58, "Accessible\nchromatin"), (78, "Enhancer\ncandidates")]
+    for x, title in columns:
+        note(ax, x, 144, title, ha="center", color=S.INK)
+    note(ax, 1, 144, "Species", color=S.INK)
+    targets = list(TRAINED)
+    y = 139
+    for group, members in GROUPS + [("additional test species", list(ADDITIONAL))]:
+        note(ax, 1, y, group.capitalize(), color=S.MUTED)
+        y -= 3
         for name in members:
-            for r, row in enumerate(rows):
-                y = y0 - r * 2.7
-                trained = name in TRAINED[row]
-                square(x, y, "thresholds" if trained and name == "rat" else "train" if trained else "none")
-                if trained and name in LEFT_OUT and not (row == "enhancer candidates" and name == "budding yeast"):
-                    dot(x, y)
-                if name in INDEPENDENT and r < INDEPENDENT[name]:
-                    diamond(x, y)
-            ax.text(
-                x + side / 2 + 0.3,
-                y0 - 6.1,
-                name,
-                ha="right",
-                va="top",
-                fontsize=8,
-                rotation=45,
-                rotation_mode="anchor",
-                style="italic" if name in ITALIC else "normal",
-            )
-            x += cell
-        x += 2.0
-    for (lx, ly), kind, mark, text in (
-        ((1, 3.4), "train", None, "in training"),
-        ((1, 0.6), "train", dot, "in training; also " + RETESTED),
-        ((52, 3.4), "thresholds", None, "sets thresholds only; " + RETESTED),
-        ((52, 0.6), "none", diamond, "no training labels; tested, and its scores informed the flank choice"),
-    ):
-        square(lx, ly, kind)
-        if mark:
-            mark(lx, ly)
-        note(ax, lx + 2.7, ly + side / 2, text, size=8.5, color=S.INK)
+            note(ax, 1, y, name, color=S.INK)
+            for r, (x, _) in enumerate(columns):
+                trained = name in TRAINED[targets[r]]
+                test = name in LEFT_OUT and trained
+                if trained:
+                    status = "Threshold + test" if name == "rat" else "Fit + test" if test else "Fit"
+                    color = S.DETECTOR
+                elif name in INDEPENDENT:
+                    status = "Test only" if r < INDEPENDENT[name] else "no reference"
+                    color = S.COMBINED if r < INDEPENDENT[name] else S.MUTED
+                elif name in ADDITIONAL:
+                    status = "Test only" if r < ADDITIONAL[name] else "not measured"
+                    color = S.COMBINED if r < ADDITIONAL[name] else S.MUTED
+                elif name == "budding yeast" and r == 2:
+                    status, color = "not measured", S.MUTED
+                else:
+                    status, color = "", S.MUTED
+                ax.add_patch(Rectangle((x - 9.5, y - 1.25), 19, 2.5,
+                                       fc=S.SOFT, ec=S.LINE, lw=0.4))
+                note(ax, x, y, status, ha="center", color=color, size=9)
+            y -= 2.5
+        y -= 1.2
+    note(ax, 1, 13,
+         "Fit: labels supplied for detector weights. Fit + test: pair-excluding refit used for the transfer test.\n"
+         "Threshold + test: rat labels set thresholds only; its transfer score uses a pair-excluding refit.\n"
+         "Test only: no fitting labels; test results informed the flank choice, the surrounding sequence read.\n"
+         "Blank: no source labels in this panel. No reference and not measured are distinct from a measured failure.",
+         size=9, color=S.INK)
+    note(ax, 1, 4,
+         "Excluded pairs: human + fruit fly; mouse + nematode worm; rat + Arabidopsis; zebrafish + budding yeast.\n"
+         "Independent tests: cattle, sea anemone, Candida. Additional tests: species absent from pre-training.\n"
+         "Pre-training absence is inferred from the stored genus-level inventory, not a complete sequence audit.",
+         size=9)
     S.save(fig, "species")
 
 

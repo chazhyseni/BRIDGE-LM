@@ -35,7 +35,7 @@ SPECIES = {
     "candida": "Candida yeast",
     "dimorphilus": "marine annelid",
     "oikopleura": "tunicate",
-    "klebsormidium": "freshwater alga",
+    "klebsormidium": "green alga",
 }
 ITALIC = {"arabidopsis", "candida"}
 
@@ -45,14 +45,14 @@ def apply():
         {
             "font.family": "sans-serif",
             "font.sans-serif": ["DejaVu Sans"],
-            "font.size": 9.5,
-            "axes.labelsize": 9.5,
-            "axes.titlesize": 10.5,
-            "axes.titleweight": "bold",
+            "font.size": 10,
+            "axes.labelsize": 10,
+            "axes.titlesize": 11,
+            "axes.titleweight": "normal",
             "axes.titlelocation": "left",
-            "legend.fontsize": 8.5,
-            "xtick.labelsize": 8.5,
-            "ytick.labelsize": 9.5,
+            "legend.fontsize": 10,
+            "xtick.labelsize": 9,
+            "ytick.labelsize": 10,
             "legend.frameon": False,
             "axes.linewidth": 0.7,
             "axes.edgecolor": MUTED,
@@ -66,7 +66,7 @@ def apply():
             "axes.spines.right": False,
             "figure.facecolor": PAPER,
             "savefig.facecolor": PAPER,
-            "svg.fonttype": "path", "svg.hashsalt": "bridge-lm",
+            "svg.fonttype": "none", "svg.hashsalt": "bridge-lm",
             "savefig.bbox": "tight",
             "savefig.pad_inches": 0.15,
         }

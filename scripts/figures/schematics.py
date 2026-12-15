@@ -1,8 +1,4 @@
-"""Schematic diagrams of the documentation: the pipeline, how a detector is made and used, what the
-combiner sees, and how accuracy is measured.
-
-    python scripts/figures/schematics.py
-"""
+"""Documentation schematics for supplied models, detector fitting, combination and evaluation."""
 
 from __future__ import annotations
 
@@ -31,373 +27,177 @@ def canvas(width, height, scale=0.1):
     return fig, ax
 
 
-def box(ax, x, y, w, h, title, body="", color=S.MUTED, *, wrap=None, size=9, fill=None, align="center"):
+def box(ax, x, y, w, h, title, body="", color=S.MUTED, *, wrap=None, size=11, fill=None):
     ax.add_patch(
-        FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0,rounding_size=1.2", fc=fill or TINT[color], ec=color, lw=1.3)
+        FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0,rounding_size=0.8",
+                       fc=fill or TINT[color], ec=color, lw=1.2)
     )
-    wrap = wrap or int(w * 1.55)
-    lines = textwrap.wrap(body, wrap) if body else []
-    step = size * 0.165
-    total = (1.25 if title else 0) * step + len(lines) * step
-    top = y + h / 2 + total / 2
-    tx, ha = (x + w / 2, "center") if align == "center" else (x + 1.6, "left")
+    lines = textwrap.wrap(body, wrap or int(w * 1.15)) if body else []
+    step = 2.1
+    top = y + h / 2 + (len(lines) + bool(title)) * step / 2
     if title:
-        ax.text(tx, top - 0.55 * step, title, ha=ha, va="center", fontsize=size, fontweight="bold", color=S.INK)
-        top -= 1.25 * step
+        ax.text(x + w / 2, top - step / 2, title, ha="center", va="center", fontsize=size, color=S.INK)
+        top -= step
     for k, line in enumerate(lines):
-        ax.text(tx, top - (k + 0.5) * step, line, ha=ha, va="center", fontsize=size - 1, color=S.INK)
+        ax.text(x + w / 2, top - (k + 0.5) * step, line,
+                ha="center", va="center", fontsize=10, color=S.INK)
 
 
-def arrow(ax, a, b, color=S.MUTED, *, bend=0.0, label="", lw=1.6):
-    ax.add_patch(
-        FancyArrowPatch(
-            a,
-            b,
-            arrowstyle="-|>",
-            mutation_scale=13,
-            lw=lw,
-            color=color,
-            connectionstyle=f"arc3,rad={bend}",
-            shrinkA=2,
-            shrinkB=2,
-            zorder=5,
-        )
-    )
-    if label:
-        ax.text(
-            (a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 1.3, label, ha="center", va="bottom", fontsize=7.5, color=S.MUTED
-        )
+def arrow(ax, a, b, color=S.MUTED):
+    ax.add_patch(FancyArrowPatch(a, b, arrowstyle="-|>", mutation_scale=13,
+                                lw=1.4, color=color, shrinkA=2, shrinkB=2))
 
 
-def heading(ax, x, y, text, size=11.5):
-    ax.text(x, y, text, ha="left", va="center", fontsize=size, fontweight="bold", color=S.INK)
+def heading(ax, x, y, text, size=11):
+    ax.text(x, y, text, ha="left", va="center", fontsize=size, color=S.INK)
 
 
-def note(ax, x, y, text, *, size=8, ha="left", color=S.MUTED, wrap=None):
-    ax.text(
-        x,
-        y,
-        "\n".join(textwrap.wrap(text, wrap)) if wrap else text,
-        ha=ha,
-        va="center",
-        fontsize=size,
-        color=color,
-        linespacing=1.35,
-    )
+def note(ax, x, y, text, *, size=10, ha="left", color=S.MUTED, wrap=None):
+    ax.text(x, y, "\n".join(textwrap.wrap(text, wrap)) if wrap else text,
+            ha=ha, va="center", fontsize=size, color=color, linespacing=1.4)
 
 
 def overview():
-    fig, ax = canvas(96, 47)
-    heading(ax, 1, 44.5, "From an assembled genome to predicted regulatory elements")
-    box(ax, 1, 16, 15, 12, "Your genome", "assembled sequence (FASTA)", S.INK)
-    ax.add_patch(
-        FancyBboxPatch(
-            (22, 22.5), 35, 18.5, boxstyle="round,pad=0,rounding_size=1.2", fc=TINT[S.DETECTOR], ec=S.DETECTOR, lw=1.3
-        )
-    )
-    ax.text(39.5, 38.6, "Sequence detectors", ha="center", va="center", fontsize=9, fontweight="bold")
-    note(
-        ax,
-        39.5,
-        35.6,
-        "a DNA language model, fine-tuned on species in which the elements have been mapped",
-        ha="center",
-        wrap=46,
-        color=S.INK,
-    )
-    for k, name in enumerate(("transcription start sites", "accessible chromatin", "enhancer candidates")):
-        box(ax, 24, 29.4 - k * 3.1, 31, 2.6, "", name, S.DETECTOR, fill=S.PAPER, wrap=60, size=9)
-    box(
-        ax,
-        22,
-        3,
-        35,
-        13.5,
-        "Gene models",
-        "predicted from the same genome, for example with Helixer, or taken from an annotation you already have",
-        S.GENES,
-        wrap=42,
-    )
-    box(
-        ax,
-        62,
-        5,
-        13,
-        13,
-        "Combiner",
-        "joins detector scores with the position of each window among genes",
-        S.COMBINED,
-        wrap=17,
-    )
-    box(
-        ax,
-        80,
-        25,
-        15,
-        14,
-        "bridge scan",
-        "per element: called intervals (BED) and a score for every window (bedGraph)",
-        S.INK,
-        wrap=20,
-    )
-    box(
-        ax,
-        80,
-        4.5,
-        15,
-        14,
-        "bridge combine",
-        "start sites: called intervals (BED) and a score track (bedGraph)",
-        S.INK,
-        wrap=20,
-    )
-    arrow(ax, (16, 24.5), (22, 30), bend=-0.15)
-    arrow(ax, (16, 19.5), (22, 11), bend=0.15)
-    arrow(ax, (57, 32), (80, 32), S.DETECTOR, label="score of every 500 bp window")
-    arrow(ax, (50, 22.5), (64, 18), S.DETECTOR, bend=0.12)
-    arrow(ax, (57, 10), (62, 11), S.GENES)
-    arrow(ax, (75, 11.5), (80, 11.5), S.COMBINED)
+    fig, ax = canvas(88, 60)
+    heading(ax, 1, 57, "Score sequence with supplied detectors; optionally add gene information")
+    note(ax, 1, 53, "Sequence alone: start here. No annotation is needed.", color=S.INK)
+    box(ax, 1, 36, 18, 12, "Genome FASTA", "assembled sequence", S.INK)
+    box(ax, 25, 33, 32, 18, "Three supplied detectors",
+        "start sites; accessible chromatin; enhancer candidates", S.DETECTOR, wrap=35)
+    box(ax, 66, 33, 21, 18, "bridge scan", "BED candidate intervals; optional per-bin bedGraph scores",
+        S.INK, wrap=24)
+    arrow(ax, (19, 42), (25, 42))
+    arrow(ax, (57, 42), (66, 42), S.DETECTOR)
+    note(ax, 1, 29, "Scan: overlapping windows", color=S.DETECTOR)
+    note(ax, 1, 26, "Each scores 500 bp with flanks", size=9, color=S.DETECTOR)
+    note(ax, 1, 22, "Optional gene information: start sites only", color=S.INK)
+    box(ax, 1, 6, 28, 13, "Gene input",
+        "predicted genes, for example Helixer, OR existing annotation", S.GENES, wrap=31)
+    box(ax, 37, 6, 24, 13, "Start-site combiner",
+        "all three detector scores + sequence + gene features", S.COMBINED, wrap=27)
+    box(ax, 69, 6, 18, 13, "bridge combine", "start-site BED intervals + bedGraph scores",
+        S.INK, wrap=20)
+    arrow(ax, (29, 12), (37, 12), S.GENES)
+    arrow(ax, (61, 12), (69, 12), S.COMBINED)
+    arrow(ax, (49, 33), (49, 19), S.DETECTOR)
+    note(ax, 51, 23, "all three scores", size=9, color=S.DETECTOR)
+    note(ax, 1, 2, "Combiner: non-overlapping 500 bp tiles. Use --bedgraph to request the scan score track.", size=9)
     S.save(fig, "overview")
 
 
 def detector():
-    fig, ax = canvas(96, 50)
-    heading(ax, 1, 47.5, "How a detector is made, and how it is used")
-    ax.text(
-        1,
-        42.6,
-        "1   Learn, from species in which the elements have been mapped by experiment",
-        fontsize=9.5,
-        fontweight="bold",
-        color=S.DETECTOR,
+    fig, ax = canvas(88, 75)
+    heading(ax, 1, 72, "Train once; score new genomes with the supplied detector")
+    note(ax, 1, 67, "Input geometry: central 500 bp tile plus up to 500 bp of sequence on each side.", color=S.INK)
+    for x, label, color in (
+        (17, "500 bp flank", TINT[S.DETECTOR]),
+        (35, "500 bp tile", S.DETECTOR),
+        (53, "500 bp flank", TINT[S.DETECTOR]),
+    ):
+        ax.add_patch(Rectangle((x, 59), 18, 4, fc=color, ec=S.DETECTOR, lw=1))
+        ax.text(x + 9, 61, label, ha="center", va="center", fontsize=10,
+                color=S.PAPER if color == S.DETECTOR else S.INK)
+    note(ax, 44, 56, "Read up to 1,500 bp; score only the central tile", ha="center", color=S.DETECTOR)
+    heading(ax, 1, 51, "Fitting")
+    box(ax, 1, 36, 24, 11, "Labelled tiles",
+        "positive; background; excluded or ambiguous", wrap=28)
+    box(ax, 32, 36, 24, 11, "Fine-tune GENERator-v2",
+        "first 13 layers via adapter + linear scoring layer", S.DETECTOR, wrap=28)
+    box(ax, 63, 36, 24, 11, "Trained detector",
+        "base model + adapter + output layer", S.DETECTOR, wrap=28)
+    arrow(ax, (25, 41), (32, 41))
+    arrow(ax, (56, 41), (63, 41))
+    heading(ax, 1, 31, "Using the trained detector")
+    box(ax, 1, 16, 24, 11, "Genome windows", "overlapping 500 bp; both strands; flanks included", S.INK, wrap=28)
+    box(ax, 32, 16, 24, 11, "Window scores", "0 to 1; higher ranks first", S.DETECTOR, wrap=28)
+    box(ax, 63, 16, 24, 11, "Candidate calls", "threshold; supported bins; merge and filter", S.INK, wrap=28)
+    arrow(ax, (25, 21), (32, 21))
+    arrow(ax, (56, 21), (63, 21))
+    note(
+        ax, 1, 8,
+        "Requested fraction sets a score threshold, not final BED coverage or precision.\n"
+        "Above-threshold overlapping windows support bin calls; merged/filtered bins form BED intervals.\n"
+        "Reference rules differ by target. Excluded/ambiguous tiles are left out. Scores are not calibrated certainty.",
+        size=9, color=S.INK,
     )
-    box(
-        ax,
-        1,
-        27,
-        20,
-        13,
-        "Labelled genomes",
-        "elements mapped by experiment in 19 species for start sites, 17 for accessible chromatin, 8 for "
-        "enhancer candidates",
-        S.MUTED,
-        wrap=26,
-    )
-    box(
-        ax,
-        25.5,
-        27,
-        20,
-        13,
-        "500 bp tiles, labelled",
-        "a tile that holds a mapped element is a positive example; a tile clear of every element is a negative one",
-        S.MUTED,
-        wrap=27,
-    )
-    box(
-        ax,
-        50,
-        27,
-        22,
-        13,
-        "Fine-tune a language model",
-        "GENERator-v2 reads the 500 bp. Its first 13 layers are adjusted through a small adapter, and a "
-        "linear layer turns the result into a score",
-        S.DETECTOR,
-        wrap=31,
-    )
-    box(
-        ax,
-        76.5,
-        27,
-        18.5,
-        13,
-        "Detector",
-        "the language model, its adapter (5\u00a0MB) and the linear layer; one per kind of element",
-        S.DETECTOR,
-        wrap=24,
-    )
-    for a, b in ((21, 25.5), (45.5, 50), (72, 76.5)):
-        arrow(ax, (a, 33.5), (b, 33.5))
-    ax.text(
-        1,
-        20.6,
-        "2   Apply, to a genome on which no experiment has been run",
-        fontsize=9.5,
-        fontweight="bold",
-        color=S.DETECTOR,
-    )
-    box(ax, 1, 5, 15, 13, "Your genome", "assembled sequence (FASTA)", S.INK)
-    box(ax, 20.5, 5, 17, 13, "Windows", "500 bp windows that overlap, read on both strands", S.MUTED, wrap=22)
-    box(ax, 42, 5, 16, 13, "Score", "from 0 to 1: how much the window looks like the element", S.DETECTOR, wrap=21)
-    box(
-        ax,
-        62.5,
-        5,
-        17,
-        13,
-        "Calls",
-        "the threshold comes from this genome: the top share you ask for is called, and neighbours are merged",
-        S.MUTED,
-        wrap=23,
-    )
-    box(ax, 84, 5, 11, 13, "Output", "BED intervals and a bedGraph track", S.INK, wrap=14)
-    for a, b in ((16, 20.5), (37.5, 42), (58, 62.5), (79.5, 84)):
-        arrow(ax, (a, 11.5), (b, 11.5))
-    arrow(ax, (85.5, 27), (52, 18.4), S.DETECTOR, bend=-0.18)
-    note(ax, 55, 24.2, "the detector scores each window", color=S.DETECTOR, size=8)
+    note(ax, 1, 1.5,
+         "Fitting labels: 19 species for start sites, 17 accessibility, 8 candidates. "
+         "The 5 MB adapter is only an update;\n"
+         "the larger base model is also required. Output: BED intervals and an optional bedGraph track.", size=9)
     S.save(fig, "detector")
 
 
 def combiner():
-    fig, ax = canvas(96, 46)
-    heading(ax, 1, 43.5, "What the combiner sees for each 500 bp tile, and what it returns")
-    box(
-        ax,
-        1,
-        29.5,
-        33,
-        10,
-        "3 detector scores",
-        "start site, accessible chromatin, enhancer candidate",
-        S.DETECTOR,
-        wrap=44,
-    )
-    box(
-        ax,
-        1,
-        17.5,
-        33,
-        10,
-        "3 sequence descriptors",
-        "G+C content, CpG observed over expected, share of repeat-masked bases",
-        S.MUTED,
-        wrap=44,
-    )
-    box(
-        ax,
-        1,
-        1.5,
-        33,
-        14,
-        "9 gene-model columns",
-        "distance to the nearest gene start, also signed by strand; distance to the nearest coding start; "
-        "share of the tile in a gene, coding sequence, 5′ UTR and intron; gene density",
-        S.GENES,
-        wrap=46,
-    )
-    box(
-        ax,
-        40,
-        14,
-        15,
-        17,
-        "Value and rank",
-        "each column is given twice: as measured, and as its rank within this genome, so that genomes of "
-        "different composition are comparable",
-        S.MUTED,
-        wrap=20,
-    )
-    box(
-        ax,
-        60.5,
-        14,
-        15,
-        17,
-        "Boosted trees",
-        "trained on the tiles of eight species with mapped start sites; they learn when to trust which column",
-        S.COMBINED,
-        wrap=20,
-    )
-    box(ax, 81, 24.5, 14, 11, "Score", "one start-site score per tile (bedGraph)", S.INK, wrap=18)
-    box(ax, 81, 9.5, 14, 11, "Calls", "the top share of tiles, neighbours merged (BED)", S.INK, wrap=18)
-    for y, c in ((34.5, S.DETECTOR), (22.5, S.MUTED), (8.5, S.GENES)):
-        arrow(ax, (34, y), (40, 22.5), c, bend=0.0)
-    arrow(ax, (55, 22.5), (60.5, 22.5))
-    arrow(ax, (75.5, 24.5), (81, 29.5), S.COMBINED)
-    arrow(ax, (75.5, 20.5), (81, 15.5), S.COMBINED)
-    note(
-        ax,
-        40,
-        6.5,
-        "With an existing annotation in place of predicted genes, the green block is a single column: the "
-        "distance to the nearest annotated transcript start.",
-        wrap=62,
-    )
+    fig, ax = canvas(88, 69)
+    heading(ax, 1, 66, "Choose a gene-input mode to combine evidence for start sites")
+    note(ax, 1, 61, "Each non-overlapping 500 bp tile gets a start-site score.", color=S.INK)
+    box(ax, 1, 45, 39, 11, "Shared sequence inputs",
+        "3 detector scores + 3 descriptors: G+C, CpG observed/expected, repeat-masked share",
+        S.DETECTOR, wrap=47)
+    box(ax, 47, 45, 40, 11, "Value and within-genome rank",
+        "include each input value and its rank within this genome", wrap=45)
+    arrow(ax, (40, 50), (47, 50))
+    box(ax, 1, 29, 39, 12, "--genes: tss-genes",
+        "Predicted genes: 9 position/overlap features; see methodology feature table", S.GENES, wrap=43)
+    box(ax, 47, 29, 40, 12, "--annotation: tss-annotation",
+        "Existing annotation: nearest transcript-start distance", S.GENES, wrap=43)
+    note(ax, 44, 43, "Choose one gene input; include its values and within-genome ranks", ha="center", size=9)
+    box(ax, 25, 12, 38, 10, "Start-site combiner",
+        "boosted trees fitted on tiles of eight species", S.COMBINED, wrap=43)
+    arrow(ax, (20, 29), (33, 22), S.GENES)
+    arrow(ax, (67, 29), (55, 22), S.GENES)
+    arrow(ax, (87, 49), (87, 17), S.DETECTOR)
+    arrow(ax, (87, 17), (63, 17), S.DETECTOR)
+    note(ax, 1, 7, "Outputs: start-site score track, bedGraph; start-site intervals, BED.", color=S.INK)
+    note(ax, 1, 1,
+         "Ranks describe the target genome; they do not establish transfer accuracy. Evaluation is cross-fitted,\n"
+         "not nested: trees exclude the test species; other species' upstream detectors can include it.", size=9)
     S.save(fig, "combiner")
 
 
-def strip(ax, x, y, kinds, size=1.5, gap=0.25):
-    look = {"pos": (S.TRUTH, S.TRUTH, None), "neg": (S.PAPER, S.MUTED, None), "out": (S.PAPER, S.LINE, "////")}
+def strip(ax, x, y, kinds, size=4, gap=4):
+    look = {"pos": (S.TRUTH, S.TRUTH, None), "neg": (S.PAPER, S.MUTED, None),
+            "out": (S.PAPER, S.LINE, "////")}
     for k, kind in enumerate(kinds):
         fc, ec, hatch = look[kind]
         ax.add_patch(Rectangle((x + k * (size + gap), y), size, size, fc=fc, ec=ec, lw=0.8, hatch=hatch))
 
 
 def evaluation():
-    fig, ax = canvas(96, 52)
-    heading(ax, 1, 49.5, "How accuracy is measured")
-    # 1 the test megabases
-    ax.text(
-        1, 44.5, "1   Take 20 to 45 megabases of the test genome, placed at random", fontsize=9.5, fontweight="bold"
-    )
-    ax.add_patch(Rectangle((1, 39.6), 94, 1.6, fc=S.SOFT, ec=S.LINE, lw=0.8))
-    for x in (5, 13.5, 19, 31, 37.5, 49, 58, 63.5, 76, 88):
-        ax.add_patch(Rectangle((x, 39.6), 2.4, 1.6, fc=S.MUTED, ec="none"))
-    note(ax, 1, 37.6, "one chromosome; each dark block is 1 Mb")
-    # 2 tiles
-    ax.text(
-        1,
-        33.0,
-        "2   Cut them into 500 bp tiles and label each tile from the experiments",
-        fontsize=9.5,
-        fontweight="bold",
-    )
-    kinds = (
-        ["neg"] * 7
-        + ["out", "pos", "out"]
-        + ["neg"] * 9
-        + ["out"]
-        + ["neg"] * 6
-        + ["pos", "pos"]
-        + ["neg"] * 11
-        + ["out", "pos", "out"]
-        + ["neg"] * 10
-    )
-    strip(ax, 1, 28.0, kinds)
-    strip(ax, 1, 24.2, ["pos"])
-    note(ax, 3.4, 24.95, "holds a mapped element")
-    strip(ax, 27, 24.2, ["neg"])
-    note(ax, 29.4, 24.95, "clear of every element")
-    strip(ax, 53, 24.2, ["out"])
-    note(ax, 55.4, 24.95, "left out: too close to an element to call either way")
-    # 3 ranking
-    ax.text(
-        1,
-        19.5,
-        "3   Each method scores every tile; sort the tiles from the highest score down",
-        fontsize=9.5,
-        fontweight="bold",
-    )
-    ranked = ["pos", "pos", "neg", "pos", "neg", "neg", "pos"] + ["neg"] * 40
-    strip(ax, 1, 14.5, ranked)
-    note(ax, 1, 12.6, "highest score")
-    note(ax, 83.1, 12.6, "lowest score", ha="right")
-    # 4 the measure
-    ax.text(1, 8.0, "4   Average precision", fontsize=9.5, fontweight="bold")
-    note(
-        ax,
-        1,
-        3.6,
-        "Walk down the sorted tiles. At each tile that holds a mapped element, note the share of such tiles "
-        "among those passed so far. "
-        "The average of these shares is the average precision: 1 when every mapped element comes before every "
-        "other tile, and the share of "
-        "tiles with an element when the order is random. Above: 1/1, 2/2, 3/4 and 4/7, an average of 0.83.",
-        size=8.5,
-        color=S.INK,
-        wrap=150,
-    )
+    fig, ax = canvas(88, 74)
+    heading(ax, 1, 71, "Average precision summarises the whole tile ranking")
+    note(ax, 1, 66, "Collect eligible 500 bp test tiles; label them from the reference.", color=S.INK)
+    strip(ax, 1, 59, ["pos"])
+    note(ax, 7, 61, "Reference positive", color=S.INK)
+    strip(ax, 32, 59, ["neg"])
+    note(ax, 38, 61, "Background", color=S.INK)
+    strip(ax, 58, 59, ["out"])
+    note(ax, 64, 61, "Excluded", color=S.INK)
+    note(ax, 1, 54, "Remove excluded tiles before ranking: ambiguous labels, specified proximity, or N-rich tiles.",
+         size=9)
+    heading(ax, 1, 47, "Toy ranking: highest score first")
+    ranked = ["pos", "pos", "neg", "pos", "neg", "neg", "pos"]
+    strip(ax, 8, 37, ranked)
+    for k in range(7):
+        x = 10 + k * 8
+        note(ax, x, 44, str(k + 1), ha="center", color=S.INK)
+        if k in (0, 1, 3, 6):
+            fraction = {0: "1/1", 1: "2/2", 3: "3/4", 6: "4/7"}[k]
+            arrow(ax, (x, 37), (x, 34))
+            note(ax, x, 31, fraction, ha="center", color=S.INK)
+    note(ax, 68, 39, "... remaining\nbackground tiles", size=9)
+    note(ax, 1, 24, "Toy example: AP = mean of 1/1, 2/2, 3/4 and 4/7 = 0.83", color=S.INK)
+    note(ax, 1, 18,
+         "AP averages precision at positive tiles across the ranking. Perfect ranking gives 1.\n"
+         "Random AP is close to the positive share. Equal scores share one threshold.", size=9)
+    note(ax, 1, 10,
+         "Most chromosome assemblies: 20 or 45 sampled 1 Mb blocks. Both yeasts: whole genomes.\n"
+         "Additional scaffold assemblies: qualifying sequences. Sampling schematic is not to scale.\n"
+         "Top-ranked share is a different measure: labelled share among the N highest-scoring tiles,\n"
+         "where N is the number of reference-positive tiles. Neither measure is merged BED-call precision.", size=9)
+    note(ax, 1, 2,
+         "Detector cross-validation excludes the scored species and its fold partner. Combiner evaluation is\n"
+         "cross-fitted, not nested: its upstream training scores can include the final test species.", size=9)
     S.save(fig, "evaluation")
 
 
