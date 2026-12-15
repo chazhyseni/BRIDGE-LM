@@ -9,7 +9,7 @@ Six checks on [results.md](results.md). Scores are average precision (AP) on sco
 | [3. Gene models from another predictor](#3-gene-models-from-another-predictor) | portability of a Helixer-trained combiner to other gene models | substituting AUGUSTUS without untranslated regions lowers AP in ten species; this does not isolate untranslated regions |
 | [4. Borzoi on sequence it was not trained on](#4-borzoi-on-mouse-sequence-it-was-not-trained-on) | the reference-table probe with Borzoi leads for distal accessibility in human and mouse | the lead holds on tiles outside Borzoi training inputs, within its training species |
 | [5. AlphaGenome with its mouse setting](#5-alphagenome-with-its-mouse-setting) | sensitivity to AlphaGenome's organism setting | mean AP is not resolved upward for the mouse setting in lattice-trained probes, not the reference-table probes used in the main comparison |
-| [6. The bundled files through the scan path](#6-the-bundled-files-through-the-scan-path) | the stored scores describe what the bundled files give, and the bundled Borzoi detectors improve on the fine-tuned ones | the fine-tuned accessibility and enhancer files reproduce the stored scores; the Borzoi files are lower in cattle and not resolved elsewhere; start sites were not checked |
+| [6. The bundled files through the scan path](#6-the-bundled-files-through-the-scan-path) | the stored scores describe what the bundled files give, and the bundled Borzoi detectors improve on the fine-tuned ones | the fine-tuned accessibility file reproduces the stored AP in three species and the enhancer file in cattle; the Borzoi files are lower in cattle and not resolved elsewhere; start sites were not checked |
 
 ## 1. Training seed
 
@@ -111,7 +111,7 @@ None of the three means over the six cross-validation species is resolved; indiv
 
 ## 6. The bundled files through the scan path
 
-**Do the bundled files, run as the package runs them, give the scores reported for them? And do the bundled Borzoi detectors improve on the fine-tuned ones? The fine-tuned accessibility and enhancer files reproduce the reported scores. The Borzoi files are lower than the fine-tuned files in cattle and not resolved from them in the sea anemone and *Candida*. The promoter files were not checked.**
+**Do the bundled files, run as the package runs them, give the scores reported for them? And do the bundled Borzoi detectors improve on the fine-tuned ones? The fine-tuned accessibility file reproduces the reported AP in all three species and the enhancer file in cattle, the only one of the three with an enhancer reference. The Borzoi files are lower than the fine-tuned files in cattle and not resolved from them in the sea anemone and *Candida*. The promoter files were not checked.**
 
 [`scripts/lattice/shipped_job.py`](../scripts/lattice/shipped_job.py) loads a bundled detector by name from the installed package and scores one 500 bp window at every tile position through the package's scan path, with context read from the whole chromosome and the package's default precision. [`scripts/lattice/lshipped.py`](../scripts/lattice/lshipped.py) evaluates the scores. Cattle, the sea anemone and *Candida* supplied no fitting labels to any bundled detector. An ordinary `bridge scan` also averages overlapping windows every 125 bp and merges calls; that is not measured here.
 
