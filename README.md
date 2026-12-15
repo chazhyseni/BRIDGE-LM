@@ -1,34 +1,30 @@
 # BRIDGE-LM
 
-BRIDGE-LM ranks genome sequence for transcription start sites, accessible chromatin and enhancer candidates, then writes candidate intervals and score tracks for a genome browser.
+**Find transcription start sites, accessible chromatin and enhancer candidates in a genome that has no functional data.**
 
-**Start with sequence alone.** The input is an assembled genome; no functional data or gene annotation is required. Each score describes a 500 bp window, called a tile when windows do not overlap. A start-site prediction therefore identifies a window containing a possible transcript start, not its exact base. Enhancer scores predict chromatin-assay labels; enhancer activity requires separate evidence.
+Mapping these elements normally takes experiments in the species: CAGE for transcription starts, ATAC-seq for accessible chromatin, ChIP-seq for enhancer marks. BRIDGE-LM predicts them from the assembled genome sequence alone. It scores every 500 bp window of the genome and writes the high-scoring windows as BED intervals and score tracks that load into a genome browser.
 
-Experimental mapping normally uses CAGE for transcript starts, ATAC-seq for accessible chromatin and ChIP-seq for enhancer marks; BRIDGE-LM predicts these assay labels from assembled DNA.
+It learned what each element looks like from species in which the element has been mapped:
 
-The three fine-tuned detectors learned from mapped elements in the training species listed here.
-
-| Prediction | What a high-scoring window suggests | Species supplying detector-training labels, count |
+| Element | What a high score means | Species it learned from |
 | --- | --- | --- |
-| Start-site window, called a promoter by the detector | A transcript may begin in the window | 19 |
-| Accessible chromatin | DNA may be accessible in ATAC-seq or DNase-seq | 17 |
-| Enhancer candidate | DNA away from gene starts may carry enhancer-like chromatin labels | 8 |
-
-The start-site training species span animals, plants and yeasts. These counts describe training coverage; use the named-species measurements below to judge transfer evidence.
+| Transcription start sites | a transcript is likely to start in this window (the window, not the exact base) | 19 |
+| Accessible chromatin | the DNA is likely to be open in ATAC-seq or DNase-seq | 17 |
+| Enhancer candidates | DNA away from gene starts that is likely to carry enhancer marks in chromatin assays; activity is not tested | 8 |
 
 ## How accurate it is
 
-**Start-site ranking beats random ranking in every tested species; distal-element ranking varies much more.** Accuracy for an untested genome and for the final merged BED calls is not measured.
+**Start sites are found well above the random level in every species tested. Accessible chromatin and enhancer candidates far from genes are found less reliably, and in the sea anemone accessible chromatin is not found at all.**
 
-**Top-ranked share** is the percentage labelled positive among the N highest-scoring tiles, where N is the number of tiles labelled positive; a random ranking gives the percentage of all scored tiles that are labelled positive.
+How to read the numbers. In each test species the true elements are known from experiments. Suppose a species has 500 windows that hold a true start site. Take the 500 windows the detector scores highest and count how many are true: that percentage is the **top-ranked share**. The "random" column is what the same count gives when the windows are picked at random. It shows how rare the element is; it is not a result of the detector.
 
-If there are 500 positive test tiles, take the 500 tiles ranked highest. Ties at the cut share the remaining places, and the same share of all positive tiles is recovered. Values below are rounded percentages; higher detector or combiner shares are better. Selection fractions differ across species, so these are not equal-cutoff comparisons. Average precision, or AP, is a separate whole-ranking measure used in [the results tables](docs/results.md).
+No species was tested with a detector that had seen its labels. Scores for whole-genome calls after merging were not measured; these numbers rank non-overlapping 500 bp windows, called tiles.
 
-An annotation combiner joins detector scores, sequence descriptors and curated transcript positions into one start-site score per tile.
+### Start sites
 
-The start-site detector ranks labelled tiles above random in every species shown. For human, the detector's top-ranked share is 62%, the annotation combiner's is 72%, and random ranking gives 0.5%.
+In human, 62% of the detector's top-ranked tiles hold a true start site, where a random pick gives 0.5%. Adding an existing annotation raises this to 72%.
 
-| Species | Detector top-ranked share, % | Annotation combiner top-ranked share, % | Random ranking, % |
+| Species | Detector alone | Detector with an annotation | Random pick |
 | --- | --- | --- | --- |
 | human | 62% | 72% | 0.5% |
 | mouse | 63% | 73% | 0.4% |
@@ -45,9 +41,11 @@ The start-site detector ranks labelled tiles above random in every species shown
 | tunicate, *Oikopleura* | 43% | 56% | 6.8% |
 | green alga, *Klebsormidium* | 30% | 43% | 2.3% |
 
-Distal accessibility ranges from random-level ranking in sea anemone to stronger enrichment in other species, while enhancer measurements cover fewer species. In human, **32%** of the detector's top-ranked accessibility tiles have that label, compared with **2.0%** for random ranking.
+### Elements far from genes
 
-| Species | Accessibility detector top-ranked share, % | Accessibility random ranking, % | Enhancer detector top-ranked share, % | Enhancer random ranking, % |
+"Distal" means more than 1 kb from every gene start. In human, 32% of the detector's top-ranked tiles are accessible chromatin, where a random pick gives 2.0%. In the sea anemone the detector does no better than a random pick.
+
+| Species | Accessible chromatin: detector | Accessible chromatin: random pick | Enhancer candidates: detector | Enhancer candidates: random pick |
 | --- | --- | --- | --- | --- |
 | human | 32% | 2.0% | 49% | 23% |
 | mouse | 40% | 0.9% | 51% | 4.9% |
